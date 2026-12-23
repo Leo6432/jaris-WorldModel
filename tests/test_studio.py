@@ -68,6 +68,8 @@ def test_stop_asks_politely_and_progress_lines_are_read(desk, tmp_path):
     log = tmp_path / "j.log"
     log.write_bytes("début\n 10%|#   |\r 55%|#####   |\r 80%|########  |".encode())
     assert studio.tail(log) == "80%|########  |" and studio.tail(tmp_path / "absent.log") == ""
+    log.write_text("   Wikipédia : fichier 3 sur 17 (205 Mo)…\nWarning: You are sending unauthenticated requests\n", encoding="utf-8")
+    assert studio.tail(log) == "Wikipédia : fichier 3 sur 17 (205 Mo)…" and "Warning" in studio.tail(log, 5)
     studio.CORPUS.mkdir(parents=True)
     (studio.CORPUS / "info.json").write_text(json.dumps(dict(jetons=5, sources={})), encoding="utf-8")
     assert desk.corpus()["pret"] and desk.corpus()["info"]["jetons"] == 5

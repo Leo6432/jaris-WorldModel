@@ -31,6 +31,8 @@ def tail(path, lines=1):
     except OSError:
         return ""
     rows = [r.strip() for r in text.replace("\r", "\n").split("\n") if r.strip()]
+    if lines == 1:                                          # l'avancement : pas les avis sans importance
+        rows = [r for r in rows if not r.startswith(("Warning:", "warnings.warn"))] or rows
     return "\n".join(rows[-lines:])
 
 

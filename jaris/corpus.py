@@ -43,6 +43,7 @@ def fetch(repo, name):
 def conversations(limit, human=False):
     import pyarrow.parquet as pq
     n = 0
+    print("   Conversations : téléchargement (181 Mo)…", flush=True)
     for batch in pq.ParquetFile(fetch("angeluriot/french_instruct", "dataset.parquet")).iter_batches(batch_size=2000):
         for row in batch.to_pylist():
             turns = row["conversation"]
@@ -66,7 +67,8 @@ def articles(limit):
     from huggingface_hub import list_repo_tree
     files = sorted((f.size, f.path) for f in list_repo_tree("wikimedia/wikipedia", path_in_repo="20231101.fr", repo_type="dataset"))
     n = 0
-    for _, path in files:                                   # les plus petits fichiers d'abord
+    for k, (size, path) in enumerate(files):                # les plus petits fichiers d'abord
+        print(f"   Wikipédia : fichier {k + 1} sur {len(files)} ({size / 1e6:.0f} Mo)…", flush=True)
         for batch in pq.ParquetFile(fetch("wikimedia/wikipedia", path)).iter_batches(batch_size=2000, columns=["title", "text"]):
             for row in batch.to_pylist():
                 text = row["text"]
