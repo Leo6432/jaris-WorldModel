@@ -24,19 +24,30 @@ pip install -r requirements.txt
 python chat.py
 ```
 
-## L'entraîner toi-même
+## Entraîner une nouvelle version
+
+Chaque entraînement crée la version suivante (`models/v2.pt`, puis `v3.pt`, …).
 
 ```bash
 python -m jaris.train --minutes 50
 ```
 
+Ensuite, on la note sur le contrôle : 600 exemples figés, jamais vus à l'entraînement.
+
 ```bash
-python -m jaris.evaluate models/jaris.pt
+python -m jaris.evaluate
+```
+
+Puis on met à jour le carnet des versions (`versions/index.html`). Ce qui a changé s'écrit à la main
+dans `versions/notes.json`.
+
+```bash
+python -m jaris.versions
 ```
 
 L'entraînement fabrique ses exemples tout seul : il invente des programmes, les exécute pour de
-vrai, et le modèle apprend à deviner la suite. `--reprendre models/jaris.pt` continue un
-entraînement.
+vrai, et le modèle apprend à deviner la suite. `--reprendre models/v1.pt` repart d'une version
+existante.
 
 | `--taille` | Paramètres | Pour |
 |---|---|---|
@@ -55,7 +66,9 @@ Seule la taille `mini` a été entraînée et testée.
 | `jaris/tokenizer.py` | transforme le texte en jetons (un par caractère) |
 | `jaris/model.py` | le réseau de neurones (un transformer) |
 | `jaris/train.py` | l'entraînement |
-| `jaris/evaluate.py` | la note, sur des exemples jamais vus |
+| `jaris/evaluate.py`, `jaris/controle.json` | la note, sur 600 exemples jamais vus |
+| `jaris/versions.py`, `versions/` | le carnet des versions |
+| `models/` | les versions entraînées et leurs notes |
 | `chat.py`, `web/` | la page de discussion |
 | `tests/` | `python -m pytest -q` |
 
@@ -67,4 +80,16 @@ Seule la taille `mini` a été entraînée et testée.
   se trompe.
 - Il répond à un message à la fois, sans mémoire de la discussion.
 
-<!--NOTE-->
+## Version 1
+
+Entraînée 50 minutes sur un processeur, à partir de poids tirés au hasard (100 676 exemples).
+
+| Sur le contrôle | Réponses exactes |
+|---|---|
+| Imagine le bon résultat (200 programmes lancés pour de vrai) | 52 % |
+| Imagine chaque ligne sans une seule erreur (431 programmes) | 50 % |
+| Écrit exactement le programme demandé (120 demandes) | 97,5 % |
+| Répond la bonne phrase en français (22 messages) | 68 % |
+| Dit « je ne sais pas » quand il faut (27 questions) | 100 % |
+
+Le détail et les pistes pour la suite sont dans `versions/index.html`.

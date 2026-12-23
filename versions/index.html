@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Versions de Jaris</title>
+<meta name="claude:search" content="Carnet des versions de Jaris, un petit world model créé de zéro qui imagine ce que font des programmes Python. On y lit la note de chaque version, un vrai exemple d'exécution imaginée ligne par ligne, et ce qui a changé d'une version à l'autre. Page aux bandes corail et crème avec des barres de score. Journal de versions, changelog, résultats d'un modèle.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--coral:light-dark(#f2656f,#7d2436);--on:light-dark(#2a0f1a,#ffe9dc);--bg:light-dark(#fffaf5,#1c1017);--ink:light-dark(#2a0f1a,#f6e6dc);--dim:light-dark(#7d5f66,#b99aa0);--panel:light-dark(#ffeee0,#2c1a23);--line:light-dark(#efd5c6,#4a2f3a);--good:light-dark(#1f7a3d,#7ddc93);--bad:light-dark(#b3223a,#ff97a3);--mark:light-dark(#ffd0d6,#6b1f30)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,52px) max(5vw,16px)}.band>*{max-width:1100px;margin-inline:auto}
+.top{background:var(--coral);color:var(--on)}
+h1{font-size:clamp(30px,4.6vw,48px);line-height:1.08;margin:6px auto 12px;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.15;margin:0 auto 18px;font-weight:700;text-wrap:balance}
+h3{font-size:19px;margin:0 0 6px}
+p{margin:0 auto 12px}.lead{max-width:1100px}.lead span{display:block;max-width:62ch}
+.brand{font-weight:500;margin-bottom:0}
+.hero{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:22px}
+.card{background:#241420;color:#fbe9df;border-radius:16px;padding:14px 18px 16px}
+.card.light{background:var(--bg);color:var(--ink)}
+.card h3{font-size:15px;font-weight:500;opacity:.8;margin-bottom:8px}
+pre{margin:0;font:14px/1.6 ui-monospace,Consolas,Menlo,monospace;overflow-x:auto;white-space:pre}
+pre b{font-weight:400;opacity:.5;user-select:none}
+mark{background:var(--mark);color:inherit;border-radius:4px;padding:0 3px}
+.truth{color:var(--good)}
+.verdict{font-weight:500;margin:12px 0 0}.verdict.ok{color:var(--good)}.verdict.ko{color:var(--bad)}
+.figures{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin:26px auto 0;padding:0}
+.figures div{border-top:3px solid var(--on);padding-top:10px}
+.figures dt{font-size:15px}.figures dd{margin:0;font:700 clamp(26px,4vw,42px)/1.1 Rubik,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.bars{display:grid;gap:14px}
+.bar{display:grid;grid-template-columns:minmax(0,19rem) minmax(0,1fr) 4.2rem;gap:6px 14px;align-items:center}
+.bar small{display:block;color:var(--dim);font-size:14px}
+.bar i{display:block;height:22px;border-radius:6px;background:var(--panel)}.bar i u{display:block;height:100%;border-radius:6px;background:var(--ink);min-width:3px}
+.bar.main i u{background:var(--coral)}
+.bar strong{font-size:22px;text-align:right;font-variant-numeric:tabular-nums}
+.alt{background:var(--panel)}.alt .bar i{background:var(--bg)}
+.version{border-top:2px solid var(--ink);padding:16px 0 20px;display:grid;grid-template-columns:minmax(0,11rem) minmax(0,1fr);gap:8px 24px}
+.version .n{font:700 34px/1 Rubik,system-ui,sans-serif}.version .when{color:var(--dim);font-size:15px}
+ul{margin:8px 0 0;padding-left:22px}li{margin-bottom:4px;max-width:70ch}
+footer{color:var(--dim);font-size:15px}
+@media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}.figures{grid-template-columns:repeat(2,minmax(0,1fr))}.bar{grid-template-columns:minmax(0,1fr) 4.2rem}.bar div{grid-column:1/-1}.version{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header class="band top">
+  <p class="brand">Jaris, carnet des versions</p>
+  <h1 id="finding">Jaris</h1>
+  <p class="lead"><span>Jaris est un petit world model créé de zéro : il imagine, ligne par ligne, ce qu'un programme Python va faire. Chaque version passe le même contrôle, sur des exemples qu'elle n'a jamais vus pendant son entraînement.</span></p>
+  <div class="hero" id="hero"></div>
+  <dl class="figures" id="figures"></dl>
+</header>
+<section class="band"><h2 id="t-notes">Les notes</h2><div class="bars" id="bars"></div></section>
+<section class="band alt" id="s-miss"><h2>Là où il se trompe encore</h2><div class="hero" id="miss"></div></section>
+<section class="band"><h2>Toutes les versions</h2><div id="all"></div></section>
+<section class="band alt" id="s-next"><h2>Idées pour la version suivante</h2><ul id="next"></ul></section>
+<footer class="band"><p>Comment lire les notes : <span id="total">600</span> exemples sont mis de côté et ne servent jamais à l'entraînement. Une réponse compte seulement si elle est identique au caractère près. Pour « le bon résultat », Jaris écrit tout seul ce qu'il imagine, puis le vrai Python lance le programme et on compare.</p></footer>
+<script>
+{
+const V = [{"date": "2026-12-23", "parametres": 2684160, "config": {"vocab": 143, "dim": 192, "layers": 6, "heads": 6, "context": 640}, "minutes": 50.1, "exemples": 100676, "note": {"parle": {"exemples": 22, "exact": 0.6818, "jetons": 0.9958}, "monde": {"exemples": 431, "exact": 0.5012, "jetons": 0.9836, "sortie_exacte_en_ecrivant_seul": 0.52, "programmes_lances": 200}, "code": {"exemples": 120, "exact": 0.975, "jetons": 0.9998}, "inconnu": {"exemples": 27, "exact": 1.0, "jetons": 1.0}}, "exemples_montres": {"reussi": {"code": "n = 3\nwhile n > 0:\n    print(n)\n    n -= 1\nprint('Décollage !')", "imagine": ["1 n = 3", "2 3>0 → True", "3 > 3", "4 n = 3-1 → 2", "2 2>0 → True", "3 > 2", "4 n = 2-1 → 1", "2 1>0 → True", "3 > 1", "4 n = 1-1 → 0", "2 0>0 → False", "5 > Décollage !"], "vrai": ["1 n = 3", "2 3>0 → True", "3 > 3", "4 n = 3-1 → 2", "2 2>0 → True", "3 > 2", "4 n = 2-1 → 1", "2 1>0 → True", "3 > 1", "4 n = 1-1 → 0", "2 0>0 → False", "5 > Décollage !"], "sortie_imaginee": "3\n2\n1\nDécollage !", "vraie_sortie": "3\n2\n1\nDécollage !"}, "rate": {"code": "for c in 'hg':\n    print(c)\nz = 24 + 9\nq = 1 + z\nprint('piano')\ns = 'mer'\nprint(q)", "imagine": ["1 c = 'h'", "2 > h", "1 c = 'g'", "2 > g", "1 c = 'g'", "2 > g", "1 c = '", "2 > g", "1 c = '", "2 > g", "1 c = 'o'", "2 > o", "1 fin", "3 z = 24+9 → 33", "4 q = 1+33 → 34", "5 > piano", "6 s = 'mer'", "7 > 33"], "vrai": ["1 c = 'h'", "2 > h", "1 c = 'g'", "2 > g", "1 fin", "3 z = 24+9 → 33", "4 q = 1+33 → 34", "5 > piano", "6 s = 'mer'", "7 > 34"], "sortie_imaginee": "h\ng\ng\ng\ng\npiano\npiano\no\npiano\n33", "vraie_sortie": "h\ng\npiano\n34"}}, "version": 1, "titre": "Première version créée de zéro", "nouveau": ["Un réseau de 2,7 millions de paramètres, avec des poids tirés au hasard au départ.", "Son monde : un mini-Python avec nombres entiers, textes, listes, boucles et conditions.", "26 sortes de demandes de programmes, et quelques phrases de discussion en français.", "Entraîné 50 minutes sur un processeur, sans carte graphique."], "suite": ["Entraîner plus longtemps : la note montait encore à la fin (de 41 % à 50 % d'exécutions parfaites pendant les 9 dernières minutes).", "Mieux apprendre les calculs : plus de la moitié de ses erreurs commencent par un calcul faux, surtout avec // et %.", "Plus de boucles while à l'entraînement : il n'en réussit que 4 sur 24.", "Plus de phrases de discussion : elles ne font que 4 % des exemples, et il confond encore des messages courts comme « Super » et « Au revoir ».", "Un réseau plus gros, entraîné sur une carte graphique."]}];
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pct = x => (100 * x).toLocaleString('fr-FR', { maximumFractionDigits: x < .1 ? 1 : 0 }) + ' %';
+const num = x => Number(x).toLocaleString('fr-FR');
+const day = s => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); };
+const cut = s => { s = s.replaceAll('\n', ' · '); return s.length > 70 ? s.slice(0, 70) + '…' : s; };
+const main = v => v.note.monde.sortie_exacte_en_ecrivant_seul;
+const last = V.at(-1), n = last.note;
+
+$('finding').textContent = `Version ${last.version} : Jaris imagine le bon résultat pour ${pct(main(last))} des programmes qu'il n'a jamais vus`;
+$('t-notes').textContent = `Les notes de la version ${last.version}`;
+
+function example(x, good) {                      // un vrai exemple : le programme, puis ce que Jaris a imaginé
+  const wrong = x.imagine.findIndex((l, i) => l !== x.vrai[i]);
+  const lines = x.imagine.map((l, i) => i === wrong ? `<mark>${esc(l)}</mark>` + (x.vrai[i] !== undefined ? `\n<span class="truth">en vrai : ${esc(x.vrai[i])}</span>` : '') : esc(l)).join('\n');
+  return `<div class="card"><h3>Le programme</h3><pre>${x.code.split('\n').map((l, i) => `<b>${i + 1}  </b>${esc(l)}`).join('\n')}</pre></div>`
+    + `<div class="card light"><h3>Ce que Jaris imagine, ligne par ligne</h3><pre>${lines}</pre>`
+    + `<p class="verdict ${good ? 'ok' : 'ko'}">${good ? `Il annonce « ${esc(cut(x.sortie_imaginee))} », et le vrai Python affiche la même chose.` : `Il annonce « ${esc(cut(x.sortie_imaginee) || 'rien')} », mais le vrai Python affiche « ${esc(cut(x.vraie_sortie))} ».`}</p></div>`;
+}
+const shown = last.exemples_montres ?? {};
+if (shown.reussi) $('hero').innerHTML = example(shown.reussi, true);
+else if (shown.rate) $('hero').innerHTML = example(shown.rate, false);
+else $('hero').remove();
+if (shown.reussi && shown.rate) $('miss').innerHTML = example(shown.rate, false); else $('s-miss').remove();
+
+$('figures').innerHTML = [
+  ['Bon résultat imaginé', pct(main(last))],
+  ['Paramètres', (last.parametres / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' M'],
+  ['Entraînement', Math.round(last.minutes) + ' min'],
+  ['Exemples vus', num(last.exemples)],
+].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+
+const bar = (label, sub, x, cls = '') => `<div class="bar ${cls}"><div>${label}<small>${sub}</small></div><i>${x > 0 ? `<u style="width:${(100 * x).toFixed(1)}%"></u>` : ''}</i><strong>${pct(x)}</strong></div>`;
+$('bars').innerHTML = [
+  ['Imagine le bon résultat', `${num(n.monde.programmes_lances)} programmes lancés pour de vrai`, main(last), 'main'],
+  ['Imagine chaque ligne sans une seule erreur', `${num(n.monde.exemples)} programmes`, n.monde.exact],
+  ['Écrit exactement le programme demandé', `${num(n.code.exemples)} demandes`, n.code.exact],
+  ['Répond la bonne phrase en français', `${num(n.parle.exemples)} messages`, n.parle.exact],
+  ['Dit « je ne sais pas » quand il faut', `${num(n.inconnu.exemples)} questions hors sujet`, n.inconnu.exact],
+].map(b => bar(...b)).join('');
+
+$('all').innerHTML = [...V].reverse().map(v => `<div class="version"><div><div class="n">v${esc(v.version)}</div><div class="when">${esc(day(v.date))}</div></div><div>`
+  + `<h3>${esc(v.titre ?? 'Sans titre')}</h3>`
+  + bar('Bon résultat imaginé', `${(v.parametres / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} M de paramètres, ${Math.round(v.minutes)} min d'entraînement`, main(v), v === last ? 'main' : '')
+  + `<ul>${(v.nouveau ?? []).map(t => `<li>${esc(t)}</li>`).join('')}</ul></div></div>`).join('');
+
+$('total').textContent = num(Object.values(n).reduce((a, k) => a + k.exemples, 0));
+if (last.suite?.length) $('next').innerHTML = last.suite.map(t => `<li>${esc(t)}</li>`).join(''); else $('s-next').remove();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,109 @@
+{
+ "date": "2026-12-23",
+ "parametres": 2684160,
+ "config": {
+  "vocab": 143,
+  "dim": 192,
+  "layers": 6,
+  "heads": 6,
+  "context": 640
+ },
+ "minutes": 50.1,
+ "exemples": 100676,
+ "note": {
+  "parle": {
+   "exemples": 22,
+   "exact": 0.6818,
+   "jetons": 0.9958
+  },
+  "monde": {
+   "exemples": 431,
+   "exact": 0.5012,
+   "jetons": 0.9836,
+   "sortie_exacte_en_ecrivant_seul": 0.52,
+   "programmes_lances": 200
+  },
+  "code": {
+   "exemples": 120,
+   "exact": 0.975,
+   "jetons": 0.9998
+  },
+  "inconnu": {
+   "exemples": 27,
+   "exact": 1.0,
+   "jetons": 1.0
+  }
+ },
+ "exemples_montres": {
+  "reussi": {
+   "code": "n = 3\nwhile n > 0:\n    print(n)\n    n -= 1\nprint('Décollage !')",
+   "imagine": [
+    "1 n = 3",
+    "2 3>0 → True",
+    "3 > 3",
+    "4 n = 3-1 → 2",
+    "2 2>0 → True",
+    "3 > 2",
+    "4 n = 2-1 → 1",
+    "2 1>0 → True",
+    "3 > 1",
+    "4 n = 1-1 → 0",
+    "2 0>0 → False",
+    "5 > Décollage !"
+   ],
+   "vrai": [
+    "1 n = 3",
+    "2 3>0 → True",
+    "3 > 3",
+    "4 n = 3-1 → 2",
+    "2 2>0 → True",
+    "3 > 2",
+    "4 n = 2-1 → 1",
+    "2 1>0 → True",
+    "3 > 1",
+    "4 n = 1-1 → 0",
+    "2 0>0 → False",
+    "5 > Décollage !"
+   ],
+   "sortie_imaginee": "3\n2\n1\nDécollage !",
+   "vraie_sortie": "3\n2\n1\nDécollage !"
+  },
+  "rate": {
+   "code": "for c in 'hg':\n    print(c)\nz = 24 + 9\nq = 1 + z\nprint('piano')\ns = 'mer'\nprint(q)",
+   "imagine": [
+    "1 c = 'h'",
+    "2 > h",
+    "1 c = 'g'",
+    "2 > g",
+    "1 c = 'g'",
+    "2 > g",
+    "1 c = '",
+    "2 > g",
+    "1 c = '",
+    "2 > g",
+    "1 c = 'o'",
+    "2 > o",
+    "1 fin",
+    "3 z = 24+9 → 33",
+    "4 q = 1+33 → 34",
+    "5 > piano",
+    "6 s = 'mer'",
+    "7 > 33"
+   ],
+   "vrai": [
+    "1 c = 'h'",
+    "2 > h",
+    "1 c = 'g'",
+    "2 > g",
+    "1 fin",
+    "3 z = 24+9 → 33",
+    "4 q = 1+33 → 34",
+    "5 > piano",
+    "6 s = 'mer'",
+    "7 > 34"
+   ],
+   "sortie_imaginee": "h\ng\ng\ng\ng\npiano\npiano\no\npiano\n33",
+   "vraie_sortie": "h\ng\npiano\n34"
+  }
+ }
+}

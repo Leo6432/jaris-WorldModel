@@ -5,8 +5,14 @@
       "Un réseau de 2,7 millions de paramètres, avec des poids tirés au hasard au départ.",
       "Son monde : un mini-Python avec nombres entiers, textes, listes, boucles et conditions.",
       "26 sortes de demandes de programmes, et quelques phrases de discussion en français.",
-      "Entraîné sur un processeur, sans carte graphique."
+      "Entraîné 50 minutes sur un processeur, sans carte graphique."
     ],
-    "suite": []
+    "suite": [
+      "Entraîner plus longtemps : la note montait encore à la fin (de 41 % à 50 % d'exécutions parfaites pendant les 9 dernières minutes).",
+      "Mieux apprendre les calculs : plus de la moitié de ses erreurs commencent par un calcul faux, surtout avec // et %.",
+      "Plus de boucles while à l'entraînement : il n'en réussit que 4 sur 24.",
+      "Plus de phrases de discussion : elles ne font que 4 % des exemples, et il confond encore des messages courts comme « Super » et « Au revoir ».",
+      "Un réseau plus gros, entraîné sur une carte graphique."
+    ]
   }
 }
