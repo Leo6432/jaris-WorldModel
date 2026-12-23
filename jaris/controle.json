@@ -1,0 +1,4202 @@
+[
+{
+"kind": "monde",
+"question": "Qu'est-ce que ça affiche ?",
+"code": "b = 7\nprint(b)",
+"answer": "1 b = 7\n2 > 7\nSortie :\n7",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Qu'est-ce que ça affiche ?",
+"code": "n = 3\nwhile n > 0:\n    print(n)\n    n -= 1\nprint('Décollage !')",
+"answer": "1 n = 3\n2 3>0 → True\n3 > 3\n4 n = 3-1 → 2\n2 2>0 → True\n3 > 2\n4 n = 2-1 → 1\n2 1>0 → True\n3 > 1\n4 n = 1-1 → 0\n2 0>0 → False\n5 > Décollage !\nSortie :\n3\n2\n1\nDécollage !",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que va afficher ce programme ?",
+"code": "for c in 'hg':\n    print(c)\nz = 24 + 9\nq = 1 + z\nprint('piano')\ns = 'mer'\nprint(q)",
+"answer": "1 c = 'h'\n2 > h\n1 c = 'g'\n2 > g\n1 fin\n3 z = 24+9 → 33\n4 q = 1+33 → 34\n5 > piano\n6 s = 'mer'\n7 > 34\nSortie :\nh\ng\npiano\n34",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "que fait ce programme ?",
+"code": "n = 31 + 5\nfor i in range(3, 7):\n    if i % 2 != 0:\n        print(n + n)\n    n += i\nprint(n)",
+"answer": "1 n = 31+5 → 36\n2 i = 3\n3 3%2!=0 → 1!=0 → True\n4 > 36+36 → 72\n5 n = 36+3 → 39\n2 i = 4\n3 4%2!=0 → 0!=0 → False\n5 n = 39+4 → 43\n2 i = 5\n3 5%2!=0 → 1!=0 → True\n4 > 43+43 → 86\n5 n = 43+5 → 48\n2 i = 6\n3 6%2!=0 → 0!=0 → False\n5 n = 48+6 → 54\n2 fin\n6 > 54\nSortie :\n72\n86\n54",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "imagine ce que ce programme affiche.",
+"code": "for i in range(4):\n    print('us')",
+"answer": "1 i = 0\n2 > us\n1 i = 1\n2 > us\n1 i = 2\n2 > us\n1 i = 3\n2 > us\n1 fin\nSortie :\nus\nus\nus\nus",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que va afficher ce programme ?",
+"code": "p = 13 - 1\nz = p - 1\nnombres = [29, 9]\np = 2 + 24\np = z - 14 % 3\nif z - z > 11:\n    print('vent', p)\nprint('robot')",
+"answer": "1 p = 13-1 → 12\n2 z = 12-1 → 11\n3 nombres = [29, 9]\n4 p = 2+24 → 26\n5 p = 11-14%3 → 11-2 → 9\n6 11-11>11 → 0>11 → False\n8 > robot\nSortie :\nrobot",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que fait ce programme ?",
+"code": "a = 2 * 8 % 9\na *= 2\nfor c in 'hybae':\n    if c == 'u':\n        a += 2\nprint(a)",
+"answer": "1 a = 2*8%9 → 16%9 → 7\n2 a = 7*2 → 14\n3 c = 'h'\n4 'h'=='u' → False\n3 c = 'y'\n4 'y'=='u' → False\n3 c = 'b'\n4 'b'=='u' → False\n3 c = 'a'\n4 'a'=='u' → False\n3 c = 'e'\n4 'e'=='u' → False\n3 fin\n6 > 14\nSortie :\n14",
+"answer_code": null
+},
+{
+"kind": "inconnu",
+"question": "Tu as quel age ?",
+"code": null,
+"answer": "Je ne sais pas encore répondre à ça. Je suis tout petit : je sais écrire des petits programmes Python et imaginer ce qu'ils affichent.",
+"answer_code": null
+},
+{
+"kind": "parle",
+"question": "c'est quoi ton nom ?",
+"code": null,
+"answer": "Je m'appelle Jaris. Je suis un petit world model créé de zéro : j'imagine ce que font des programmes Python.",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que fait ce code ?",
+"code": "nombres = [7, 8, 11, 9, 6, 81]\ntotal = 15\nprint(0 * 3)\nfor i in range(6):\n    total = total - i\nprint(total)",
+"answer": "1 nombres = [7, 8, 11, 9, 6, 81]\n2 total = 15\n3 > 0*3 → 0\n4 i = 0\n5 total = 15-0 → 15\n4 i = 1\n5 total = 15-1 → 14\n4 i = 2\n5 total = 14-2 → 12\n4 i = 3\n5 total = 12-3 → 9\n4 i = 4\n5 total = 9-4 → 5\n4 i = 5\n5 total = 5-5 → 0\n4 fin\n6 > 0\nSortie :\n0\n0",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Écris un programme qui affiche la table de multiplication de 8 s'il te plaît",
+"code": null,
+"answer": "Voici un programme qui affiche la table de multiplication de 8 :",
+"answer_code": "for i in range(1, 11):\n    print(i * 8)"
+},
+{
+"kind": "monde",
+"question": "Qu'est-ce que ça affiche ?",
+"code": "for i in range(5):\n    print('sable')",
+"answer": "1 i = 0\n2 > sable\n1 i = 1\n2 > sable\n1 i = 2\n2 > sable\n1 i = 3\n2 > sable\n1 i = 4\n2 > sable\n1 fin\nSortie :\nsable\nsable\nsable\nsable\nsable",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Exécute ce programme dans ta tête.",
+"code": "t = [20, 17, 28, 24, 5]\nn = 0\nfor v in t:\n    if v % 2 == 0:\n        n += 1\nprint(n)",
+"answer": "1 t = [20, 17, 28, 24, 5]\n2 n = 0\n3 v = 20\n4 20%2==0 → 0==0 → True\n5 n = 0+1 → 1\n3 v = 17\n4 17%2==0 → 1==0 → False\n3 v = 28\n4 28%2==0 → 0==0 → True\n5 n = 1+1 → 2\n3 v = 24\n4 24%2==0 → 0==0 → True\n5 n = 2+1 → 3\n3 v = 5\n4 5%2==0 → 1==0 → False\n3 fin\n6 > 3\nSortie :\n3",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "exécute ce programme dans ta tête.",
+"code": "print('Bonjour tout le monde')",
+"answer": "1 > Bonjour tout le monde\nSortie :\nBonjour tout le monde",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Écris un programme qui verifie si 73 est pair stp",
+"code": null,
+"answer": "Voici un programme qui dit si 73 est pair ou impair :",
+"answer_code": "n = 73\nif n % 2 == 0:\n    print('pair')\nelse:\n    print('impair')"
+},
+{
+"kind": "monde",
+"question": "Que fait ce programme ?",
+"code": "x = 8 + 12\nz = 17 - x // 7\nprint(z)",
+"answer": "1 x = 8+12 → 20\n2 z = 17-20//7 → 17-2 → 15\n3 > 15\nSortie :\n15",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "qu'est-ce que ça affiche ?",
+"code": "a = 80\nb = 14\nif a > b:\n    print(a)\nelse:\n    print(b)",
+"answer": "1 a = 80\n2 b = 14\n3 80>14 → True\n4 > 80\nSortie :\n80",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "écris un code qui affiche un triangle de 7 lignes avec des étoiles stp",
+"code": null,
+"answer": "Voici un programme qui dessine un triangle d'étoiles de hauteur 7 :",
+"answer_code": "for i in range(1, 8):\n    print('*' * i)"
+},
+{
+"kind": "monde",
+"question": "Execute ce programme dans ta tete.",
+"code": "for i in range(1, 7):\n    if i % 4 == 0:\n        print(i)",
+"answer": "1 i = 1\n2 1%4==0 → 1==0 → False\n1 i = 2\n2 2%4==0 → 2==0 → False\n1 i = 3\n2 3%4==0 → 3==0 → False\n1 i = 4\n2 4%4==0 → 0==0 → True\n3 > 4\n1 i = 5\n2 5%4==0 → 1==0 → False\n1 i = 6\n2 6%4==0 → 2==0 → False\n1 fin\nSortie :\n4",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "peux-tu écrire un programme qui calcule la moyenne arrondie en dessous de la liste [1, 98, 28, 86, 29] ?",
+"code": null,
+"answer": "Voici un programme qui calcule la moyenne entière de la liste [1, 98, 28, 86, 29] :",
+"answer_code": "t = [1, 98, 28, 86, 29]\ntotal = 0\nfor v in t:\n    total += v\nm = total // len(t)\nprint(m)"
+},
+{
+"kind": "monde",
+"question": "Quel est le résultat de ce code ?",
+"code": "for i in range(1, 8, 2):\n    print(i)",
+"answer": "1 i = 1\n2 > 1\n1 i = 3\n2 > 3\n1 i = 5\n2 > 5\n1 i = 7\n2 > 7\n1 fin\nSortie :\n1\n3\n5\n7",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Imagine ce que ce programme affiche.",
+"code": "z = 38 * 5\nz = z + 0 - z\nif z >= 6:\n    z -= z\nelif z >= 3:\n    while z < 15:\n        print(z)\n        z += 1\nb = z * 5 + z\nz += 9\nz = 17 - 4\nz = b * 8\nprint(b)",
+"answer": "1 z = 38*5 → 190\n2 z = 190+0-190 → 190-190 → 0\n3 0>=6 → False\n5 0>=3 → False\n9 b = 0*5+0 → 0+0 → 0\n10 z = 0+9 → 9\n11 z = 17-4 → 13\n12 z = 0*8 → 0\n13 > 0\nSortie :\n0",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "simule ce programme.",
+"code": "n = 3\nif n + n > 2:\n    n = 11\n    while n < 3:\n        n += 5\nelse:\n    while n < 20:\n        print(n)\n        print(n - 1 - n)\n        n += 2\n    n = n - n\nfor i in range(5):\n    n = i\nprint(n)",
+"answer": "1 n = 3\n2 3+3>2 → 6>2 → True\n3 n = 11\n4 11<3 → False\n12 i = 0\n13 n = 0\n12 i = 1\n13 n = 1\n12 i = 2\n13 n = 2\n12 i = 3\n13 n = 3\n12 i = 4\n13 n = 4\n12 fin\n14 > 4\nSortie :\n4",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Donne-moi un programme qui répète 3 fois le mot maman stp",
+"code": null,
+"answer": "Voici un programme qui affiche 3 fois le mot maman :",
+"answer_code": "for i in range(3):\n    print('maman')"
+},
+{
+"kind": "code",
+"question": "donne-moi un programme qui compte les nombres pairs de la liste [1, 3, 2, 4]",
+"code": null,
+"answer": "Voici un programme qui compte les nombres pairs de la liste [1, 3, 2, 4] :",
+"answer_code": "t = [1, 3, 2, 4]\nn = 0\nfor v in t:\n    if v % 2 == 0:\n        n += 1\nprint(n)"
+},
+{
+"kind": "monde",
+"question": "que fait ce code ?",
+"code": "q = 2 % 5 - 2\nq = 16 * 4 + q\nz = q + q\nr = 'soleil'\ncompte = 21\nt = [40, 7, 0, 9]\nq -= q\nprint(q)",
+"answer": "1 q = 2%5-2 → 2-2 → 0\n2 q = 16*4+0 → 64+0 → 64\n3 z = 64+64 → 128\n4 r = 'soleil'\n5 compte = 21\n6 t = [40, 7, 0, 9]\n7 q = 64-64 → 0\n8 > 0\nSortie :\n0",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Qu'est-ce que ca affiche ?",
+"code": "mot = 'o'\nprint(len(mot))",
+"answer": "1 mot = 'o'\n2 > len('o') → 1\nSortie :\n1",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Imagine ce que ce programme affiche.",
+"code": "total = 26 * 4 * 9\nprint(total)\nif total % 2 != 0:\n    for lettre in 'piano':\n        if lettre == 'x':\n            total += 2\n        if lettre in 'yurs':\n            total += 1\nprint(total)",
+"answer": "1 total = 26*4*9 → 104*9 → 936\n2 > 936\n3 936%2!=0 → 0!=0 → False\n9 > 936\nSortie :\n936\n936",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que fait ce code ?",
+"code": "total = 8\nprint(total)",
+"answer": "1 total = 8\n2 > 8\nSortie :\n8",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "exécute ce programme dans ta tête.",
+"code": "f = 1\nfor i in range(1, 7):\n    f = f * i\nprint(f)",
+"answer": "1 f = 1\n2 i = 1\n3 f = 1*1 → 1\n2 i = 2\n3 f = 1*2 → 2\n2 i = 3\n3 f = 2*3 → 6\n2 i = 4\n3 f = 6*4 → 24\n2 i = 5\n3 f = 24*5 → 120\n2 i = 6\n3 f = 120*6 → 720\n2 fin\n4 > 720\nSortie :\n720",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Exécute ce programme dans ta tête.",
+"code": "a = 9 - 2\nwhile a < 15:\n    print(4 * 3)\n    a = a * 3 + 3\nprint(a)\nif a % 5 == 2:\n    a = a * 3\nelse:\n    while a < 28:\n        print(7 * 8)\n        print(a)\n        a += 6\n    a += a\nprint(a)",
+"answer": "1 a = 9-2 → 7\n2 7<15 → True\n3 > 4*3 → 12\n4 a = 7*3+3 → 21+3 → 24\n2 24<15 → False\n5 > 24\n6 24%5==2 → 4==2 → False\n9 24<28 → True\n10 > 7*8 → 56\n11 > 24\n12 a = 24+6 → 30\n9 30<28 → False\n13 a = 30+30 → 60\n14 > 60\nSortie :\n12\n24\n56\n24\n60",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "ca affiche quoi ?",
+"code": "y = 8 % 3\nn = y + y // y\nq = y + n\nprint(n)",
+"answer": "1 y = 8%3 → 2\n2 n = 2+2//2 → 2+1 → 3\n3 q = 2+3 → 5\n4 > 3\nSortie :\n3",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Ca affiche quoi ?",
+"code": "t = [98, 17, 12, 6, 25]\ntotal = 0\nfor v in t:\n    total += v\nm = total // len(t)\nprint(m)",
+"answer": "1 t = [98, 17, 12, 6, 25]\n2 total = 0\n3 v = 98\n4 total = 0+98 → 98\n3 v = 17\n4 total = 98+17 → 115\n3 v = 12\n4 total = 115+12 → 127\n3 v = 6\n4 total = 127+6 → 133\n3 v = 25\n4 total = 133+25 → 158\n3 fin\n5 m = 158//len(t) → 158//5 → 31\n6 > 31\nSortie :\n31",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Qu'est-ce que ca affiche ?",
+"code": "a = 0 * 7\ntotal = a\nb = a\ny = 17\nprint(a)",
+"answer": "1 a = 0*7 → 0\n2 total = 0\n3 b = 0\n4 y = 17\n5 > 0\nSortie :\n0",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "",
+"code": "z = 25\nnombres = [27, 7]\nfor i in range(0, 1):\n    z += i\nprint(z)",
+"answer": "1 z = 25\n2 nombres = [27, 7]\n3 i = 0\n4 z = 25+0 → 25\n3 fin\n5 > 25\nSortie :\n25",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Imagine ce que ce programme affiche.",
+"code": "q = 78 // 5\nq = q\nfor c in 'vyo':\n    print(c)\nprint(q)",
+"answer": "1 q = 78//5 → 15\n2 q = 15\n3 c = 'v'\n4 > v\n3 c = 'y'\n4 > y\n3 c = 'o'\n4 > o\n3 fin\n5 > 15\nSortie :\nv\ny\no\n15",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "mets bout a bout les mots mer et chat",
+"code": null,
+"answer": "Voici un programme qui colle les mots mer et chat :",
+"answer_code": "a = 'mer'\nb = 'chat'\nprint(a + b)"
+},
+{
+"kind": "monde",
+"question": "Qu'est-ce que ça affiche ?",
+"code": "b = 0 * 9\np = 92 - b\nb += b\np *= 3\nprint(b)",
+"answer": "1 b = 0*9 → 0\n2 p = 92-0 → 92\n3 b = 0+0 → 0\n4 p = 92*3 → 276\n5 > 0\nSortie :\n0",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Qu'affiche ce programme ?",
+"code": "for i in range(1, 6):\n    print('*' * i)",
+"answer": "1 i = 1\n2 > '*'*1 → *\n1 i = 2\n2 > '*'*2 → **\n1 i = 3\n2 > '*'*3 → ***\n1 i = 4\n2 > '*'*4 → ****\n1 i = 5\n2 > '*'*5 → *****\n1 fin\nSortie :\n*\n**\n***\n****\n*****",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Qu'est-ce que ça affiche ?",
+"code": "z = 0 % 8\nn = 8\nprint(z)",
+"answer": "1 z = 0%8 → 0\n2 n = 8\n3 > 0\nSortie :\n0",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Qu'affiche ce programme ?",
+"code": "p = 50 + 8\np = p % 6\ncompte = 14\nif p % 2 == 0:\n    compte *= 2\n    for e in [0]:\n        compte = e\nelse:\n    while p < 10:\n        compte = 88 // compte\n        compte = p + 93 + 7\n        p += 4\nprint(compte)",
+"answer": "1 p = 50+8 → 58\n2 p = 58%6 → 4\n3 compte = 14\n4 4%2==0 → 0==0 → True\n5 compte = 14*2 → 28\n6 e = 0\n7 compte = 0\n6 fin\n13 > 0\nSortie :\n0",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Quel est le résultat de ce code ?",
+"code": "total = 12 * 2\ntotal = total * 4\nprint(total)",
+"answer": "1 total = 12*2 → 24\n2 total = 24*4 → 96\n3 > 96\nSortie :\n96",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Je veux un programme qui écrit la table de multiplication de 3.",
+"code": null,
+"answer": "Voici un programme qui affiche la table de multiplication de 3 :",
+"answer_code": "for i in range(1, 11):\n    print(i * 3)"
+},
+{
+"kind": "monde",
+"question": "Execute ce programme dans ta tete.",
+"code": "a = 9 + 68 // 8\na = a + a - 9\nr = 'pfwrto'\nprint(a)",
+"answer": "1 a = 9+68//8 → 9+8 → 17\n2 a = 17+17-9 → 34-9 → 25\n3 r = 'pfwrto'\n4 > 25\nSortie :\n25",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "trouve les multiples de 4 entre 1 et 7",
+"code": null,
+"answer": "Voici un programme qui affiche les multiples de 4 jusqu'à 7 :",
+"answer_code": "for i in range(1, 8):\n    if i % 4 == 0:\n        print(i)"
+},
+{
+"kind": "monde",
+"question": "Exécute ce programme dans ta tête.",
+"code": "for i in range(1, 8):\n    if 7 % i == 0:\n        print(i)",
+"answer": "1 i = 1\n2 7%1==0 → 0==0 → True\n3 > 1\n1 i = 2\n2 7%2==0 → 1==0 → False\n1 i = 3\n2 7%3==0 → 1==0 → False\n1 i = 4\n2 7%4==0 → 3==0 → False\n1 i = 5\n2 7%5==0 → 2==0 → False\n1 i = 6\n2 7%6==0 → 1==0 → False\n1 i = 7\n2 7%7==0 → 0==0 → True\n3 > 7\n1 fin\nSortie :\n1\n7",
+"answer_code": null
+},
+{
+"kind": "inconnu",
+"question": "fais un programme qui calcule pi",
+"code": null,
+"answer": "Je ne sais pas encore écrire ce programme. Demande-moi par exemple une somme, une table de multiplication ou un compte à rebours.",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Code un programme qui dit combien de nombres pairs il y a dans la liste [15, 23, 14, 8]",
+"code": null,
+"answer": "Voici un programme qui compte les nombres pairs de la liste [15, 23, 14, 8] :",
+"answer_code": "t = [15, 23, 14, 8]\nn = 0\nfor v in t:\n    if v % 2 == 0:\n        n += 1\nprint(n)"
+},
+{
+"kind": "monde",
+"question": "Quel est le résultat de ce code ?",
+"code": "a = 13 % 7\nx = 0 + 32\nprint(x)\nif a != 6:\n    while x < 3:\n        a = a - a\n        a -= x\n        x += 5\nelif x % 5 == 2:\n    x = 30 - 28\nelse:\n    print(a)\nprint(a)",
+"answer": "1 a = 13%7 → 6\n2 x = 0+32 → 32\n3 > 32\n4 6!=6 → False\n9 32%5==2 → 2==2 → True\n10 x = 30-28 → 2\n13 > 6\nSortie :\n32\n6",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "",
+"code": "y = 9\nb = y\nif y + 19 < 17:\n    for j in range(3):\n        y = 53\n        print('ami', j)\n        y = y * y\n    b = y - b\nelif b > b:\n    while y < 23:\n        y = y * 2 + 2\nelse:\n    print(8 * y)\nprint(b)",
+"answer": "1 y = 9\n2 b = 9\n3 9+19<17 → 28<17 → False\n9 9>9 → False\n13 > 8*9 → 72\n14 > 9\nSortie :\n72\n9",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "ecris un programme python qui écrit le mot pomme à l'envers s'il te plaît",
+"code": null,
+"answer": "Voici un programme qui inverse le mot pomme :",
+"answer_code": "mot = 'pomme'\nr = ''\nfor c in mot:\n    r = c + r\nprint(r)"
+},
+{
+"kind": "code",
+"question": "Fais un programme qui affiche 3 fois le mot o",
+"code": null,
+"answer": "Voici un programme qui affiche 3 fois le mot o :",
+"answer_code": "for i in range(3):\n    print('o')"
+},
+{
+"kind": "monde",
+"question": "Imagine ce que ce programme affiche.",
+"code": "print(0)\nliste = [25, 15, 8, 27, 4, 16]\nfor c in 'b':\n    print(c)\nprint(2)",
+"answer": "1 > 0\n2 liste = [25, 15, 8, 27, 4, 16]\n3 c = 'b'\n4 > b\n3 fin\n5 > 2\nSortie :\n0\nb\n2",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "",
+"code": "n = 4\nn = n\nif n % 3 != 0:\n    if n > 8:\n        n *= 3\n        n = n\n    n = n * 5\nn += n\nn -= n\nr = 'cdsz'\nn += 3\nprint(r)",
+"answer": "1 n = 4\n2 n = 4\n3 4%3!=0 → 1!=0 → True\n4 4>8 → False\n7 n = 4*5 → 20\n8 n = 20+20 → 40\n9 n = 40-40 → 0\n10 r = 'cdsz'\n11 n = 0+3 → 3\n12 > cdsz\nSortie :\ncdsz",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "affiche un triangle de 6 lignes avec des étoiles",
+"code": null,
+"answer": "Voici un programme qui dessine un triangle d'étoiles de hauteur 6 :",
+"answer_code": "for i in range(1, 7):\n    print('*' * i)"
+},
+{
+"kind": "code",
+"question": "fais-moi un programme qui dessine un triangle d'étoiles de hauteur 7.",
+"code": null,
+"answer": "Voici un programme qui dessine un triangle d'étoiles de hauteur 7 :",
+"answer_code": "for i in range(1, 8):\n    print('*' * i)"
+},
+{
+"kind": "monde",
+"question": "Que va afficher ce programme ?",
+"code": "compte = 3 * 4\nb = 0 // 9\nif b % 3 != 2:\n    b = 8 * 11 % 3\n    b = b * 2\nelif compte != compte:\n    compte = b * 6\nelse:\n    compte = b\nprint(compte)",
+"answer": "1 compte = 3*4 → 12\n2 b = 0//9 → 0\n3 0%3!=2 → 0!=2 → True\n4 b = 8*11%3 → 88%3 → 1\n5 b = 1*2 → 2\n10 > 12\nSortie :\n12",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Qu'est-ce que ça affiche ?",
+"code": "n = 15 - 10\nq = n\nprint(n)",
+"answer": "1 n = 15-10 → 5\n2 q = 5\n3 > 5\nSortie :\n5",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Calcule la factorielle de 5.",
+"code": null,
+"answer": "Voici un programme qui calcule la factorielle de 5 :",
+"answer_code": "f = 1\nfor i in range(1, 6):\n    f = f * i\nprint(f)"
+},
+{
+"kind": "code",
+"question": "affiche les nombres de 1 à 5",
+"code": null,
+"answer": "Voici un programme qui compte de 1 à 5 :",
+"answer_code": "for i in range(1, 6):\n    print(i)"
+},
+{
+"kind": "parle",
+"question": "Tu es une IA ?",
+"code": null,
+"answer": "Je suis une toute petite IA. Je connais seulement un mini-Python, et je me trompe encore.",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "qu'affiche ce programme ?",
+"code": "for i in range(1, 4):\n    if 3 % i == 0:\n        print(i)",
+"answer": "1 i = 1\n2 3%1==0 → 0==0 → True\n3 > 1\n1 i = 2\n2 3%2==0 → 1==0 → False\n1 i = 3\n2 3%3==0 → 0==0 → True\n3 > 3\n1 fin\nSortie :\n1\n3",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "qu'est-ce que ca affiche ?",
+"code": "y = 18 % 6 * 4\ny = y - y\nfor v in [6, 6, 10, 10]:\n    y += y\nprint(y)",
+"answer": "1 y = 18%6*4 → 0*4 → 0\n2 y = 0-0 → 0\n3 v = 6\n4 y = 0+0 → 0\n3 v = 6\n4 y = 0+0 → 0\n3 v = 10\n4 y = 0+0 → 0\n3 v = 10\n4 y = 0+0 → 0\n3 fin\n5 > 0\nSortie :\n0",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "que fait ce programme ?",
+"code": "t = [1, 5, 18]\nn = 0\nfor v in t:\n    if v % 2 == 0:\n        n += 1\nprint(n)",
+"answer": "1 t = [1, 5, 18]\n2 n = 0\n3 v = 1\n4 1%2==0 → 1==0 → False\n3 v = 5\n4 5%2==0 → 1==0 → False\n3 v = 18\n4 18%2==0 → 0==0 → True\n5 n = 0+1 → 1\n3 fin\n6 > 1\nSortie :\n1",
+"answer_code": null
+},
+{
+"kind": "parle",
+"question": "c'est quoi un world model ?",
+"code": null,
+"answer": "Un world model imagine ce qui va se passer avant de le faire. Moi, j'imagine ce qu'un programme va afficher avant de le lancer.",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "qu'est-ce que ca affiche ?",
+"code": "for i in range(2, 5):\n    print('livre', i)\n    print(i)\n    print('loup')",
+"answer": "1 i = 2\n2 > livre 2\n3 > 2\n4 > loup\n1 i = 3\n2 > livre 3\n3 > 3\n4 > loup\n1 i = 4\n2 > livre 4\n3 > 4\n4 > loup\n1 fin\nSortie :\nlivre 2\n2\nloup\nlivre 3\n3\nloup\nlivre 4\n4\nloup",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Ca affiche quoi ?",
+"code": "print(66 + 6)",
+"answer": "1 > 66+6 → 72\nSortie :\n72",
+"answer_code": null
+},
+{
+"kind": "inconnu",
+"question": "Tu connais la France ?",
+"code": null,
+"answer": "Je ne sais pas encore répondre à ça. Je suis tout petit : je sais écrire des petits programmes Python et imaginer ce qu'ils affichent.",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "que fait ce code ?",
+"code": "q = 4 * 7 + 1\ny = 9\nprint(y)",
+"answer": "1 q = 4*7+1 → 28+1 → 29\n2 y = 9\n3 > 9\nSortie :\n9",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "imagine ce que ce programme affiche.",
+"code": "a = 26\nq = a + a\na = q // 7\nfor i in range(3, 9):\n    q = 23 % 6\nprint(a)",
+"answer": "1 a = 26\n2 q = 26+26 → 52\n3 a = 52//7 → 7\n4 i = 3\n5 q = 23%6 → 5\n4 i = 4\n5 q = 23%6 → 5\n4 i = 5\n5 q = 23%6 → 5\n4 i = 6\n5 q = 23%6 → 5\n4 i = 7\n5 q = 23%6 → 5\n4 i = 8\n5 q = 23%6 → 5\n4 fin\n6 > 7\nSortie :\n7",
+"answer_code": null
+},
+{
+"kind": "parle",
+"question": "Tu sais faire quoi ?",
+"code": null,
+"answer": "Je sais écrire des petits programmes Python et imaginer ce qu'ils affichent, ligne par ligne. Essaie : « Écris un programme qui affiche la table de 7 ».",
+"answer_code": null
+},
+{
+"kind": "inconnu",
+"question": "Raconte une histoire sur la santé",
+"code": null,
+"answer": "Je ne sais pas encore répondre à ça. Je suis tout petit : je sais écrire des petits programmes Python et imaginer ce qu'ils affichent.",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Code un programme qui dit combien de nombres pairs il y a dans la liste [24, 25, 5, 25] s'il te plaît",
+"code": null,
+"answer": "Voici un programme qui compte les nombres pairs de la liste [24, 25, 5, 25] :",
+"answer_code": "t = [24, 25, 5, 25]\nn = 0\nfor v in t:\n    if v % 2 == 0:\n        n += 1\nprint(n)"
+},
+{
+"kind": "monde",
+"question": "Imagine ce que ce programme affiche.",
+"code": "a = 6 * 3\nfor v in [1, 3, 12, 30]:\n    a = 3\na += a\nprint(a)\nprint(8)",
+"answer": "1 a = 6*3 → 18\n2 v = 1\n3 a = 3\n2 v = 3\n3 a = 3\n2 v = 12\n3 a = 3\n2 v = 30\n3 a = 3\n2 fin\n4 a = 3+3 → 6\n5 > 6\n6 > 8\nSortie :\n6\n8",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Simule ce programme.",
+"code": "x = 2 * 1 * 3\nx *= 3\nprint(x)",
+"answer": "1 x = 2*1*3 → 2*3 → 6\n2 x = 6*3 → 18\n3 > 18\nSortie :\n18",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Simule ce programme.",
+"code": "for i in range(1, 11):\n    print(i * 7)",
+"answer": "1 i = 1\n2 > 1*7 → 7\n1 i = 2\n2 > 2*7 → 14\n1 i = 3\n2 > 3*7 → 21\n1 i = 4\n2 > 4*7 → 28\n1 i = 5\n2 > 5*7 → 35\n1 i = 6\n2 > 6*7 → 42\n1 i = 7\n2 > 7*7 → 49\n1 i = 8\n2 > 8*7 → 56\n1 i = 9\n2 > 9*7 → 63\n1 i = 10\n2 > 10*7 → 70\n1 fin\nSortie :\n7\n14\n21\n28\n35\n42\n49\n56\n63\n70",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Peux-tu ecrire un programme qui affiche la table de 5 ?",
+"code": null,
+"answer": "Voici un programme qui affiche la table de multiplication de 5 :",
+"answer_code": "for i in range(1, 11):\n    print(i * 5)"
+},
+{
+"kind": "monde",
+"question": "Que fait ce code ?",
+"code": "for i in range(1, 8):\n    print('*' * i)",
+"answer": "1 i = 1\n2 > '*'*1 → *\n1 i = 2\n2 > '*'*2 → **\n1 i = 3\n2 > '*'*3 → ***\n1 i = 4\n2 > '*'*4 → ****\n1 i = 5\n2 > '*'*5 → *****\n1 i = 6\n2 > '*'*6 → ******\n1 i = 7\n2 > '*'*7 → *******\n1 fin\nSortie :\n*\n**\n***\n****\n*****\n******\n*******",
+"answer_code": null
+},
+{
+"kind": "inconnu",
+"question": "Ecris un programme Python qui calcule pi",
+"code": null,
+"answer": "Je ne sais pas encore écrire ce programme. Demande-moi par exemple une somme, une table de multiplication ou un compte à rebours.",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Imagine ce que ce programme affiche.",
+"code": "a = 23 + 5\na = 0 + 81 + 9\na *= 4\nb = 2 + a\nliste = [97, 1, 3, 1]\nprint(liste)",
+"answer": "1 a = 23+5 → 28\n2 a = 0+81+9 → 81+9 → 90\n3 a = 90*4 → 360\n4 b = 2+360 → 362\n5 liste = [97, 1, 3, 1]\n6 > [97, 1, 3, 1]\nSortie :\n[97, 1, 3, 1]",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "exécute ce programme dans ta tête.",
+"code": "t = [28, 6, 22]\nn = 0\nfor v in t:\n    if v % 2 == 0:\n        n += 1\nprint(n)",
+"answer": "1 t = [28, 6, 22]\n2 n = 0\n3 v = 28\n4 28%2==0 → 0==0 → True\n5 n = 0+1 → 1\n3 v = 6\n4 6%2==0 → 0==0 → True\n5 n = 1+1 → 2\n3 v = 22\n4 22%2==0 → 0==0 → True\n5 n = 2+1 → 3\n3 fin\n6 > 3\nSortie :\n3",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que fait ce programme ?",
+"code": "x = 28 * 6\nfor i in range(9, 17, 2):\n    x = 3\n    x = i\nliste = [4, 66]\nprint(x)",
+"answer": "1 x = 28*6 → 168\n2 i = 9\n3 x = 3\n4 x = 9\n2 i = 11\n3 x = 3\n4 x = 11\n2 i = 13\n3 x = 3\n4 x = 13\n2 i = 15\n3 x = 3\n4 x = 15\n2 fin\n5 liste = [4, 66]\n6 > 15\nSortie :\n15",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que va afficher ce programme ?",
+"code": "t = [5, 17, 27, 19, 11, 25]\nm = t[0]\nfor v in t:\n    if v > m:\n        m = v\nprint(m)",
+"answer": "1 t = [5, 17, 27, 19, 11, 25]\n2 m = t[0] → 5\n3 v = 5\n4 5>5 → False\n3 v = 17\n4 17>5 → True\n5 m = 17\n3 v = 27\n4 27>17 → True\n5 m = 27\n3 v = 19\n4 19>27 → False\n3 v = 11\n4 11>27 → False\n3 v = 25\n4 25>27 → False\n3 fin\n6 > 27\nSortie :\n27",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Calcule 2 puissance 5 stp",
+"code": null,
+"answer": "Voici un programme qui calcule 2 puissance 5 :",
+"answer_code": "p = 1\nfor i in range(5):\n    p = p * 2\nprint(p)"
+},
+{
+"kind": "monde",
+"question": "Quel est le résultat de ce code ?",
+"code": "b = 28 + 98\na = b * 7\nif b >= a:\n    b = b * 7\n    a = 27 + b\nprint(a)",
+"answer": "1 b = 28+98 → 126\n2 a = 126*7 → 882\n3 126>=882 → False\n6 > 882\nSortie :\n882",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Simule ce programme.",
+"code": "print('piano')",
+"answer": "1 > piano\nSortie :\npiano",
+"answer_code": null
+},
+{
+"kind": "parle",
+"question": "es-tu intelligent ?",
+"code": null,
+"answer": "Je suis une toute petite IA. Je connais seulement un mini-Python, et je me trompe encore.",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que va afficher ce programme ?",
+"code": "for i in range(0, 8, 2):\n    print(i)",
+"answer": "1 i = 0\n2 > 0\n1 i = 2\n2 > 2\n1 i = 4\n2 > 4\n1 i = 6\n2 > 6\n1 fin\nSortie :\n0\n2\n4\n6",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Écris un code qui calcule la factorielle de 4.",
+"code": null,
+"answer": "Voici un programme qui calcule la factorielle de 4 :",
+"answer_code": "f = 1\nfor i in range(1, 5):\n    f = f * i\nprint(f)"
+},
+{
+"kind": "monde",
+"question": "Que fait ce code ?",
+"code": "q = 9\nif q <= q:\n    q = q * q + q\nelse:\n    for j in range(0, 1):\n        q = 19\n        q = 30\n        print(q)\n    print(q)\nprint(q)",
+"answer": "1 q = 9\n2 9<=9 → True\n3 q = 9*9+9 → 81+9 → 90\n10 > 90\nSortie :\n90",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "que va afficher ce programme ?",
+"code": "y = 1 + 1\nfor c in 'chat':\n    if c in 'aeiou':\n        y += 2\nprint(y)",
+"answer": "1 y = 1+1 → 2\n2 c = 'c'\n3 'c' in 'aeiou' → False\n2 c = 'h'\n3 'h' in 'aeiou' → False\n2 c = 'a'\n3 'a' in 'aeiou' → True\n4 y = 2+2 → 4\n2 c = 't'\n3 't' in 'aeiou' → False\n2 fin\n5 > 4\nSortie :\n4",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Simule ce programme.",
+"code": "p = 8\np = 4 + p\ns = 'z'\nprint(s)\nif p % 4 != 1:\n    for lettre in s:\n        if lettre in 'aeiou':\n            p += 3\n        s = lettre + s\np += 27\nprint(s)",
+"answer": "1 p = 8\n2 p = 4+8 → 12\n3 s = 'z'\n4 > z\n5 12%4!=1 → 0!=1 → True\n6 lettre = 'z'\n7 'z' in 'aeiou' → False\n9 s = 'z'+'z' → 'zz'\n6 fin\n10 p = 12+27 → 39\n11 > zz\nSortie :\nz\nzz",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Ça affiche quoi ?",
+"code": "a = 'x'\nb = 'arbre'\nprint(a + b)",
+"answer": "1 a = 'x'\n2 b = 'arbre'\n3 > 'x'+'arbre' → xarbre\nSortie :\nxarbre",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Qu'est-ce que ça affiche ?",
+"code": "y = 8\nwhile y < 79:\n    print(y)\n    if y % 3 != 0:\n        print(y)\n    y = y * 3 + 3\nprint(y)",
+"answer": "1 y = 8\n2 8<79 → True\n3 > 8\n4 8%3!=0 → 2!=0 → True\n5 > 8\n6 y = 8*3+3 → 24+3 → 27\n2 27<79 → True\n3 > 27\n4 27%3!=0 → 0!=0 → False\n6 y = 27*3+3 → 81+3 → 84\n2 84<79 → False\n7 > 84\nSortie :\n8\n8\n27\n84",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Dis Bonjour stp",
+"code": null,
+"answer": "Voici un programme qui affiche Bonjour :",
+"answer_code": "print('Bonjour')"
+},
+{
+"kind": "monde",
+"question": "qu'est-ce que ça affiche ?",
+"code": "y = 22 + 2 + 84\ny += y\ny = y\nprint(y + 6)",
+"answer": "1 y = 22+2+84 → 24+84 → 108\n2 y = 108+108 → 216\n3 y = 216\n4 > 216+6 → 222\nSortie :\n222",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "",
+"code": "mot = 'j'\nn = 0\nfor c in mot:\n    if c in 'aeiouy':\n        n += 1\nprint(n)",
+"answer": "1 mot = 'j'\n2 n = 0\n3 c = 'j'\n4 'j' in 'aeiouy' → False\n3 fin\n6 > 0\nSortie :\n0",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Simule ce programme.",
+"code": "for i in range(2):\n    print(i)\n    print(i)\n    print(8 + i)\nfor c in 'my':\n    print(c)\nprint(9 - 6 // 8)",
+"answer": "1 i = 0\n2 > 0\n3 > 0\n4 > 8+0 → 8\n1 i = 1\n2 > 1\n3 > 1\n4 > 8+1 → 9\n1 fin\n5 c = 'm'\n6 > m\n5 c = 'y'\n6 > y\n5 fin\n7 > 9-6//8 → 9-0 → 9\nSortie :\n0\n0\n8\n1\n1\n9\nm\ny\n9",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "que va afficher ce programme ?",
+"code": "print('Coucou')",
+"answer": "1 > Coucou\nSortie :\nCoucou",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que va afficher ce programme ?",
+"code": "for i in range(0, 5):\n    print(i)\n    print(i)\nnombres = [3, 8, 14, 0, 3]\nprint(nombres)",
+"answer": "1 i = 0\n2 > 0\n3 > 0\n1 i = 1\n2 > 1\n3 > 1\n1 i = 2\n2 > 2\n3 > 2\n1 i = 3\n2 > 3\n3 > 3\n1 i = 4\n2 > 4\n3 > 4\n1 fin\n4 nombres = [3, 8, 14, 0, 3]\n5 > [3, 8, 14, 0, 3]\nSortie :\n0\n0\n1\n1\n2\n2\n3\n3\n4\n4\n[3, 8, 14, 0, 3]",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Quel est le résultat de ce code ?",
+"code": "t = []\nfor i in range(3, 9):\n    if i >= i:\n        print(i)\n        print(i)\n    else:\n        print(i)\nprint(t)",
+"answer": "1 t = []\n2 i = 3\n3 3>=3 → True\n4 > 3\n5 > 3\n2 i = 4\n3 4>=4 → True\n4 > 4\n5 > 4\n2 i = 5\n3 5>=5 → True\n4 > 5\n5 > 5\n2 i = 6\n3 6>=6 → True\n4 > 6\n5 > 6\n2 i = 7\n3 7>=7 → True\n4 > 7\n5 > 7\n2 i = 8\n3 8>=8 → True\n4 > 8\n5 > 8\n2 fin\n8 > []\nSortie :\n3\n3\n4\n4\n5\n5\n6\n6\n7\n7\n8\n8\n[]",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "qu'est-ce que ca affiche ?",
+"code": "n = 11\nn = 29 + 2 - 25\nprint(n)",
+"answer": "1 n = 11\n2 n = 29+2-25 → 31-25 → 6\n3 > 6\nSortie :\n6",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "quel est le resultat de ce code ?",
+"code": "for i in range(1, 7):\n    if 6 % i == 0:\n        print(i)",
+"answer": "1 i = 1\n2 6%1==0 → 0==0 → True\n3 > 1\n1 i = 2\n2 6%2==0 → 0==0 → True\n3 > 2\n1 i = 3\n2 6%3==0 → 0==0 → True\n3 > 3\n1 i = 4\n2 6%4==0 → 2==0 → False\n1 i = 5\n2 6%5==0 → 1==0 → False\n1 i = 6\n2 6%6==0 → 0==0 → True\n3 > 6\n1 fin\nSortie :\n1\n2\n3\n6",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "execute ce programme dans ta tete.",
+"code": "y = 25\ny += y\nfor c in 'k':\n    if c in 'aeiou':\n        y += 1\nprint(y)",
+"answer": "1 y = 25\n2 y = 25+25 → 50\n3 c = 'k'\n4 'k' in 'aeiou' → False\n3 fin\n6 > 50\nSortie :\n50",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Imagine ce que ce programme affiche.",
+"code": "a = 0\nb = 1\nfor i in range(3):\n    print(a)\n    c = a + b\n    a = b\n    b = c",
+"answer": "1 a = 0\n2 b = 1\n3 i = 0\n4 > 0\n5 c = 0+1 → 1\n6 a = 1\n7 b = 1\n3 i = 1\n4 > 1\n5 c = 1+1 → 2\n6 a = 1\n7 b = 2\n3 i = 2\n4 > 1\n5 c = 1+2 → 3\n6 a = 2\n7 b = 3\n3 fin\nSortie :\n0\n1\n1",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que va afficher ce programme ?",
+"code": "z = 6 - 5\nz = z\nprint(z)",
+"answer": "1 z = 6-5 → 1\n2 z = 1\n3 > 1\nSortie :\n1",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Quel est le résultat de ce code ?",
+"code": "n = 9\nwhile n > 0:\n    print(n)\n    n -= 1\nprint('Décollage !')",
+"answer": "1 n = 9\n2 9>0 → True\n3 > 9\n4 n = 9-1 → 8\n2 8>0 → True\n3 > 8\n4 n = 8-1 → 7\n2 7>0 → True\n3 > 7\n4 n = 7-1 → 6\n2 6>0 → True\n3 > 6\n4 n = 6-1 → 5\n2 5>0 → True\n3 > 5\n4 n = 5-1 → 4\n2 4>0 → True\n3 > 4\n4 n = 4-1 → 3\n2 3>0 → True\n3 > 3\n4 n = 3-1 → 2\n2 2>0 → True\n3 > 2\n4 n = 2-1 → 1\n2 1>0 → True\n3 > 1\n4 n = 1-1 → 0\n2 0>0 → False\n5 > Décollage !\nSortie :\n9\n8\n7\n6\n5\n4\n3\n2\n1\nDécollage !",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Ça affiche quoi ?",
+"code": "q = 0 * 7\nq *= 4\nprint(q)",
+"answer": "1 q = 0*7 → 0\n2 q = 0*4 → 0\n3 > 0\nSortie :\n0",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Crée un programme qui fait le total de la liste [7, 22]",
+"code": null,
+"answer": "Voici un programme qui calcule la somme de la liste [7, 22] :",
+"answer_code": "t = [7, 22]\ntotal = 0\nfor v in t:\n    total += v\nprint(total)"
+},
+{
+"kind": "monde",
+"question": "Que fait ce programme ?",
+"code": "for i in range(1, 8):\n    print(i * i)",
+"answer": "1 i = 1\n2 > 1*1 → 1\n1 i = 2\n2 > 2*2 → 4\n1 i = 3\n2 > 3*3 → 9\n1 i = 4\n2 > 4*4 → 16\n1 i = 5\n2 > 5*5 → 25\n1 i = 6\n2 > 6*6 → 36\n1 i = 7\n2 > 7*7 → 49\n1 fin\nSortie :\n1\n4\n9\n16\n25\n36\n49",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Donne-moi un programme qui dit « Bonne nuit » stp",
+"code": null,
+"answer": "Voici un programme qui affiche « Bonne nuit » :",
+"answer_code": "print('Bonne nuit')"
+},
+{
+"kind": "monde",
+"question": "Quel est le resultat de ce code ?",
+"code": "for v in [57, 3, 5, 28, 9]:\n    print(v)",
+"answer": "1 v = 57\n2 > 57\n1 v = 3\n2 > 3\n1 v = 5\n2 > 5\n1 v = 28\n2 > 28\n1 v = 9\n2 > 9\n1 fin\nSortie :\n57\n3\n5\n28\n9",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Crée un programme qui affiche les nombres impairs de 1 à 17 stp",
+"code": null,
+"answer": "Voici un programme qui affiche les nombres impairs jusqu'à 17 :",
+"answer_code": "for i in range(1, 18, 2):\n    print(i)"
+},
+{
+"kind": "monde",
+"question": "Imagine ce que ce programme affiche.",
+"code": "b = 29 % 9\ncompte = b + b\nb = compte - b\nprint(compte)",
+"answer": "1 b = 29%9 → 2\n2 compte = 2+2 → 4\n3 b = 4-2 → 2\n4 > 4\nSortie :\n4",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Crée un programme qui compte de 8 a 1 puis affiche decollage.",
+"code": null,
+"answer": "Voici un programme qui fait un compte à rebours à partir de 8 :",
+"answer_code": "n = 8\nwhile n > 0:\n    print(n)\n    n -= 1\nprint('Décollage !')"
+},
+{
+"kind": "monde",
+"question": "Execute ce programme dans ta tete.",
+"code": "p = 5 + 14\np = p\nfor v in [1, 5, 9, 9]:\n    p = 24 % 6\n    print(p)\np += 9\nprint(p)\np += 5\nprint(p)",
+"answer": "1 p = 5+14 → 19\n2 p = 19\n3 v = 1\n4 p = 24%6 → 0\n5 > 0\n3 v = 5\n4 p = 24%6 → 0\n5 > 0\n3 v = 9\n4 p = 24%6 → 0\n5 > 0\n3 v = 9\n4 p = 24%6 → 0\n5 > 0\n3 fin\n6 p = 0+9 → 9\n7 > 9\n8 p = 9+5 → 14\n9 > 14\nSortie :\n0\n0\n0\n0\n9\n14",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que va afficher ce programme ?",
+"code": "b = 19\ntotal = b + b\nprint(total)",
+"answer": "1 b = 19\n2 total = 19+19 → 38\n3 > 38\nSortie :\n38",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que fait ce programme ?",
+"code": "a = 10 - 4 + 20\nq = 20 + 8\nif q < 12:\n    if a - q > 91:\n        print(q)\n        a = q * 1 + 69\nelif q - q < 18:\n    a = a - a\na = 0\nmot = 'train'\na += 18\ncompte = 25\nprint(a)",
+"answer": "1 a = 10-4+20 → 6+20 → 26\n2 q = 20+8 → 28\n3 28<12 → False\n7 28-28<18 → 0<18 → True\n8 a = 26-26 → 0\n9 a = 0\n10 mot = 'train'\n11 a = 0+18 → 18\n12 compte = 25\n13 > 18\nSortie :\n18",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "fais-moi un programme qui multiplie les nombres de 1 a 3.",
+"code": null,
+"answer": "Voici un programme qui calcule la factorielle de 3 :",
+"answer_code": "f = 1\nfor i in range(1, 4):\n    f = f * i\nprint(f)"
+},
+{
+"kind": "monde",
+"question": "simule ce programme.",
+"code": "print(4 + 7 - 2)\nb = 69 + 1\nb = 56\nprint(b)",
+"answer": "1 > 4+7-2 → 11-2 → 9\n2 b = 69+1 → 70\n3 b = 56\n4 > 56\nSortie :\n9\n56",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que fait ce programme ?",
+"code": "p = 1\nfor i in range(2):\n    p = p * 2\nprint(p)",
+"answer": "1 p = 1\n2 i = 0\n3 p = 1*2 → 2\n2 i = 1\n3 p = 2*2 → 4\n2 fin\n4 > 4\nSortie :\n4",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Imagine ce que ce programme affiche.",
+"code": "compte = 1 % 3\ncompte = compte + 0\nprint(compte)",
+"answer": "1 compte = 1%3 → 1\n2 compte = 1+0 → 1\n3 > 1\nSortie :\n1",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "que fait ce programme ?",
+"code": "print(8 * 1 + 4)",
+"answer": "1 > 8*1+4 → 8+4 → 12\nSortie :\n12",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "quel est le resultat de ce code ?",
+"code": "compte = 9 - 6\ncompte = compte * 7\nprint(compte)",
+"answer": "1 compte = 9-6 → 3\n2 compte = 3*7 → 21\n3 > 21\nSortie :\n21",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que va afficher ce programme ?",
+"code": "a = 0\nb = 1\nfor i in range(5):\n    print(a)\n    c = a + b\n    a = b\n    b = c",
+"answer": "1 a = 0\n2 b = 1\n3 i = 0\n4 > 0\n5 c = 0+1 → 1\n6 a = 1\n7 b = 1\n3 i = 1\n4 > 1\n5 c = 1+1 → 2\n6 a = 1\n7 b = 2\n3 i = 2\n4 > 1\n5 c = 1+2 → 3\n6 a = 2\n7 b = 3\n3 i = 3\n4 > 2\n5 c = 2+3 → 5\n6 a = 3\n7 b = 5\n3 i = 4\n4 > 3\n5 c = 3+5 → 8\n6 a = 5\n7 b = 8\n3 fin\nSortie :\n0\n1\n1\n2\n3",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Quel est le résultat de ce code ?",
+"code": "t = [56, 25, 17]\nm = t[0]\nfor v in t:\n    if v > m:\n        m = v\nprint(m)",
+"answer": "1 t = [56, 25, 17]\n2 m = t[0] → 56\n3 v = 56\n4 56>56 → False\n3 v = 25\n4 25>56 → False\n3 v = 17\n4 17>56 → False\n3 fin\n6 > 56\nSortie :\n56",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Exécute ce programme dans ta tête.",
+"code": "x = 0\nprint(x)\nx -= x\nfor c in 'grnamn':\n    print(c)\n    print(c)\nif x <= x:\n    x *= 2\n    if x <= 3:\n        x *= 3\nelif x == x:\n    x *= 2\nprint(x)",
+"answer": "1 x = 0\n2 > 0\n3 x = 0-0 → 0\n4 c = 'g'\n5 > g\n6 > g\n4 c = 'r'\n5 > r\n6 > r\n4 c = 'n'\n5 > n\n6 > n\n4 c = 'a'\n5 > a\n6 > a\n4 c = 'm'\n5 > m\n6 > m\n4 c = 'n'\n5 > n\n6 > n\n4 fin\n7 0<=0 → True\n8 x = 0*2 → 0\n9 0<=3 → True\n10 x = 0*3 → 0\n13 > 0\nSortie :\n0\ng\ng\nr\nr\nn\nn\na\na\nm\nm\nn\nn\n0",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que fait ce code ?",
+"code": "q = 20 + 8\nfor c in 'zb':\n    if c in 'aeiou':\n        q += 3\n    if c in 'aeiouy':\n        q += 3\nif q + q > 8:\n    q = q + q\nelse:\n    q = q\nprint(q)",
+"answer": "1 q = 20+8 → 28\n2 c = 'z'\n3 'z' in 'aeiou' → False\n5 'z' in 'aeiouy' → False\n2 c = 'b'\n3 'b' in 'aeiou' → False\n5 'b' in 'aeiouy' → False\n2 fin\n7 28+28>8 → 56>8 → True\n8 q = 28+28 → 56\n11 > 56\nSortie :\n56",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Code un programme qui fait un compte a rebours depuis 6 stp",
+"code": null,
+"answer": "Voici un programme qui fait un compte à rebours à partir de 6 :",
+"answer_code": "n = 6\nwhile n > 0:\n    print(n)\n    n -= 1\nprint('Décollage !')"
+},
+{
+"kind": "monde",
+"question": "Imagine ce que ce programme affiche.",
+"code": "print(20 + 20 - 6)",
+"answer": "1 > 20+20-6 → 40-6 → 34\nSortie :\n34",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Qu'est-ce que ça affiche ?",
+"code": "b = 6 + 8 + 9\nfor c in 'um':\n    print(c)\nmot = 'ikp'\nb = b + b\nb = b - b\nif b < 9:\n    b = b\nelif b == b:\n    for j in range(9, 12, 4):\n        mot = mot[3]\nprint(b)",
+"answer": "1 b = 6+8+9 → 14+9 → 23\n2 c = 'u'\n3 > u\n2 c = 'm'\n3 > m\n2 fin\n4 mot = 'ikp'\n5 b = 23+23 → 46\n6 b = 46-46 → 0\n7 0<9 → True\n8 b = 0\n12 > 0\nSortie :\nu\nm\n0",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Exécute ce programme dans ta tête.",
+"code": "print(83 - 22)",
+"answer": "1 > 83-22 → 61\nSortie :\n61",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que fait ce code ?",
+"code": "b = 4 + 1\nprint(b)\nif b + b < 1:\n    b *= 3\n    b += b\nx = b - b\ncompte = b % 7 - 5\nnombres = [50]\nprint(b)",
+"answer": "1 b = 4+1 → 5\n2 > 5\n3 5+5<1 → 10<1 → False\n6 x = 5-5 → 0\n7 compte = 5%7-5 → 5-5 → 0\n8 nombres = [50]\n9 > 5\nSortie :\n5\n5",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Qu'affiche ce programme ?",
+"code": "n = 2 + 27 % 9\nmot = 'tigre'\nr = ''\nprint(mot)",
+"answer": "1 n = 2+27%9 → 2+0 → 2\n2 mot = 'tigre'\n3 r = ''\n4 > tigre\nSortie :\ntigre",
+"answer_code": null
+},
+{
+"kind": "parle",
+"question": "Super",
+"code": null,
+"answer": "Merci !",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Imagine ce que ce programme affiche.",
+"code": "x = 5 - 3\nx = 13 + x\nx *= 2\nprint(x)",
+"answer": "1 x = 5-3 → 2\n2 x = 13+2 → 15\n3 x = 15*2 → 30\n4 > 30\nSortie :\n30",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que va afficher ce programme ?",
+"code": "compte = 80 * 8\nif compte == compte:\n    for j in range(0, 4):\n        compte = 10 + j\n        compte = compte\nelse:\n    while compte < 17:\n        compte += 1\n    compte = 3\nprint(compte)",
+"answer": "1 compte = 80*8 → 640\n2 640==640 → True\n3 j = 0\n4 compte = 10+0 → 10\n5 compte = 10\n3 j = 1\n4 compte = 10+1 → 11\n5 compte = 11\n3 j = 2\n4 compte = 10+2 → 12\n5 compte = 12\n3 j = 3\n4 compte = 10+3 → 13\n5 compte = 13\n3 fin\n10 > 13\nSortie :\n13",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Quel est le resultat de ce code ?",
+"code": "n = 0 + 27 + 1\nliste = []\nn = n * 8\nprint(liste)",
+"answer": "1 n = 0+27+1 → 27+1 → 28\n2 liste = []\n3 n = 28*8 → 224\n4 > []\nSortie :\n[]",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "qu'affiche ce programme ?",
+"code": "x = 4 - 2\nfor i in range(4):\n    x = x + i\n    while x >= 5:\n        print(i)\n        print(i)\n        x -= 3\nprint(x)",
+"answer": "1 x = 4-2 → 2\n2 i = 0\n3 x = 2+0 → 2\n4 2>=5 → False\n2 i = 1\n3 x = 2+1 → 3\n4 3>=5 → False\n2 i = 2\n3 x = 3+2 → 5\n4 5>=5 → True\n5 > 2\n6 > 2\n7 x = 5-3 → 2\n4 2>=5 → False\n2 i = 3\n3 x = 2+3 → 5\n4 5>=5 → True\n5 > 3\n6 > 3\n7 x = 5-3 → 2\n4 2>=5 → False\n2 fin\n8 > 2\nSortie :\n2\n2\n3\n3\n2",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Simule ce programme.",
+"code": "x = 14\nb = 4\nprint(x)",
+"answer": "1 x = 14\n2 b = 4\n3 > 14\nSortie :\n14",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "peux-tu ecrire un programme qui affiche les 3 premiers nombres de Fibonacci ?",
+"code": null,
+"answer": "Voici un programme qui affiche les 3 premiers nombres de Fibonacci :",
+"answer_code": "a = 0\nb = 1\nfor i in range(3):\n    print(a)\n    c = a + b\n    a = b\n    b = c"
+},
+{
+"kind": "monde",
+"question": "Qu'est-ce que ca affiche ?",
+"code": "for i in range(1, 11):\n    print(i * 6)",
+"answer": "1 i = 1\n2 > 1*6 → 6\n1 i = 2\n2 > 2*6 → 12\n1 i = 3\n2 > 3*6 → 18\n1 i = 4\n2 > 4*6 → 24\n1 i = 5\n2 > 5*6 → 30\n1 i = 6\n2 > 6*6 → 36\n1 i = 7\n2 > 7*6 → 42\n1 i = 8\n2 > 8*6 → 48\n1 i = 9\n2 > 9*6 → 54\n1 i = 10\n2 > 10*6 → 60\n1 fin\nSortie :\n6\n12\n18\n24\n30\n36\n42\n48\n54\n60",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "calcule les 3 premiers nombres de la suite de Fibonacci",
+"code": null,
+"answer": "Voici un programme qui affiche les 3 premiers nombres de Fibonacci :",
+"answer_code": "a = 0\nb = 1\nfor i in range(3):\n    print(a)\n    c = a + b\n    a = b\n    b = c"
+},
+{
+"kind": "code",
+"question": "Écris un programme Python qui compte les nombres pairs de la liste [1, 6, 38, 9, 11, 29].",
+"code": null,
+"answer": "Voici un programme qui compte les nombres pairs de la liste [1, 6, 38, 9, 11, 29] :",
+"answer_code": "t = [1, 6, 38, 9, 11, 29]\nn = 0\nfor v in t:\n    if v % 2 == 0:\n        n += 1\nprint(n)"
+},
+{
+"kind": "monde",
+"question": "Simule ce programme.",
+"code": "a = 'rp'\nb = 'carte'\nprint(a + b)",
+"answer": "1 a = 'rp'\n2 b = 'carte'\n3 > 'rp'+'carte' → rpcarte\nSortie :\nrpcarte",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Quel est le resultat de ce code ?",
+"code": "for i in range(1, 9):\n    print(i * i)",
+"answer": "1 i = 1\n2 > 1*1 → 1\n1 i = 2\n2 > 2*2 → 4\n1 i = 3\n2 > 3*3 → 9\n1 i = 4\n2 > 4*4 → 16\n1 i = 5\n2 > 5*5 → 25\n1 i = 6\n2 > 6*6 → 36\n1 i = 7\n2 > 7*7 → 49\n1 i = 8\n2 > 8*8 → 64\n1 fin\nSortie :\n1\n4\n9\n16\n25\n36\n49\n64",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Qu'affiche ce programme ?",
+"code": "total = 0\nfor i in range(1, 8):\n    total += i\nprint(total)",
+"answer": "1 total = 0\n2 i = 1\n3 total = 0+1 → 1\n2 i = 2\n3 total = 1+2 → 3\n2 i = 3\n3 total = 3+3 → 6\n2 i = 4\n3 total = 6+4 → 10\n2 i = 5\n3 total = 10+5 → 15\n2 i = 6\n3 total = 15+6 → 21\n2 i = 7\n3 total = 21+7 → 28\n2 fin\n4 > 28\nSortie :\n28",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que fait ce code ?",
+"code": "z = 25 + 46\nfor i in range(2):\n    z += i\nz = 7 + 3\nprint(z)",
+"answer": "1 z = 25+46 → 71\n2 i = 0\n3 z = 71+0 → 71\n2 i = 1\n3 z = 71+1 → 72\n2 fin\n4 z = 7+3 → 10\n5 > 10\nSortie :\n10",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Qu'est-ce que ça affiche ?",
+"code": "n = 9 - 4\nn += 12\nn = n + n\nprint(n)",
+"answer": "1 n = 9-4 → 5\n2 n = 5+12 → 17\n3 n = 17+17 → 34\n4 > 34\nSortie :\n34",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Additionne les nombres de 1 a 5",
+"code": null,
+"answer": "Voici un programme qui calcule la somme des nombres de 1 à 5 :",
+"answer_code": "total = 0\nfor i in range(1, 6):\n    total += i\nprint(total)"
+},
+{
+"kind": "monde",
+"question": "que fait ce code ?",
+"code": "b = 9\ncompte = b - b\nprint('nuage', compte)",
+"answer": "1 b = 9\n2 compte = 9-9 → 0\n3 > nuage 0\nSortie :\nnuage 0",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "",
+"code": "compte = 8 * 3\nliste = [21, 1]\nprint(liste)",
+"answer": "1 compte = 8*3 → 24\n2 liste = [21, 1]\n3 > [21, 1]\nSortie :\n[21, 1]",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Imagine ce que ce programme affiche.",
+"code": "y = 5\ny = y + 23\ny += y\nprint(y)",
+"answer": "1 y = 5\n2 y = 5+23 → 28\n3 y = 28+28 → 56\n4 > 56\nSortie :\n56",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Qu'affiche ce programme ?",
+"code": "for i in range(1, 11):\n    if i % 5 == 0:\n        print(i)",
+"answer": "1 i = 1\n2 1%5==0 → 1==0 → False\n1 i = 2\n2 2%5==0 → 2==0 → False\n1 i = 3\n2 3%5==0 → 3==0 → False\n1 i = 4\n2 4%5==0 → 4==0 → False\n1 i = 5\n2 5%5==0 → 0==0 → True\n3 > 5\n1 i = 6\n2 6%5==0 → 1==0 → False\n1 i = 7\n2 7%5==0 → 2==0 → False\n1 i = 8\n2 8%5==0 → 3==0 → False\n1 i = 9\n2 9%5==0 → 4==0 → False\n1 i = 10\n2 10%5==0 → 0==0 → True\n3 > 10\n1 fin\nSortie :\n5\n10",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "",
+"code": "p = 1\nfor i in range(4):\n    p = p * 2\nprint(p)",
+"answer": "1 p = 1\n2 i = 0\n3 p = 1*2 → 2\n2 i = 1\n3 p = 2*2 → 4\n2 i = 2\n3 p = 4*2 → 8\n2 i = 3\n3 p = 8*2 → 16\n2 fin\n4 > 16\nSortie :\n16",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que fait ce programme ?",
+"code": "y = 0 * 6\ny = 57\ny = y - y\nprint('maman')",
+"answer": "1 y = 0*6 → 0\n2 y = 57\n3 y = 57-57 → 0\n4 > maman\nSortie :\nmaman",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "peux-tu ecrire un programme qui calcule la moyenne arrondie en dessous de la liste [15, 13] ?",
+"code": null,
+"answer": "Voici un programme qui calcule la moyenne entière de la liste [15, 13] :",
+"answer_code": "t = [15, 13]\ntotal = 0\nfor v in t:\n    total += v\nm = total // len(t)\nprint(m)"
+},
+{
+"kind": "code",
+"question": "ecris un programme python qui fait un triangle d'etoiles de 3 lignes",
+"code": null,
+"answer": "Voici un programme qui dessine un triangle d'étoiles de hauteur 3 :",
+"answer_code": "for i in range(1, 4):\n    print('*' * i)"
+},
+{
+"kind": "code",
+"question": "Code un programme qui trouve le maximum entre 79 et 81 s'il te plaît",
+"code": null,
+"answer": "Voici un programme qui affiche le plus grand nombre entre 79 et 81 :",
+"answer_code": "a = 79\nb = 81\nif a > b:\n    print(a)\nelse:\n    print(b)"
+},
+{
+"kind": "monde",
+"question": "Que va afficher ce programme ?",
+"code": "t = [93, 18, 21]\ntotal = 0\nfor v in t:\n    total += v\nm = total // len(t)\nprint(m)",
+"answer": "1 t = [93, 18, 21]\n2 total = 0\n3 v = 93\n4 total = 0+93 → 93\n3 v = 18\n4 total = 93+18 → 111\n3 v = 21\n4 total = 111+21 → 132\n3 fin\n5 m = 132//len(t) → 132//3 → 44\n6 > 44\nSortie :\n44",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Imagine ce que ce programme affiche.",
+"code": "z = 28 % 2\ncompte = 0\ncompte = compte + 7\nwhile compte < 4:\n    z += z\n    compte += 3\nprint(compte)",
+"answer": "1 z = 28%2 → 0\n2 compte = 0\n3 compte = 0+7 → 7\n4 7<4 → False\n7 > 7\nSortie :\n7",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "que fait ce programme ?",
+"code": "z = 73 - 5\na = z - z\nprint(z)\nx = z * 4\nz = 8 - a\nprint(z)",
+"answer": "1 z = 73-5 → 68\n2 a = 68-68 → 0\n3 > 68\n4 x = 68*4 → 272\n5 z = 8-0 → 8\n6 > 8\nSortie :\n68\n8",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Simule ce programme.",
+"code": "p = 19\np = p - 19\np *= 2\nfor c in 'pixel':\n    if c in 'od':\n        p += 2\n    print(c)\ntotal = p * 8\ntotal = total\nprint(p)",
+"answer": "1 p = 19\n2 p = 19-19 → 0\n3 p = 0*2 → 0\n4 c = 'p'\n5 'p' in 'od' → False\n7 > p\n4 c = 'i'\n5 'i' in 'od' → False\n7 > i\n4 c = 'x'\n5 'x' in 'od' → False\n7 > x\n4 c = 'e'\n5 'e' in 'od' → False\n7 > e\n4 c = 'l'\n5 'l' in 'od' → False\n7 > l\n4 fin\n8 total = 0*8 → 0\n9 total = 0\n10 > 0\nSortie :\np\ni\nx\ne\nl\n0",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Peux-tu ecrire un programme qui affiche 6 fois le mot pomme ?",
+"code": null,
+"answer": "Voici un programme qui affiche 6 fois le mot pomme :",
+"answer_code": "for i in range(6):\n    print('pomme')"
+},
+{
+"kind": "code",
+"question": "ecris un code qui dit combien font 43 moins 31.",
+"code": null,
+"answer": "Voici un programme qui calcule 43 moins 31 :",
+"answer_code": "print(43 - 31)"
+},
+{
+"kind": "monde",
+"question": "Qu'affiche ce programme ?",
+"code": "a = 0\nb = 1\nfor i in range(7):\n    print(a)\n    c = a + b\n    a = b\n    b = c",
+"answer": "1 a = 0\n2 b = 1\n3 i = 0\n4 > 0\n5 c = 0+1 → 1\n6 a = 1\n7 b = 1\n3 i = 1\n4 > 1\n5 c = 1+1 → 2\n6 a = 1\n7 b = 2\n3 i = 2\n4 > 1\n5 c = 1+2 → 3\n6 a = 2\n7 b = 3\n3 i = 3\n4 > 2\n5 c = 2+3 → 5\n6 a = 3\n7 b = 5\n3 i = 4\n4 > 3\n5 c = 3+5 → 8\n6 a = 5\n7 b = 8\n3 i = 5\n4 > 5\n5 c = 5+8 → 13\n6 a = 8\n7 b = 13\n3 i = 6\n4 > 8\n5 c = 8+13 → 21\n6 a = 13\n7 b = 21\n3 fin\nSortie :\n0\n1\n1\n2\n3\n5\n8",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Simule ce programme.",
+"code": "p = 8\np = 6\nliste = [9, 25, 1, 92, 0]\nliste.append(p)\np -= p\nz = p * 6 * p\nliste.append(5)\nprint(liste)",
+"answer": "1 p = 8\n2 p = 6\n3 liste = [9, 25, 1, 92, 0]\n4 liste = [9, 25, 1, 92, 0, 6]\n5 p = 6-6 → 0\n6 z = 0*6*0 → 0*0 → 0\n7 liste = [9, 25, 1, 92, 0, 6, 5]\n8 > [9, 25, 1, 92, 0, 6, 5]\nSortie :\n[9, 25, 1, 92, 0, 6, 5]",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "crée un programme qui retourne le mot 'oiseau' s'il te plaît",
+"code": null,
+"answer": "Voici un programme qui inverse le mot 'oiseau' :",
+"answer_code": "mot = 'oiseau'\nr = ''\nfor c in mot:\n    r = c + r\nprint(r)"
+},
+{
+"kind": "monde",
+"question": "ça affiche quoi ?",
+"code": "liste = [25, 14, 17, 74]\nprint(19 + 14 - 0)\nfor i in range(6, 10):\n    print(i)\n    print(i - i % 6)\n    print(i + i)\nprint(liste)",
+"answer": "1 liste = [25, 14, 17, 74]\n2 > 19+14-0 → 33-0 → 33\n3 i = 6\n4 > 6\n5 > 6-6%6 → 6-0 → 6\n6 > 6+6 → 12\n3 i = 7\n4 > 7\n5 > 7-7%6 → 7-1 → 6\n6 > 7+7 → 14\n3 i = 8\n4 > 8\n5 > 8-8%6 → 8-2 → 6\n6 > 8+8 → 16\n3 i = 9\n4 > 9\n5 > 9-9%6 → 9-3 → 6\n6 > 9+9 → 18\n3 fin\n7 > [25, 14, 17, 74]\nSortie :\n33\n6\n6\n12\n7\n6\n14\n8\n6\n16\n9\n6\n18\n[25, 14, 17, 74]",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que fait ce code ?",
+"code": "p = 7 // 3\nnombres = [46]\np *= 3\nprint(nombres)",
+"answer": "1 p = 7//3 → 2\n2 nombres = [46]\n3 p = 2*3 → 6\n4 > [46]\nSortie :\n[46]",
+"answer_code": null
+},
+{
+"kind": "inconnu",
+"question": "Écris un programme qui crée une base de données",
+"code": null,
+"answer": "Je ne sais pas encore écrire ce programme. Demande-moi par exemple une somme, une table de multiplication ou un compte à rebours.",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "imagine ce que ce programme affiche.",
+"code": "print(18 % 1)\nprint('tigre')\nprint(6 + 25)\ny = 5\nprint(y)",
+"answer": "1 > 18%1 → 0\n2 > tigre\n3 > 6+25 → 31\n4 y = 5\n5 > 5\nSortie :\n0\ntigre\n31\n5",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Imagine ce que ce programme affiche.",
+"code": "y = 19 + 16\na = y + y\nnombres = [5]\nprint(a)",
+"answer": "1 y = 19+16 → 35\n2 a = 35+35 → 70\n3 nombres = [5]\n4 > 70\nSortie :\n70",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Quel est le résultat de ce code ?",
+"code": "for i in range(3):\n    print(i + i)\nfor v in [2, 11]:\n    print(v)\n    print('pomme', v)\ntexte = 'robot'\nb = 19 % 6\nprint(texte)",
+"answer": "1 i = 0\n2 > 0+0 → 0\n1 i = 1\n2 > 1+1 → 2\n1 i = 2\n2 > 2+2 → 4\n1 fin\n3 v = 2\n4 > 2\n5 > pomme 2\n3 v = 11\n4 > 11\n5 > pomme 11\n3 fin\n6 texte = 'robot'\n7 b = 19%6 → 1\n8 > robot\nSortie :\n0\n2\n4\n2\npomme 2\n11\npomme 11\nrobot",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "ecris un programme qui fait un compte à rebours depuis 4.",
+"code": null,
+"answer": "Voici un programme qui fait un compte à rebours à partir de 4 :",
+"answer_code": "n = 4\nwhile n > 0:\n    print(n)\n    n -= 1\nprint('Décollage !')"
+},
+{
+"kind": "monde",
+"question": "qu'est-ce que ca affiche ?",
+"code": "for i in range(1, 8):\n    print('*' * i)",
+"answer": "1 i = 1\n2 > '*'*1 → *\n1 i = 2\n2 > '*'*2 → **\n1 i = 3\n2 > '*'*3 → ***\n1 i = 4\n2 > '*'*4 → ****\n1 i = 5\n2 > '*'*5 → *****\n1 i = 6\n2 > '*'*6 → ******\n1 i = 7\n2 > '*'*7 → *******\n1 fin\nSortie :\n*\n**\n***\n****\n*****\n******\n*******",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "quel est le résultat de ce code ?",
+"code": "print(7 * 5)\np = 57\nif p <= p:\n    p = p * 8\nelif p > 3:\n    p = p + 30\nprint(p)",
+"answer": "1 > 7*5 → 35\n2 p = 57\n3 57<=57 → True\n4 p = 57*8 → 456\n7 > 456\nSortie :\n35\n456",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "qu'affiche ce programme ?",
+"code": "a = 1 + 12 + 1\nnombres = []\nprint(nombres)",
+"answer": "1 a = 1+12+1 → 13+1 → 14\n2 nombres = []\n3 > []\nSortie :\n[]",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "",
+"code": "compte = 20 + 7\ncompte = 7 // 3\nif compte + 17 > 4:\n    print('feu', compte)\nelif compte % 4 == 0:\n    for j in range(3):\n        compte = j % compte\n        compte = 13 * 8 * 7\n        compte = j % compte\nelse:\n    compte = 28 + 97 - compte\ncompte += 2\nprint(compte)",
+"answer": "1 compte = 20+7 → 27\n2 compte = 7//3 → 2\n3 2+17>4 → 19>4 → True\n4 > feu 2\n12 compte = 2+2 → 4\n13 > 4\nSortie :\nfeu 2\n4",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Simule ce programme.",
+"code": "mot = 'f'\nprint(len(mot))",
+"answer": "1 mot = 'f'\n2 > len('f') → 1\nSortie :\n1",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que va afficher ce programme ?",
+"code": "mot = 'arbre'\nr = ''\nfor c in mot:\n    r = c + r\nprint(r)",
+"answer": "1 mot = 'arbre'\n2 r = ''\n3 c = 'a'\n4 r = 'a'+'' → 'a'\n3 c = 'r'\n4 r = 'r'+'a' → 'ra'\n3 c = 'b'\n4 r = 'b'+'ra' → 'bra'\n3 c = 'r'\n4 r = 'r'+'bra' → 'rbra'\n3 c = 'e'\n4 r = 'e'+'rbra' → 'erbra'\n3 fin\n5 > erbra\nSortie :\nerbra",
+"answer_code": null
+},
+{
+"kind": "parle",
+"question": "Tu as tort",
+"code": null,
+"answer": "Désolé ! Je me trompe encore. Le bon résultat est celui de la vraie exécution.",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Qu'est-ce que ça affiche ?",
+"code": "n = 2 + 9\nfor v in [22]:\n    for lettre in 'breiwk':\n        print(lettre)\nn += 3\nprint(n)",
+"answer": "1 n = 2+9 → 11\n2 v = 22\n3 lettre = 'b'\n4 > b\n3 lettre = 'r'\n4 > r\n3 lettre = 'e'\n4 > e\n3 lettre = 'i'\n4 > i\n3 lettre = 'w'\n4 > w\n3 lettre = 'k'\n4 > k\n3 fin\n2 fin\n5 n = 11+3 → 14\n6 > 14\nSortie :\nb\nr\ne\ni\nw\nk\n14",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "simule ce programme.",
+"code": "print(6 + 58)",
+"answer": "1 > 6+58 → 64\nSortie :\n64",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "que fait ce programme ?",
+"code": "print(25 + 6)\nq = 6\nprint(q)",
+"answer": "1 > 25+6 → 31\n2 q = 6\n3 > 6\nSortie :\n31\n6",
+"answer_code": null
+},
+{
+"kind": "parle",
+"question": "Quel est ton nom ?",
+"code": null,
+"answer": "Je m'appelle Jaris. Je suis un petit world model créé de zéro : j'imagine ce que font des programmes Python.",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Exécute ce programme dans ta tête.",
+"code": "for i in range(1, 9):\n    if 8 % i == 0:\n        print(i)",
+"answer": "1 i = 1\n2 8%1==0 → 0==0 → True\n3 > 1\n1 i = 2\n2 8%2==0 → 0==0 → True\n3 > 2\n1 i = 3\n2 8%3==0 → 2==0 → False\n1 i = 4\n2 8%4==0 → 0==0 → True\n3 > 4\n1 i = 5\n2 8%5==0 → 3==0 → False\n1 i = 6\n2 8%6==0 → 2==0 → False\n1 i = 7\n2 8%7==0 → 1==0 → False\n1 i = 8\n2 8%8==0 → 0==0 → True\n3 > 8\n1 fin\nSortie :\n1\n2\n4\n8",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Ecris un programme qui colle les mots neige et tigre stp",
+"code": null,
+"answer": "Voici un programme qui colle les mots neige et tigre :",
+"answer_code": "a = 'neige'\nb = 'tigre'\nprint(a + b)"
+},
+{
+"kind": "monde",
+"question": "Que va afficher ce programme ?",
+"code": "total = 0\nfor i in range(1, 12):\n    total += i\nprint(total)",
+"answer": "1 total = 0\n2 i = 1\n3 total = 0+1 → 1\n2 i = 2\n3 total = 1+2 → 3\n2 i = 3\n3 total = 3+3 → 6\n2 i = 4\n3 total = 6+4 → 10\n2 i = 5\n3 total = 10+5 → 15\n2 i = 6\n3 total = 15+6 → 21\n2 i = 7\n3 total = 21+7 → 28\n2 i = 8\n3 total = 28+8 → 36\n2 i = 9\n3 total = 36+9 → 45\n2 i = 10\n3 total = 45+10 → 55\n2 i = 11\n3 total = 55+11 → 66\n2 fin\n4 > 66\nSortie :\n66",
+"answer_code": null
+},
+{
+"kind": "parle",
+"question": "Tu viens d'où ?",
+"code": null,
+"answer": "J'ai été entraîné de zéro, en regardant des milliers de petits programmes Python s'exécuter.",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "fais un compte à rebours à partir de 7",
+"code": null,
+"answer": "Voici un programme qui fait un compte à rebours à partir de 7 :",
+"answer_code": "n = 7\nwhile n > 0:\n    print(n)\n    n -= 1\nprint('Décollage !')"
+},
+{
+"kind": "code",
+"question": "Donne-moi un programme qui calcule les 7 premiers nombres de la suite de Fibonacci.",
+"code": null,
+"answer": "Voici un programme qui affiche les 7 premiers nombres de Fibonacci :",
+"answer_code": "a = 0\nb = 1\nfor i in range(7):\n    print(a)\n    c = a + b\n    a = b\n    b = c"
+},
+{
+"kind": "monde",
+"question": "",
+"code": "n = 5 + 0 + 1\ny = 0 + n\nprint(n)\ntotal = 4 // 4\nz = total * 6 - n\nprint(z)",
+"answer": "1 n = 5+0+1 → 5+1 → 6\n2 y = 0+6 → 6\n3 > 6\n4 total = 4//4 → 1\n5 z = 1*6-6 → 6-6 → 0\n6 > 0\nSortie :\n6\n0",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Quel est le résultat de ce code ?",
+"code": "print('neige')\nfor c in 'fleur':\n    print(c)",
+"answer": "1 > neige\n2 c = 'f'\n3 > f\n2 c = 'l'\n3 > l\n2 c = 'e'\n3 > e\n2 c = 'u'\n3 > u\n2 c = 'r'\n3 > r\n2 fin\nSortie :\nneige\nf\nl\ne\nu\nr",
+"answer_code": null
+},
+{
+"kind": "parle",
+"question": "Tu t'es trompé",
+"code": null,
+"answer": "Désolé ! Je me trompe encore. Le bon résultat est celui de la vraie exécution.",
+"answer_code": null
+},
+{
+"kind": "parle",
+"question": "tu es intelligent ?",
+"code": null,
+"answer": "Je suis une toute petite IA. Je connais seulement un mini-Python, et je me trompe encore.",
+"answer_code": null
+},
+{
+"kind": "inconnu",
+"question": "Écris un programme Python qui fait un jeu de Snake",
+"code": null,
+"answer": "Je ne sais pas encore écrire ce programme. Demande-moi par exemple une somme, une table de multiplication ou un compte à rebours.",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "quel est le résultat de ce code ?",
+"code": "print(14 % 6)\nmot = 'arbre'\nprint(mot)",
+"answer": "1 > 14%6 → 2\n2 mot = 'arbre'\n3 > arbre\nSortie :\n2\narbre",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Simule ce programme.",
+"code": "for i in range(1, 3):\n    print(i * i)",
+"answer": "1 i = 1\n2 > 1*1 → 1\n1 i = 2\n2 > 2*2 → 4\n1 fin\nSortie :\n1\n4",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que fait ce programme ?",
+"code": "t = [64, 10, 15, 14]\nr = []\nfor v in t:\n    d = v * 2\n    r.append(d)\nprint(r)",
+"answer": "1 t = [64, 10, 15, 14]\n2 r = []\n3 v = 64\n4 d = 64*2 → 128\n5 r = [128]\n3 v = 10\n4 d = 10*2 → 20\n5 r = [128, 20]\n3 v = 15\n4 d = 15*2 → 30\n5 r = [128, 20, 30]\n3 v = 14\n4 d = 14*2 → 28\n5 r = [128, 20, 30, 28]\n3 fin\n6 > [128, 20, 30, 28]\nSortie :\n[128, 20, 30, 28]",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Execute ce programme dans ta tete.",
+"code": "print('tigre')",
+"answer": "1 > tigre\nSortie :\ntigre",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "quel est le résultat de ce code ?",
+"code": "p = 7\nif p == p:\n    p = 9 * p\nelif p - p > 0:\n    p -= p\np += 6\nz = 22\nprint(p)",
+"answer": "1 p = 7\n2 7==7 → True\n3 p = 9*7 → 63\n6 p = 63+6 → 69\n7 z = 22\n8 > 69\nSortie :\n69",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Exécute ce programme dans ta tête.",
+"code": "y = 12 + 0\np = 3\np = 27 + y\nif y >= p:\n    p = y % y\nelse:\n    for e in [3, 22]:\n        print(y * 4)\n        y += 8\n        print(e)\n    p *= 2\nprint(p)",
+"answer": "1 y = 12+0 → 12\n2 p = 3\n3 p = 27+12 → 39\n4 12>=39 → False\n7 e = 3\n8 > 12*4 → 48\n9 y = 12+8 → 20\n10 > 3\n7 e = 22\n8 > 20*4 → 80\n9 y = 20+8 → 28\n10 > 22\n7 fin\n11 p = 39*2 → 78\n12 > 78\nSortie :\n48\n3\n80\n22\n78",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Qu'affiche ce programme ?",
+"code": "x = 1\nx += 0\nif x > x:\n    for e in [8, 2, 4, 3, 78]:\n        x += 2\n        x = e - 21\nprint(x)",
+"answer": "1 x = 1\n2 x = 1+0 → 1\n3 1>1 → False\n7 > 1\nSortie :\n1",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Qu'est-ce que ça affiche ?",
+"code": "b = 18 - 10\nb = b\nb += b\ny = b + 18\nprint(b)",
+"answer": "1 b = 18-10 → 8\n2 b = 8\n3 b = 8+8 → 16\n4 y = 16+18 → 34\n5 > 16\nSortie :\n16",
+"answer_code": null
+},
+{
+"kind": "parle",
+"question": "Comment tu as été créé ?",
+"code": null,
+"answer": "J'ai été entraîné de zéro, en regardant des milliers de petits programmes Python s'exécuter.",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Ca affiche quoi ?",
+"code": "y = 24 % 7 * 5\ny += y\nfor i in range(1):\n    if y >= i:\n        y += y\nif y == y:\n    y = y % 4\nt = [58, 5, 0, 22, 46, 5]\nprint(y)",
+"answer": "1 y = 24%7*5 → 3*5 → 15\n2 y = 15+15 → 30\n3 i = 0\n4 30>=0 → True\n5 y = 30+30 → 60\n3 fin\n6 60==60 → True\n7 y = 60%4 → 0\n8 t = [58, 5, 0, 22, 46, 5]\n9 > 0\nSortie :\n0",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que va afficher ce programme ?",
+"code": "z = 10 - 9\nfor i in range(5, 12, 3):\n    print(i)\n    for e in [97]:\n        z = i\n        print(i)\n        z = i * 6\n    print('jeu', z)\nprint(z)",
+"answer": "1 z = 10-9 → 1\n2 i = 5\n3 > 5\n4 e = 97\n5 z = 5\n6 > 5\n7 z = 5*6 → 30\n4 fin\n8 > jeu 30\n2 i = 8\n3 > 8\n4 e = 97\n5 z = 8\n6 > 8\n7 z = 8*6 → 48\n4 fin\n8 > jeu 48\n2 i = 11\n3 > 11\n4 e = 97\n5 z = 11\n6 > 11\n7 z = 11*6 → 66\n4 fin\n8 > jeu 66\n2 fin\n9 > 66\nSortie :\n5\n5\njeu 30\n8\n8\njeu 48\n11\n11\njeu 66\n66",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Calcule la somme des nombres de 1 à 5",
+"code": null,
+"answer": "Voici un programme qui calcule la somme des nombres de 1 à 5 :",
+"answer_code": "total = 0\nfor i in range(1, 6):\n    total += i\nprint(total)"
+},
+{
+"kind": "monde",
+"question": "simule ce programme.",
+"code": "b = 27 - 1 + 29\nprint(b)\nb = b - 8\nb += b\nprint(b)",
+"answer": "1 b = 27-1+29 → 26+29 → 55\n2 > 55\n3 b = 55-8 → 47\n4 b = 47+47 → 94\n5 > 94\nSortie :\n55\n94",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Quel est le resultat de ce code ?",
+"code": "n = 34\nif n % 2 == 0:\n    print('pair')\nelse:\n    print('impair')",
+"answer": "1 n = 34\n2 34%2==0 → 0==0 → True\n3 > pair\nSortie :\npair",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "imagine ce que ce programme affiche.",
+"code": "x = 23 + 5\ny = 24\nprint(x)",
+"answer": "1 x = 23+5 → 28\n2 y = 24\n3 > 28\nSortie :\n28",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Qu'est-ce que ca affiche ?",
+"code": "y = 7 + 22 // 5\nprint(y)",
+"answer": "1 y = 7+22//5 → 7+4 → 11\n2 > 11\nSortie :\n11",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "que fait ce code ?",
+"code": "for i in range(1, 4):\n    print(i * i)",
+"answer": "1 i = 1\n2 > 1*1 → 1\n1 i = 2\n2 > 2*2 → 4\n1 i = 3\n2 > 3*3 → 9\n1 fin\nSortie :\n1\n4\n9",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "crée un programme qui additionne les nombres de 1 à 6.",
+"code": null,
+"answer": "Voici un programme qui calcule la somme des nombres de 1 à 6 :",
+"answer_code": "total = 0\nfor i in range(1, 7):\n    total += i\nprint(total)"
+},
+{
+"kind": "monde",
+"question": "Exécute ce programme dans ta tête.",
+"code": "s = 'u'\na = 55 * 5\nprint(a)",
+"answer": "1 s = 'u'\n2 a = 55*5 → 275\n3 > 275\nSortie :\n275",
+"answer_code": null
+},
+{
+"kind": "inconnu",
+"question": "Cree un programme qui pirate un compte",
+"code": null,
+"answer": "Je ne sais pas encore écrire ce programme. Demande-moi par exemple une somme, une table de multiplication ou un compte à rebours.",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Écris un programme qui cherche le plus grand nombre dans [11, 88, 5, 25, 76] s'il te plaît",
+"code": null,
+"answer": "Voici un programme qui trouve le plus grand nombre de la liste [11, 88, 5, 25, 76] :",
+"answer_code": "t = [11, 88, 5, 25, 76]\nm = t[0]\nfor v in t:\n    if v > m:\n        m = v\nprint(m)"
+},
+{
+"kind": "monde",
+"question": "simule ce programme.",
+"code": "a = 'itu'\nb = 'pjs'\nprint(a + b)",
+"answer": "1 a = 'itu'\n2 b = 'pjs'\n3 > 'itu'+'pjs' → itupjs\nSortie :\nitupjs",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Quel est le résultat de ce code ?",
+"code": "mot = 'soleil'\nprint(len(mot))",
+"answer": "1 mot = 'soleil'\n2 > len('soleil') → 6\nSortie :\n6",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "exécute ce programme dans ta tête.",
+"code": "for i in range(3):\n    print('oiseau')\n    print(i)\nn = 8 // 1 * 21\nn = 9 - 1\nprint(n)",
+"answer": "1 i = 0\n2 > oiseau\n3 > 0\n1 i = 1\n2 > oiseau\n3 > 1\n1 i = 2\n2 > oiseau\n3 > 2\n1 fin\n4 n = 8//1*21 → 8*21 → 168\n5 n = 9-1 → 8\n6 > 8\nSortie :\noiseau\n0\noiseau\n1\noiseau\n2\n8",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "qu'affiche ce programme ?",
+"code": "y = 5 * 1 - 4\ny *= 4\nprint(y)",
+"answer": "1 y = 5*1-4 → 5-4 → 1\n2 y = 1*4 → 4\n3 > 4\nSortie :\n4",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Simule ce programme.",
+"code": "p = 1\nfor i in range(1):\n    p = p * 2\nprint(p)",
+"answer": "1 p = 1\n2 i = 0\n3 p = 1*2 → 2\n2 fin\n4 > 2\nSortie :\n2",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Exécute ce programme dans ta tête.",
+"code": "q = 78\nq += q\nprint(q)",
+"answer": "1 q = 78\n2 q = 78+78 → 156\n3 > 156\nSortie :\n156",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "",
+"code": "for i in range(0, 9, 2):\n    print(i)",
+"answer": "1 i = 0\n2 > 0\n1 i = 2\n2 > 2\n1 i = 4\n2 > 4\n1 i = 6\n2 > 6\n1 i = 8\n2 > 8\n1 fin\nSortie :\n0\n2\n4\n6\n8",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "ca affiche quoi ?",
+"code": "t = [77, 4, 13, 6, 2]\nt.append(6)\np = 17 * 2\nt.append(p)\nprint(p)",
+"answer": "1 t = [77, 4, 13, 6, 2]\n2 t = [77, 4, 13, 6, 2, 6]\n3 p = 17*2 → 34\n4 t = [77, 4, 13, 6, 2, 6, 34]\n5 > 34\nSortie :\n34",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Exécute ce programme dans ta tête.",
+"code": "y = 0 * 9\nb = y\na = 4 % 1\nprint(a)",
+"answer": "1 y = 0*9 → 0\n2 b = 0\n3 a = 4%1 → 0\n4 > 0\nSortie :\n0",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Ça affiche quoi ?",
+"code": "a = 19 - 7\na = a + a\nliste = []\nprint(a)",
+"answer": "1 a = 19-7 → 12\n2 a = 12+12 → 24\n3 liste = []\n4 > 24\nSortie :\n24",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "fais-moi un programme qui affiche un triangle de 4 lignes avec des étoiles",
+"code": null,
+"answer": "Voici un programme qui dessine un triangle d'étoiles de hauteur 4 :",
+"answer_code": "for i in range(1, 5):\n    print('*' * i)"
+},
+{
+"kind": "monde",
+"question": "Simule ce programme.",
+"code": "a = 63\nb = 99\nif a > b:\n    print(a)\nelse:\n    print(b)",
+"answer": "1 a = 63\n2 b = 99\n3 63>99 → False\n6 > 99\nSortie :\n99",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Code un programme qui fait la somme des entiers de 1 à 9 stp",
+"code": null,
+"answer": "Voici un programme qui calcule la somme des nombres de 1 à 9 :",
+"answer_code": "total = 0\nfor i in range(1, 10):\n    total += i\nprint(total)"
+},
+{
+"kind": "monde",
+"question": "Que va afficher ce programme ?",
+"code": "for i in range(1, 9):\n    if 8 % i == 0:\n        print(i)",
+"answer": "1 i = 1\n2 8%1==0 → 0==0 → True\n3 > 1\n1 i = 2\n2 8%2==0 → 0==0 → True\n3 > 2\n1 i = 3\n2 8%3==0 → 2==0 → False\n1 i = 4\n2 8%4==0 → 0==0 → True\n3 > 4\n1 i = 5\n2 8%5==0 → 3==0 → False\n1 i = 6\n2 8%6==0 → 2==0 → False\n1 i = 7\n2 8%7==0 → 1==0 → False\n1 i = 8\n2 8%8==0 → 0==0 → True\n3 > 8\n1 fin\nSortie :\n1\n2\n4\n8",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "qu'affiche ce programme ?",
+"code": "for c in 'sn':\n    print(c)\n    print(c)",
+"answer": "1 c = 's'\n2 > s\n3 > s\n1 c = 'n'\n2 > n\n3 > n\n1 fin\nSortie :\ns\ns\nn\nn",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "exécute ce programme dans ta tête.",
+"code": "for i in range(9, 14):\n    print(i)",
+"answer": "1 i = 9\n2 > 9\n1 i = 10\n2 > 10\n1 i = 11\n2 > 11\n1 i = 12\n2 > 12\n1 i = 13\n2 > 13\n1 fin\nSortie :\n9\n10\n11\n12\n13",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Imagine ce que ce programme affiche.",
+"code": "total = 9 * 27\nfor c in 'feu':\n    if c in 'aeiou':\n        total += 2\nprint(total)",
+"answer": "1 total = 9*27 → 243\n2 c = 'f'\n3 'f' in 'aeiou' → False\n2 c = 'e'\n3 'e' in 'aeiou' → True\n4 total = 243+2 → 245\n2 c = 'u'\n3 'u' in 'aeiou' → True\n4 total = 245+2 → 247\n2 fin\n5 > 247\nSortie :\n247",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "ça affiche quoi ?",
+"code": "b = 5\nb = b\nn = b - b\nfor v in [25, 18]:\n    for e in [69, 62, 92, 14]:\n        n = 0 + n\nprint(n)",
+"answer": "1 b = 5\n2 b = 5\n3 n = 5-5 → 0\n4 v = 25\n5 e = 69\n6 n = 0+0 → 0\n5 e = 62\n6 n = 0+0 → 0\n5 e = 92\n6 n = 0+0 → 0\n5 e = 14\n6 n = 0+0 → 0\n5 fin\n4 v = 18\n5 e = 69\n6 n = 0+0 → 0\n5 e = 62\n6 n = 0+0 → 0\n5 e = 92\n6 n = 0+0 → 0\n5 e = 14\n6 n = 0+0 → 0\n5 fin\n4 fin\n7 > 0\nSortie :\n0",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Fais un programme qui dit combien de lettres il y a dans le mot « xzsoyx »",
+"code": null,
+"answer": "Voici un programme qui affiche la longueur du mot « xzsoyx » :",
+"answer_code": "mot = 'xzsoyx'\nprint(len(mot))"
+},
+{
+"kind": "code",
+"question": "Je veux un programme qui additionne les nombres de 1 a 10 s'il te plaît",
+"code": null,
+"answer": "Voici un programme qui calcule la somme des nombres de 1 à 10 :",
+"answer_code": "total = 0\nfor i in range(1, 11):\n    total += i\nprint(total)"
+},
+{
+"kind": "monde",
+"question": "quel est le résultat de ce code ?",
+"code": "total = 25\nn = total // 8\nn += total\nprint(n)",
+"answer": "1 total = 25\n2 n = 25//8 → 3\n3 n = 3+25 → 28\n4 > 28\nSortie :\n28",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Quel est le résultat de ce code ?",
+"code": "b = 27 + 98\nz = 1 * 17\ntotal = z * 7\nprint(total)",
+"answer": "1 b = 27+98 → 125\n2 z = 1*17 → 17\n3 total = 17*7 → 119\n4 > 119\nSortie :\n119",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Fais-moi un programme qui affiche le plus grand nombre entre 21 et 28.",
+"code": null,
+"answer": "Voici un programme qui affiche le plus grand nombre entre 21 et 28 :",
+"answer_code": "a = 21\nb = 28\nif a > b:\n    print(a)\nelse:\n    print(b)"
+},
+{
+"kind": "monde",
+"question": "Ca affiche quoi ?",
+"code": "nombres = [3, 4, 16, 5]\nprint(nombres)",
+"answer": "1 nombres = [3, 4, 16, 5]\n2 > [3, 4, 16, 5]\nSortie :\n[3, 4, 16, 5]",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Quel est le résultat de ce code ?",
+"code": "b = 6 + 8\na = 7 + b\nb = a + b - a\na += 24\nprint(a)\nfor v in [0, 5, 3, 4]:\n    a -= 7\nprint(b)",
+"answer": "1 b = 6+8 → 14\n2 a = 7+14 → 21\n3 b = 21+14-21 → 35-21 → 14\n4 a = 21+24 → 45\n5 > 45\n6 v = 0\n7 a = 45-7 → 38\n6 v = 5\n7 a = 38-7 → 31\n6 v = 3\n7 a = 31-7 → 24\n6 v = 4\n7 a = 24-7 → 17\n6 fin\n8 > 14\nSortie :\n45\n14",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Simule ce programme.",
+"code": "print('soleil')",
+"answer": "1 > soleil\nSortie :\nsoleil",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Ecris un programme qui ecrit « soleil » stp",
+"code": null,
+"answer": "Voici un programme qui affiche « soleil » :",
+"answer_code": "print('soleil')"
+},
+{
+"kind": "monde",
+"question": "Qu'affiche ce programme ?",
+"code": "s = 'nuage'\nb = 9\ntotal = b\nprint('code')",
+"answer": "1 s = 'nuage'\n2 b = 9\n3 total = 9\n4 > code\nSortie :\ncode",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "",
+"code": "compte = 1 + 0\ncompte += compte\nprint(compte)",
+"answer": "1 compte = 1+0 → 1\n2 compte = 1+1 → 2\n3 > 2\nSortie :\n2",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Execute ce programme dans ta tete.",
+"code": "print(4 * 1)\ny = 25 + 27 - 18\ny *= 3\nx = y\nfor i in range(4):\n    y = y + 97\n    while y < 27:\n        x = i % x\n        y = y * 3 + 2\nprint(x)",
+"answer": "1 > 4*1 → 4\n2 y = 25+27-18 → 52-18 → 34\n3 y = 34*3 → 102\n4 x = 102\n5 i = 0\n6 y = 102+97 → 199\n7 199<27 → False\n5 i = 1\n6 y = 199+97 → 296\n7 296<27 → False\n5 i = 2\n6 y = 296+97 → 393\n7 393<27 → False\n5 i = 3\n6 y = 393+97 → 490\n7 490<27 → False\n5 fin\n10 > 102\nSortie :\n4\n102",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Exécute ce programme dans ta tête.",
+"code": "x = 2 * 9\nz = x + 17 * 7\ncompte = 7 // 8 % 3\nprint(z)",
+"answer": "1 x = 2*9 → 18\n2 z = 18+17*7 → 18+119 → 137\n3 compte = 7//8%3 → 0%3 → 0\n4 > 137\nSortie :\n137",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Quel est le resultat de ce code ?",
+"code": "for c in 'saunrp':\n    print(c)\n    print(c)",
+"answer": "1 c = 's'\n2 > s\n3 > s\n1 c = 'a'\n2 > a\n3 > a\n1 c = 'u'\n2 > u\n3 > u\n1 c = 'n'\n2 > n\n3 > n\n1 c = 'r'\n2 > r\n3 > r\n1 c = 'p'\n2 > p\n3 > p\n1 fin\nSortie :\ns\ns\na\na\nu\nu\nn\nn\nr\nr\np\np",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "peux-tu écrire un programme qui affiche les diviseurs de 6 ?",
+"code": null,
+"answer": "Voici un programme qui affiche les diviseurs de 6 :",
+"answer_code": "for i in range(1, 7):\n    if 6 % i == 0:\n        print(i)"
+},
+{
+"kind": "monde",
+"question": "Imagine ce que ce programme affiche.",
+"code": "x = 10 - 1\nn = x // x\nprint('livre')\ny = n * n\nn = n + n\nprint(x)",
+"answer": "1 x = 10-1 → 9\n2 n = 9//9 → 1\n3 > livre\n4 y = 1*1 → 1\n5 n = 1+1 → 2\n6 > 9\nSortie :\nlivre\n9",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Quel est le résultat de ce code ?",
+"code": "mot = 'mer'\nprint(len(mot))",
+"answer": "1 mot = 'mer'\n2 > len('mer') → 3\nSortie :\n3",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Qu'affiche ce programme ?",
+"code": "liste = [26, 17]\nfor v in liste:\n    print('train')\nprint(liste)",
+"answer": "1 liste = [26, 17]\n2 v = 26\n3 > train\n2 v = 17\n3 > train\n2 fin\n4 > [26, 17]\nSortie :\ntrain\ntrain\n[26, 17]",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "que fait ce code ?",
+"code": "y = 2 // 6\nmot = 'feu'\nfor i in range(1, 4, 4):\n    y = len(mot)\n    print('pomme', mot)\nprint(mot)",
+"answer": "1 y = 2//6 → 0\n2 mot = 'feu'\n3 i = 1\n4 y = len('feu') → 3\n5 > pomme feu\n3 fin\n6 > feu\nSortie :\npomme feu\nfeu",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Fais un programme qui trouve le plus petit nombre de la liste [26, 25, 1] s'il te plaît",
+"code": null,
+"answer": "Voici un programme qui trouve le plus petit nombre de la liste [26, 25, 1] :",
+"answer_code": "t = [26, 25, 1]\nm = t[0]\nfor v in t:\n    if v < m:\n        m = v\nprint(m)"
+},
+{
+"kind": "monde",
+"question": "Que fait ce code ?",
+"code": "y = 17 + 72 % 7\nif y % 5 != 3:\n    y = y\n    y += 25\nprint(y)",
+"answer": "1 y = 17+72%7 → 17+2 → 19\n2 19%5!=3 → 4!=3 → True\n3 y = 19\n4 y = 19+25 → 44\n5 > 44\nSortie :\n44",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "",
+"code": "n = 48\nif n % 2 == 0:\n    print('pair')\nelse:\n    print('impair')",
+"answer": "1 n = 48\n2 48%2==0 → 0==0 → True\n3 > pair\nSortie :\npair",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "donne-moi un programme qui écrit 6 fois le mot « rsu » s'il te plaît",
+"code": null,
+"answer": "Voici un programme qui affiche 6 fois le mot « rsu » :",
+"answer_code": "for i in range(6):\n    print('rsu')"
+},
+{
+"kind": "monde",
+"question": "ça affiche quoi ?",
+"code": "for i in range(0, 8, 2):\n    print(i)",
+"answer": "1 i = 0\n2 > 0\n1 i = 2\n2 > 2\n1 i = 4\n2 > 4\n1 i = 6\n2 > 6\n1 fin\nSortie :\n0\n2\n4\n6",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Imagine ce que ce programme affiche.",
+"code": "mot = 'klw'\nr = ''\nfor c in mot:\n    r = c + r\nprint(r)",
+"answer": "1 mot = 'klw'\n2 r = ''\n3 c = 'k'\n4 r = 'k'+'' → 'k'\n3 c = 'l'\n4 r = 'l'+'k' → 'lk'\n3 c = 'w'\n4 r = 'w'+'lk' → 'wlk'\n3 fin\n5 > wlk\nSortie :\nwlk",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Quel est le résultat de ce code ?",
+"code": "total = 21 + 7\ntotal = total // 8 + 1\nfor v in [26]:\n    for e in [6, 28, 5, 5]:\n        total += 3\n        total = total * 3\nprint(total)",
+"answer": "1 total = 21+7 → 28\n2 total = 28//8+1 → 3+1 → 4\n3 v = 26\n4 e = 6\n5 total = 4+3 → 7\n6 total = 7*3 → 21\n4 e = 28\n5 total = 21+3 → 24\n6 total = 24*3 → 72\n4 e = 5\n5 total = 72+3 → 75\n6 total = 75*3 → 225\n4 e = 5\n5 total = 225+3 → 228\n6 total = 228*3 → 684\n4 fin\n3 fin\n7 > 684\nSortie :\n684",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Peux-tu écrire un programme qui compte les nombres pairs de la liste [60, 11, 25, 15] ?",
+"code": null,
+"answer": "Voici un programme qui compte les nombres pairs de la liste [60, 11, 25, 15] :",
+"answer_code": "t = [60, 11, 25, 15]\nn = 0\nfor v in t:\n    if v % 2 == 0:\n        n += 1\nprint(n)"
+},
+{
+"kind": "inconnu",
+"question": "je veux un programme qui cree un site web",
+"code": null,
+"answer": "Je ne sais pas encore écrire ce programme. Demande-moi par exemple une somme, une table de multiplication ou un compte à rebours.",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que va afficher ce programme ?",
+"code": "x = 8 + 0\nx = x + 7\nif x % 5 == 0:\n    if x % 3 == 1:\n        x = x - x * x\n        x = x - 98\n    elif x < x:\n        x += 7\nelif x > x:\n    for j in range(2):\n        x = 2 - 9\nprint(x)",
+"answer": "1 x = 8+0 → 8\n2 x = 8+7 → 15\n3 15%5==0 → 0==0 → True\n4 15%3==1 → 0==1 → False\n7 15<15 → False\n12 > 15\nSortie :\n15",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "ça affiche quoi ?",
+"code": "a = 'maman'\nb = 'zu'\nprint(a + b)",
+"answer": "1 a = 'maman'\n2 b = 'zu'\n3 > 'maman'+'zu' → mamanzu\nSortie :\nmamanzu",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Quel est le résultat de ce code ?",
+"code": "t = [3, 4, 3, 4]\ntotal = 0\nfor v in t:\n    total += v\nprint(total)",
+"answer": "1 t = [3, 4, 3, 4]\n2 total = 0\n3 v = 3\n4 total = 0+3 → 3\n3 v = 4\n4 total = 3+4 → 7\n3 v = 3\n4 total = 7+3 → 10\n3 v = 4\n4 total = 10+4 → 14\n3 fin\n5 > 14\nSortie :\n14",
+"answer_code": null
+},
+{
+"kind": "inconnu",
+"question": "Pourquoi Mars ?",
+"code": null,
+"answer": "Je ne sais pas encore répondre à ça. Je suis tout petit : je sais écrire des petits programmes Python et imaginer ce qu'ils affichent.",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que fait ce programme ?",
+"code": "a = 5 + 4\na = a * 5\nz = 10 - 0\nprint(a)",
+"answer": "1 a = 5+4 → 9\n2 a = 9*5 → 45\n3 z = 10-0 → 10\n4 > 45\nSortie :\n45",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Qu'affiche ce programme ?",
+"code": "b = 6 + 25\nprint(b)",
+"answer": "1 b = 6+25 → 31\n2 > 31\nSortie :\n31",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Quel est le résultat de ce code ?",
+"code": "x = 1 * 9\ny = x\nn = y + 3\nb = 9 + n - y\nprint(x)",
+"answer": "1 x = 1*9 → 9\n2 y = 9\n3 n = 9+3 → 12\n4 b = 9+12-9 → 21-9 → 12\n5 > 9\nSortie :\n9",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que va afficher ce programme ?",
+"code": "total = 0\nfor i in range(1, 12):\n    total += i\nprint(total)",
+"answer": "1 total = 0\n2 i = 1\n3 total = 0+1 → 1\n2 i = 2\n3 total = 1+2 → 3\n2 i = 3\n3 total = 3+3 → 6\n2 i = 4\n3 total = 6+4 → 10\n2 i = 5\n3 total = 10+5 → 15\n2 i = 6\n3 total = 15+6 → 21\n2 i = 7\n3 total = 21+7 → 28\n2 i = 8\n3 total = 28+8 → 36\n2 i = 9\n3 total = 36+9 → 45\n2 i = 10\n3 total = 45+10 → 55\n2 i = 11\n3 total = 55+11 → 66\n2 fin\n4 > 66\nSortie :\n66",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "simule ce programme.",
+"code": "p = 3 + 53 + 61\nprint(p)",
+"answer": "1 p = 3+53+61 → 56+61 → 117\n2 > 117\nSortie :\n117",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Ça affiche quoi ?",
+"code": "p = 26\nprint(p)\np *= 4\nprint(p)",
+"answer": "1 p = 26\n2 > 26\n3 p = 26*4 → 104\n4 > 104\nSortie :\n26\n104",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que fait ce programme ?",
+"code": "x = 14 // 7 + 78\nx *= 4\nprint(x)",
+"answer": "1 x = 14//7+78 → 2+78 → 80\n2 x = 80*4 → 320\n3 > 320\nSortie :\n320",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "simule ce programme.",
+"code": "total = 12 + 15\ntotal = total + 5 % 1\nfor i in range(8, 11):\n    total = i + total\nprint(total)",
+"answer": "1 total = 12+15 → 27\n2 total = 27+5%1 → 27+0 → 27\n3 i = 8\n4 total = 8+27 → 35\n3 i = 9\n4 total = 9+35 → 44\n3 i = 10\n4 total = 10+44 → 54\n3 fin\n5 > 54\nSortie :\n54",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Simule ce programme.",
+"code": "compte = 1 // 3\nprint(compte)\ncompte = compte + compte\nfor i in range(1):\n    if compte >= i:\n        compte = 2 * 6\n        compte *= 2\n    else:\n        compte += compte\n    print(compte)\n    compte = 21\ncompte *= 2\nprint(compte)",
+"answer": "1 compte = 1//3 → 0\n2 > 0\n3 compte = 0+0 → 0\n4 i = 0\n5 0>=0 → True\n6 compte = 2*6 → 12\n7 compte = 12*2 → 24\n10 > 24\n11 compte = 21\n4 fin\n12 compte = 21*2 → 42\n13 > 42\nSortie :\n0\n24\n42",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Imagine ce que ce programme affiche.",
+"code": "t = [19, 20, 1, 4]\nprint(t)",
+"answer": "1 t = [19, 20, 1, 4]\n2 > [19, 20, 1, 4]\nSortie :\n[19, 20, 1, 4]",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Quel est le résultat de ce code ?",
+"code": "z = 4 + 6 * 2\nz = 18\ncompte = z * 8\ncompte = z * 9\nprint(z)",
+"answer": "1 z = 4+6*2 → 4+12 → 16\n2 z = 18\n3 compte = 18*8 → 144\n4 compte = 18*9 → 162\n5 > 18\nSortie :\n18",
+"answer_code": null
+},
+{
+"kind": "inconnu",
+"question": "Quel est le sens de la vie ?",
+"code": null,
+"answer": "Je ne sais pas encore répondre à ça. Je suis tout petit : je sais écrire des petits programmes Python et imaginer ce qu'ils affichent.",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "",
+"code": "print(59 * 6)",
+"answer": "1 > 59*6 → 354\nSortie :\n354",
+"answer_code": null
+},
+{
+"kind": "inconnu",
+"question": "Parle-moi de la musique",
+"code": null,
+"answer": "Je ne sais pas encore répondre à ça. Je suis tout petit : je sais écrire des petits programmes Python et imaginer ce qu'ils affichent.",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Fais un programme qui dessine un triangle d'etoiles de hauteur 6.",
+"code": null,
+"answer": "Voici un programme qui dessine un triangle d'étoiles de hauteur 6 :",
+"answer_code": "for i in range(1, 7):\n    print('*' * i)"
+},
+{
+"kind": "code",
+"question": "Fais un programme qui affiche les carrés des nombres de 1 à 2",
+"code": null,
+"answer": "Voici un programme qui affiche les carrés des nombres de 1 à 2 :",
+"answer_code": "for i in range(1, 3):\n    print(i * i)"
+},
+{
+"kind": "monde",
+"question": "Imagine ce que ce programme affiche.",
+"code": "a = 7 + 12 * 7\na = a + a\np = a\nprint(a)\np = p + p\nif a > a:\n    while a < 13:\n        p = a + p\n        print(a)\n        a += 3\nprint(a)",
+"answer": "1 a = 7+12*7 → 7+84 → 91\n2 a = 91+91 → 182\n3 p = 182\n4 > 182\n5 p = 182+182 → 364\n6 182>182 → False\n11 > 182\nSortie :\n182\n182",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Simule ce programme.",
+"code": "mot = 'porte'\nprint(mot)",
+"answer": "1 mot = 'porte'\n2 > porte\nSortie :\nporte",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "écris un programme qui compte les voyelles du mot 'dxwy'.",
+"code": null,
+"answer": "Voici un programme qui compte les voyelles dans le mot 'dxwy' :",
+"answer_code": "mot = 'dxwy'\nn = 0\nfor c in mot:\n    if c in 'aeiouy':\n        n += 1\nprint(n)"
+},
+{
+"kind": "inconnu",
+"question": "Raconte une histoire sur les avions",
+"code": null,
+"answer": "Je ne sais pas encore répondre à ça. Je suis tout petit : je sais écrire des petits programmes Python et imaginer ce qu'ils affichent.",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "que va afficher ce programme ?",
+"code": "n = 8\nif n % 2 == 0:\n    print('pair')\nelse:\n    print('impair')",
+"answer": "1 n = 8\n2 8%2==0 → 0==0 → True\n3 > pair\nSortie :\npair",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Quel est le résultat de ce code ?",
+"code": "n = 1 + 7\nn += 7\nn = n % 1\nprint(n)",
+"answer": "1 n = 1+7 → 8\n2 n = 8+7 → 15\n3 n = 15%1 → 0\n4 > 0\nSortie :\n0",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Exécute ce programme dans ta tête.",
+"code": "print(7 - 3)",
+"answer": "1 > 7-3 → 4\nSortie :\n4",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Ça affiche quoi ?",
+"code": "z = 10 // 8\nz = z + z\nz *= 2\nprint(z)",
+"answer": "1 z = 10//8 → 1\n2 z = 1+1 → 2\n3 z = 2*2 → 4\n4 > 4\nSortie :\n4",
+"answer_code": null
+},
+{
+"kind": "inconnu",
+"question": "Peux-tu ecrire un programme qui trie une liste",
+"code": null,
+"answer": "Je ne sais pas encore écrire ce programme. Demande-moi par exemple une somme, une table de multiplication ou un compte à rebours.",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Mets bout à bout les mots pixel et nuage",
+"code": null,
+"answer": "Voici un programme qui colle les mots pixel et nuage :",
+"answer_code": "a = 'pixel'\nb = 'nuage'\nprint(a + b)"
+},
+{
+"kind": "code",
+"question": "dessine un triangle d'étoiles de hauteur 2",
+"code": null,
+"answer": "Voici un programme qui dessine un triangle d'étoiles de hauteur 2 :",
+"answer_code": "for i in range(1, 3):\n    print('*' * i)"
+},
+{
+"kind": "monde",
+"question": "",
+"code": "liste = [30, 4, 8]\nfor i in range(1, 3, 2):\n    print('piano', i)\nprint(liste)",
+"answer": "1 liste = [30, 4, 8]\n2 i = 1\n3 > piano 1\n2 fin\n4 > [30, 4, 8]\nSortie :\npiano 1\n[30, 4, 8]",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Exécute ce programme dans ta tête.",
+"code": "n = 14\nif n % 2 == 0:\n    print('pair')\nelse:\n    print('impair')",
+"answer": "1 n = 14\n2 14%2==0 → 0==0 → True\n3 > pair\nSortie :\npair",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Exécute ce programme dans ta tête.",
+"code": "a = 17\na -= a\nprint(a)",
+"answer": "1 a = 17\n2 a = 17-17 → 0\n3 > 0\nSortie :\n0",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Ca affiche quoi ?",
+"code": "x = 8\nx *= 4\nx = 22 + x\na = x + x + 15\nprint(x)",
+"answer": "1 x = 8\n2 x = 8*4 → 32\n3 x = 22+32 → 54\n4 a = 54+54+15 → 108+15 → 123\n5 > 54\nSortie :\n54",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Peux-tu écrire un programme qui dessine un triangle d'étoiles de hauteur 3 ?",
+"code": null,
+"answer": "Voici un programme qui dessine un triangle d'étoiles de hauteur 3 :",
+"answer_code": "for i in range(1, 4):\n    print('*' * i)"
+},
+{
+"kind": "monde",
+"question": "ça affiche quoi ?",
+"code": "b = 76 + 0\np = 4\ns = 'feu'\np = b % 6\nprint(s)",
+"answer": "1 b = 76+0 → 76\n2 p = 4\n3 s = 'feu'\n4 p = 76%6 → 4\n5 > feu\nSortie :\nfeu",
+"answer_code": null
+},
+{
+"kind": "inconnu",
+"question": "Quel temps fait-il ?",
+"code": null,
+"answer": "Je ne sais pas encore répondre à ça. Je suis tout petit : je sais écrire des petits programmes Python et imaginer ce qu'ils affichent.",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Exécute ce programme dans ta tête.",
+"code": "total = 3 + 6\nt = [7, 64, 4]\nprint(total)",
+"answer": "1 total = 3+6 → 9\n2 t = [7, 64, 4]\n3 > 9\nSortie :\n9",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Qu'est-ce que ça affiche ?",
+"code": "for i in range(1, 7):\n    print('*' * i)",
+"answer": "1 i = 1\n2 > '*'*1 → *\n1 i = 2\n2 > '*'*2 → **\n1 i = 3\n2 > '*'*3 → ***\n1 i = 4\n2 > '*'*4 → ****\n1 i = 5\n2 > '*'*5 → *****\n1 i = 6\n2 > '*'*6 → ******\n1 fin\nSortie :\n*\n**\n***\n****\n*****\n******",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Calcule 67 x 9",
+"code": null,
+"answer": "Voici un programme qui calcule 67 x 9 :",
+"answer_code": "print(67 * 9)"
+},
+{
+"kind": "monde",
+"question": "quel est le résultat de ce code ?",
+"code": "z = 0 // 6\nprint(z)",
+"answer": "1 z = 0//6 → 0\n2 > 0\nSortie :\n0",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Donne-moi un programme qui compte les lettres du mot python stp",
+"code": null,
+"answer": "Voici un programme qui affiche la longueur du mot python :",
+"answer_code": "mot = 'python'\nprint(len(mot))"
+},
+{
+"kind": "monde",
+"question": "Ça affiche quoi ?",
+"code": "b = 3 + 8 * 1\nb = b - b\nfor c in 'etgya':\n    if c in 'aeiouy':\n        b += 2\n    print(c)\nprint(b)",
+"answer": "1 b = 3+8*1 → 3+8 → 11\n2 b = 11-11 → 0\n3 c = 'e'\n4 'e' in 'aeiouy' → True\n5 b = 0+2 → 2\n6 > e\n3 c = 't'\n4 't' in 'aeiouy' → False\n6 > t\n3 c = 'g'\n4 'g' in 'aeiouy' → False\n6 > g\n3 c = 'y'\n4 'y' in 'aeiouy' → True\n5 b = 2+2 → 4\n6 > y\n3 c = 'a'\n4 'a' in 'aeiouy' → True\n5 b = 4+2 → 6\n6 > a\n3 fin\n7 > 6\nSortie :\ne\nt\ng\ny\na\n6",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Simule ce programme.",
+"code": "for i in range(1, 8):\n    if 7 % i == 0:\n        print(i)",
+"answer": "1 i = 1\n2 7%1==0 → 0==0 → True\n3 > 1\n1 i = 2\n2 7%2==0 → 1==0 → False\n1 i = 3\n2 7%3==0 → 1==0 → False\n1 i = 4\n2 7%4==0 → 3==0 → False\n1 i = 5\n2 7%5==0 → 2==0 → False\n1 i = 6\n2 7%6==0 → 1==0 → False\n1 i = 7\n2 7%7==0 → 0==0 → True\n3 > 7\n1 fin\nSortie :\n1\n7",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Imagine ce que ce programme affiche.",
+"code": "t = [20, 16, 22, 2, 16]\ntotal = 0\nfor v in t:\n    total += v\nprint(total)",
+"answer": "1 t = [20, 16, 22, 2, 16]\n2 total = 0\n3 v = 20\n4 total = 0+20 → 20\n3 v = 16\n4 total = 20+16 → 36\n3 v = 22\n4 total = 36+22 → 58\n3 v = 2\n4 total = 58+2 → 60\n3 v = 16\n4 total = 60+16 → 76\n3 fin\n5 > 76\nSortie :\n76",
+"answer_code": null
+},
+{
+"kind": "parle",
+"question": "Aide-moi",
+"code": null,
+"answer": "Je sais écrire des petits programmes Python et imaginer ce qu'ils affichent, ligne par ligne. Essaie : « Écris un programme qui affiche la table de 7 ».",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que fait ce programme ?",
+"code": "mot = 'souris'\nr = ''\nfor c in mot:\n    r = c + r\nprint(r)",
+"answer": "1 mot = 'souris'\n2 r = ''\n3 c = 's'\n4 r = 's'+'' → 's'\n3 c = 'o'\n4 r = 'o'+'s' → 'os'\n3 c = 'u'\n4 r = 'u'+'os' → 'uos'\n3 c = 'r'\n4 r = 'r'+'uos' → 'ruos'\n3 c = 'i'\n4 r = 'i'+'ruos' → 'iruos'\n3 c = 's'\n4 r = 's'+'iruos' → 'siruos'\n3 fin\n5 > siruos\nSortie :\nsiruos",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Affiche les 7 premiers nombres de Fibonacci",
+"code": null,
+"answer": "Voici un programme qui affiche les 7 premiers nombres de Fibonacci :",
+"answer_code": "a = 0\nb = 1\nfor i in range(7):\n    print(a)\n    c = a + b\n    a = b\n    b = c"
+},
+{
+"kind": "monde",
+"question": "Ca affiche quoi ?",
+"code": "t = [1, 4]\nm = t[0]\nfor v in t:\n    if v < m:\n        m = v\nprint(m)",
+"answer": "1 t = [1, 4]\n2 m = t[0] → 1\n3 v = 1\n4 1<1 → False\n3 v = 4\n4 4<1 → False\n3 fin\n6 > 1\nSortie :\n1",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "affiche la table de 8",
+"code": null,
+"answer": "Voici un programme qui affiche la table de multiplication de 8 :",
+"answer_code": "for i in range(1, 11):\n    print(i * 8)"
+},
+{
+"kind": "monde",
+"question": "Execute ce programme dans ta tete.",
+"code": "print(64 * 7)",
+"answer": "1 > 64*7 → 448\nSortie :\n448",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Execute ce programme dans ta tete.",
+"code": "b = 8 // 6\nprint(b)",
+"answer": "1 b = 8//6 → 1\n2 > 1\nSortie :\n1",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Code un programme qui affiche les carres des nombres de 1 a 5.",
+"code": null,
+"answer": "Voici un programme qui affiche les carrés des nombres de 1 à 5 :",
+"answer_code": "for i in range(1, 6):\n    print(i * i)"
+},
+{
+"kind": "monde",
+"question": "qu'est-ce que ça affiche ?",
+"code": "z = 12 // 2 + 62\nr = 'papa'\nz = z\nprint(r)",
+"answer": "1 z = 12//2+62 → 6+62 → 68\n2 r = 'papa'\n3 z = 68\n4 > papa\nSortie :\npapa",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Ecris un programme qui dessine un triangle d'étoiles de hauteur 7.",
+"code": null,
+"answer": "Voici un programme qui dessine un triangle d'étoiles de hauteur 7 :",
+"answer_code": "for i in range(1, 8):\n    print('*' * i)"
+},
+{
+"kind": "monde",
+"question": "Imagine ce que ce programme affiche.",
+"code": "y = 23\ntotal = 8 * 5\ntotal += y\nprint(total)",
+"answer": "1 y = 23\n2 total = 8*5 → 40\n3 total = 40+23 → 63\n4 > 63\nSortie :\n63",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "qu'est-ce que ça affiche ?",
+"code": "print('piano')",
+"answer": "1 > piano\nSortie :\npiano",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Ça affiche quoi ?",
+"code": "mot = 'kuwcc'\nr = ''\nfor c in mot:\n    r = c + r\nprint(r)",
+"answer": "1 mot = 'kuwcc'\n2 r = ''\n3 c = 'k'\n4 r = 'k'+'' → 'k'\n3 c = 'u'\n4 r = 'u'+'k' → 'uk'\n3 c = 'w'\n4 r = 'w'+'uk' → 'wuk'\n3 c = 'c'\n4 r = 'c'+'wuk' → 'cwuk'\n3 c = 'c'\n4 r = 'c'+'cwuk' → 'ccwuk'\n3 fin\n5 > ccwuk\nSortie :\nccwuk",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "",
+"code": "p = 60\np = p\nn = p + p\nliste = [89, 8, 24, 0, 14, 5]\nprint(p)",
+"answer": "1 p = 60\n2 p = 60\n3 n = 60+60 → 120\n4 liste = [89, 8, 24, 0, 14, 5]\n5 > 60\nSortie :\n60",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "",
+"code": "mot = 'tigre'\nprint(mot)",
+"answer": "1 mot = 'tigre'\n2 > tigre\nSortie :\ntigre",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que fait ce code ?",
+"code": "b = 3 + 7\nn = b + b\na = b + b\nwhile n < 5:\n    if a % 4 != 3:\n        a = n - 4\n        b = a\n    elif a >= b:\n        b += 16\n    else:\n        b = 13 - n\n    n += 1\nb += 22\nprint(n)",
+"answer": "1 b = 3+7 → 10\n2 n = 10+10 → 20\n3 a = 10+10 → 20\n4 20<5 → False\n13 b = 10+22 → 32\n14 > 20\nSortie :\n20",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Fais-moi un programme qui écrit la table de multiplication de 9 stp",
+"code": null,
+"answer": "Voici un programme qui affiche la table de multiplication de 9 :",
+"answer_code": "for i in range(1, 11):\n    print(i * 9)"
+},
+{
+"kind": "monde",
+"question": "Que fait ce programme ?",
+"code": "f = 1\nfor i in range(1, 5):\n    f = f * i\nprint(f)",
+"answer": "1 f = 1\n2 i = 1\n3 f = 1*1 → 1\n2 i = 2\n3 f = 1*2 → 2\n2 i = 3\n3 f = 2*3 → 6\n2 i = 4\n3 f = 6*4 → 24\n2 fin\n4 > 24\nSortie :\n24",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Quel est le resultat de ce code ?",
+"code": "x = 5 - 3\nb = x * 6\nx *= 3\nif b - b < 2:\n    b = 8\n    for e in [28, 9, 2, 82, 8]:\n        b = e\nprint(x)",
+"answer": "1 x = 5-3 → 2\n2 b = 2*6 → 12\n3 x = 2*3 → 6\n4 12-12<2 → 0<2 → True\n5 b = 8\n6 e = 28\n7 b = 28\n6 e = 9\n7 b = 9\n6 e = 2\n7 b = 2\n6 e = 82\n7 b = 82\n6 e = 8\n7 b = 8\n6 fin\n8 > 6\nSortie :\n6",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "qu'est-ce que ça affiche ?",
+"code": "for i in range(2, 11):\n    print(i)",
+"answer": "1 i = 2\n2 > 2\n1 i = 3\n2 > 3\n1 i = 4\n2 > 4\n1 i = 5\n2 > 5\n1 i = 6\n2 > 6\n1 i = 7\n2 > 7\n1 i = 8\n2 > 8\n1 i = 9\n2 > 9\n1 i = 10\n2 > 10\n1 fin\nSortie :\n2\n3\n4\n5\n6\n7\n8\n9\n10",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Peux-tu écrire un programme qui cherche le plus grand nombre dans [4, 27, 17, 5, 19, 29] ?",
+"code": null,
+"answer": "Voici un programme qui trouve le plus grand nombre de la liste [4, 27, 17, 5, 19, 29] :",
+"answer_code": "t = [4, 27, 17, 5, 19, 29]\nm = t[0]\nfor v in t:\n    if v > m:\n        m = v\nprint(m)"
+},
+{
+"kind": "monde",
+"question": "Que fait ce code ?",
+"code": "z = 44\nz *= 4\nprint(z)",
+"answer": "1 z = 44\n2 z = 44*4 → 176\n3 > 176\nSortie :\n176",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Fais un programme qui multiplie 2 par lui-même 9 fois",
+"code": null,
+"answer": "Voici un programme qui calcule 2 puissance 9 :",
+"answer_code": "p = 1\nfor i in range(9):\n    p = p * 2\nprint(p)"
+},
+{
+"kind": "code",
+"question": "code un programme qui multiplie par 2 chaque element de la liste [2, 30, 26, 23, 42] s'il te plaît",
+"code": null,
+"answer": "Voici un programme qui double chaque nombre de la liste [2, 30, 26, 23, 42] :",
+"answer_code": "t = [2, 30, 26, 23, 42]\nr = []\nfor v in t:\n    d = v * 2\n    r.append(d)\nprint(r)"
+},
+{
+"kind": "code",
+"question": "Je veux un programme qui trouve tous les diviseurs de 6 s'il te plaît",
+"code": null,
+"answer": "Voici un programme qui affiche les diviseurs de 6 :",
+"answer_code": "for i in range(1, 7):\n    if 6 % i == 0:\n        print(i)"
+},
+{
+"kind": "monde",
+"question": "",
+"code": "x = 38 - 2\nx = x - x\nt = [3, 4, 8, 59]\nx -= x\nprint(t)",
+"answer": "1 x = 38-2 → 36\n2 x = 36-36 → 0\n3 t = [3, 4, 8, 59]\n4 x = 0-0 → 0\n5 > [3, 4, 8, 59]\nSortie :\n[3, 4, 8, 59]",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "fais-moi un programme qui retourne le mot ebsqd",
+"code": null,
+"answer": "Voici un programme qui inverse le mot ebsqd :",
+"answer_code": "mot = 'ebsqd'\nr = ''\nfor c in mot:\n    r = c + r\nprint(r)"
+},
+{
+"kind": "monde",
+"question": "simule ce programme.",
+"code": "b = 4 // 4\nb = 9 * b\nprint(b)\nt = [23]\nprint(t)",
+"answer": "1 b = 4//4 → 1\n2 b = 9*1 → 9\n3 > 9\n4 t = [23]\n5 > [23]\nSortie :\n9\n[23]",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que fait ce code ?",
+"code": "for i in range(1, 8):\n    print('*' * i)",
+"answer": "1 i = 1\n2 > '*'*1 → *\n1 i = 2\n2 > '*'*2 → **\n1 i = 3\n2 > '*'*3 → ***\n1 i = 4\n2 > '*'*4 → ****\n1 i = 5\n2 > '*'*5 → *****\n1 i = 6\n2 > '*'*6 → ******\n1 i = 7\n2 > '*'*7 → *******\n1 fin\nSortie :\n*\n**\n***\n****\n*****\n******\n*******",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "que va afficher ce programme ?",
+"code": "b = 3 + 5\nb = 22 * 8 + b\nnombres = []\nb += b\nb -= b\nprint(b)",
+"answer": "1 b = 3+5 → 8\n2 b = 22*8+8 → 176+8 → 184\n3 nombres = []\n4 b = 184+184 → 368\n5 b = 368-368 → 0\n6 > 0\nSortie :\n0",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "quel est le résultat de ce code ?",
+"code": "for c in 'as':\n    print(c)\n    print(c)\nliste = [46, 5, 36, 6]\nprint(liste)\nprint(liste)",
+"answer": "1 c = 'a'\n2 > a\n3 > a\n1 c = 's'\n2 > s\n3 > s\n1 fin\n4 liste = [46, 5, 36, 6]\n5 > [46, 5, 36, 6]\n6 > [46, 5, 36, 6]\nSortie :\na\na\ns\ns\n[46, 5, 36, 6]\n[46, 5, 36, 6]",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que fait ce code ?",
+"code": "t = [15, 44, 16]\nn = 0\nfor v in t:\n    if v % 2 == 0:\n        n += 1\nprint(n)",
+"answer": "1 t = [15, 44, 16]\n2 n = 0\n3 v = 15\n4 15%2==0 → 1==0 → False\n3 v = 44\n4 44%2==0 → 0==0 → True\n5 n = 0+1 → 1\n3 v = 16\n4 16%2==0 → 0==0 → True\n5 n = 1+1 → 2\n3 fin\n6 > 2\nSortie :\n2",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Ca affiche quoi ?",
+"code": "for i in range(1, 6):\n    if 5 % i == 0:\n        print(i)",
+"answer": "1 i = 1\n2 5%1==0 → 0==0 → True\n3 > 1\n1 i = 2\n2 5%2==0 → 1==0 → False\n1 i = 3\n2 5%3==0 → 2==0 → False\n1 i = 4\n2 5%4==0 → 1==0 → False\n1 i = 5\n2 5%5==0 → 0==0 → True\n3 > 5\n1 fin\nSortie :\n1\n5",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Qu'est-ce que ça affiche ?",
+"code": "x = 89 + 10 - 4\nx = x - 61\nx = 75 - 22 + x\ns = ''\nprint(x)",
+"answer": "1 x = 89+10-4 → 99-4 → 95\n2 x = 95-61 → 34\n3 x = 75-22+34 → 53+34 → 87\n4 s = ''\n5 > 87\nSortie :\n87",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "qu'affiche ce programme ?",
+"code": "z = 4 + 0\ny = 0 * 3\nt = [22, 80, 8, 67]\nt = []\nt = []\nprint(t)",
+"answer": "1 z = 4+0 → 4\n2 y = 0*3 → 0\n3 t = [22, 80, 8, 67]\n4 t = []\n5 t = []\n6 > []\nSortie :\n[]",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que fait ce code ?",
+"code": "compte = 2 + 7 + 6\nwhile compte < 13:\n    print('bleu', compte)\n    for lettre in 'wcf':\n        print(lettre)\n        print(lettre)\n    compte += 5\ncompte = compte + compte\ncompte = 3 * compte\nprint(compte)",
+"answer": "1 compte = 2+7+6 → 9+6 → 15\n2 15<13 → False\n8 compte = 15+15 → 30\n9 compte = 3*30 → 90\n10 > 90\nSortie :\n90",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que va afficher ce programme ?",
+"code": "z = 3\nliste = [33, 5, 2, 9, 9, 8]\nprint(liste)",
+"answer": "1 z = 3\n2 liste = [33, 5, 2, 9, 9, 8]\n3 > [33, 5, 2, 9, 9, 8]\nSortie :\n[33, 5, 2, 9, 9, 8]",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Qu'est-ce que ça affiche ?",
+"code": "for i in range(1, 11):\n    print(i * 9)",
+"answer": "1 i = 1\n2 > 1*9 → 9\n1 i = 2\n2 > 2*9 → 18\n1 i = 3\n2 > 3*9 → 27\n1 i = 4\n2 > 4*9 → 36\n1 i = 5\n2 > 5*9 → 45\n1 i = 6\n2 > 6*9 → 54\n1 i = 7\n2 > 7*9 → 63\n1 i = 8\n2 > 8*9 → 72\n1 i = 9\n2 > 9*9 → 81\n1 i = 10\n2 > 10*9 → 90\n1 fin\nSortie :\n9\n18\n27\n36\n45\n54\n63\n72\n81\n90",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Simule ce programme.",
+"code": "for i in range(4):\n    print('robot')",
+"answer": "1 i = 0\n2 > robot\n1 i = 1\n2 > robot\n1 i = 2\n2 > robot\n1 i = 3\n2 > robot\n1 fin\nSortie :\nrobot\nrobot\nrobot\nrobot",
+"answer_code": null
+},
+{
+"kind": "parle",
+"question": "Non c'est pas ça",
+"code": null,
+"answer": "Désolé ! Je me trompe encore. Le bon résultat est celui de la vraie exécution.",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Fais un programme qui multiplie par 2 chaque element de la liste [11, 2, 99].",
+"code": null,
+"answer": "Voici un programme qui double chaque nombre de la liste [11, 2, 99] :",
+"answer_code": "t = [11, 2, 99]\nr = []\nfor v in t:\n    d = v * 2\n    r.append(d)\nprint(r)"
+},
+{
+"kind": "monde",
+"question": "Quel est le résultat de ce code ?",
+"code": "for i in range(1, 10):\n    if 9 % i == 0:\n        print(i)",
+"answer": "1 i = 1\n2 9%1==0 → 0==0 → True\n3 > 1\n1 i = 2\n2 9%2==0 → 1==0 → False\n1 i = 3\n2 9%3==0 → 0==0 → True\n3 > 3\n1 i = 4\n2 9%4==0 → 1==0 → False\n1 i = 5\n2 9%5==0 → 4==0 → False\n1 i = 6\n2 9%6==0 → 3==0 → False\n1 i = 7\n2 9%7==0 → 2==0 → False\n1 i = 8\n2 9%8==0 → 1==0 → False\n1 i = 9\n2 9%9==0 → 0==0 → True\n3 > 9\n1 fin\nSortie :\n1\n3\n9",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que fait ce programme ?",
+"code": "n = 8 * 3\nfor i in range(7, 10):\n    n = i // 3\nprint(n + n)\nfor c in 'jeu':\n    if c == 'y':\n        n += 3\n    print(c)\nn = n * 8\nprint(n)",
+"answer": "1 n = 8*3 → 24\n2 i = 7\n3 n = 7//3 → 2\n2 i = 8\n3 n = 8//3 → 2\n2 i = 9\n3 n = 9//3 → 3\n2 fin\n4 > 3+3 → 6\n5 c = 'j'\n6 'j'=='y' → False\n8 > j\n5 c = 'e'\n6 'e'=='y' → False\n8 > e\n5 c = 'u'\n6 'u'=='y' → False\n8 > u\n5 fin\n9 n = 3*8 → 24\n10 > 24\nSortie :\n6\nj\ne\nu\n24",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que fait ce code ?",
+"code": "a = 0\nb = 1\nfor i in range(7):\n    print(a)\n    c = a + b\n    a = b\n    b = c",
+"answer": "1 a = 0\n2 b = 1\n3 i = 0\n4 > 0\n5 c = 0+1 → 1\n6 a = 1\n7 b = 1\n3 i = 1\n4 > 1\n5 c = 1+1 → 2\n6 a = 1\n7 b = 2\n3 i = 2\n4 > 1\n5 c = 1+2 → 3\n6 a = 2\n7 b = 3\n3 i = 3\n4 > 2\n5 c = 2+3 → 5\n6 a = 3\n7 b = 5\n3 i = 4\n4 > 3\n5 c = 3+5 → 8\n6 a = 5\n7 b = 8\n3 i = 5\n4 > 5\n5 c = 5+8 → 13\n6 a = 8\n7 b = 13\n3 i = 6\n4 > 8\n5 c = 8+13 → 21\n6 a = 13\n7 b = 21\n3 fin\nSortie :\n0\n1\n1\n2\n3\n5\n8",
+"answer_code": null
+},
+{
+"kind": "parle",
+"question": "Comment vas-tu ?",
+"code": null,
+"answer": "Ça va bien, merci ! Tu veux un petit programme ?",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Simule ce programme.",
+"code": "n = 1 + 27\nprint('pomme', n)",
+"answer": "1 n = 1+27 → 28\n2 > pomme 28\nSortie :\npomme 28",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Écris un code qui inverse le mot fleur s'il te plaît",
+"code": null,
+"answer": "Voici un programme qui inverse le mot fleur :",
+"answer_code": "mot = 'fleur'\nr = ''\nfor c in mot:\n    r = c + r\nprint(r)"
+},
+{
+"kind": "monde",
+"question": "que fait ce programme ?",
+"code": "total = 16 - 11\ntotal = total + total\nif total != total:\n    total = total + total * 4\nfor i in range(4):\n    print('livre')\nprint(total)",
+"answer": "1 total = 16-11 → 5\n2 total = 5+5 → 10\n3 10!=10 → False\n5 i = 0\n6 > livre\n5 i = 1\n6 > livre\n5 i = 2\n6 > livre\n5 i = 3\n6 > livre\n5 fin\n7 > 10\nSortie :\nlivre\nlivre\nlivre\nlivre\n10",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Qu'affiche ce programme ?",
+"code": "x = 1 % 1\nx += x\nprint(x)",
+"answer": "1 x = 1%1 → 0\n2 x = 0+0 → 0\n3 > 0\nSortie :\n0",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "",
+"code": "n = 13\nn = n\nif n % 3 == 0:\n    for lettre in 'vent':\n        if lettre in 'aeiou':\n            n += 1\n    for lettre in 'vent':\n        if lettre == 'k':\n            n += 2\n        if lettre in 'gko':\n            n += 3\nelif n == n:\n    n = 26 * 2\nprint(n)",
+"answer": "1 n = 13\n2 n = 13\n3 13%3==0 → 1==0 → False\n12 13==13 → True\n13 n = 26*2 → 52\n14 > 52\nSortie :\n52",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Qu'est-ce que ça affiche ?",
+"code": "for c in 'npu':\n    print(c)\nprint(19 % 4)\nr = 'neige'\ns = 'pixel'\ncompte = 19 * 1\nprint(compte)",
+"answer": "1 c = 'n'\n2 > n\n1 c = 'p'\n2 > p\n1 c = 'u'\n2 > u\n1 fin\n3 > 19%4 → 3\n4 r = 'neige'\n5 s = 'pixel'\n6 compte = 19*1 → 19\n7 > 19\nSortie :\nn\np\nu\n3\n19",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Qu'est-ce que ca affiche ?",
+"code": "compte = 6\ncompte = compte\nfor v in [9]:\n    for e in [24, 1]:\n        compte += v\n        print(v)\n    if v + 23 < 5:\n        compte = v % 9\n        compte = 24 + compte + v\nprint(compte)",
+"answer": "1 compte = 6\n2 compte = 6\n3 v = 9\n4 e = 24\n5 compte = 6+9 → 15\n6 > 9\n4 e = 1\n5 compte = 15+9 → 24\n6 > 9\n4 fin\n7 9+23<5 → 32<5 → False\n3 fin\n10 > 24\nSortie :\n9\n9\n24",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Ça affiche quoi ?",
+"code": "for i in range(1, 8):\n    print('*' * i)",
+"answer": "1 i = 1\n2 > '*'*1 → *\n1 i = 2\n2 > '*'*2 → **\n1 i = 3\n2 > '*'*3 → ***\n1 i = 4\n2 > '*'*4 → ****\n1 i = 5\n2 > '*'*5 → *****\n1 i = 6\n2 > '*'*6 → ******\n1 i = 7\n2 > '*'*7 → *******\n1 fin\nSortie :\n*\n**\n***\n****\n*****\n******\n*******",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "que fait ce code ?",
+"code": "p = 1 + 7\np = 9 + 7\ncompte = 9\nprint(compte)",
+"answer": "1 p = 1+7 → 8\n2 p = 9+7 → 16\n3 compte = 9\n4 > 9\nSortie :\n9",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Imagine ce que ce programme affiche.",
+"code": "y = 6 + 63\nfor i in range(1):\n    if i % 2 == 1:\n        y -= 22\n        y = y * 4 * 3\n    y = 6 * y\ny = y - 8\nprint(y)",
+"answer": "1 y = 6+63 → 69\n2 i = 0\n3 0%2==1 → 0==1 → False\n6 y = 6*69 → 414\n2 fin\n7 y = 414-8 → 406\n8 > 406\nSortie :\n406",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que va afficher ce programme ?",
+"code": "for i in range(1, 12, 2):\n    print(i)",
+"answer": "1 i = 1\n2 > 1\n1 i = 3\n2 > 3\n1 i = 5\n2 > 5\n1 i = 7\n2 > 7\n1 i = 9\n2 > 9\n1 i = 11\n2 > 11\n1 fin\nSortie :\n1\n3\n5\n7\n9\n11",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que fait ce code ?",
+"code": "total = 9 // 2\nprint('lune', total)\nmot = ''\nprint(mot)",
+"answer": "1 total = 9//2 → 4\n2 > lune 4\n3 mot = ''\n4 >\nSortie :\nlune 4\n",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que fait ce code ?",
+"code": "z = 27 + 29\nif z < 2:\n    z = z + z\nelif z - z < 1:\n    for j in range(5):\n        z = z + j\ns = 'carte'\nprint(s)",
+"answer": "1 z = 27+29 → 56\n2 56<2 → False\n4 56-56<1 → 0<1 → True\n5 j = 0\n6 z = 56+0 → 56\n5 j = 1\n6 z = 56+1 → 57\n5 j = 2\n6 z = 57+2 → 59\n5 j = 3\n6 z = 59+3 → 62\n5 j = 4\n6 z = 62+4 → 66\n5 fin\n7 s = 'carte'\n8 > carte\nSortie :\ncarte",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Exécute ce programme dans ta tête.",
+"code": "print(4)\nfor c in 'th':\n    print(c)\na = 52 * 1\nprint(a)",
+"answer": "1 > 4\n2 c = 't'\n3 > t\n2 c = 'h'\n3 > h\n2 fin\n4 a = 52*1 → 52\n5 > 52\nSortie :\n4\nt\nh\n52",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "quel est le résultat de ce code ?",
+"code": "q = 33 - 33\nprint(q)",
+"answer": "1 q = 33-33 → 0\n2 > 0\nSortie :\n0",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Qu'est-ce que ça affiche ?",
+"code": "total = 7 - 1\nx = total - total\nif total < x:\n    for j in range(9, 13, 3):\n        x = total + x\n        total = total - total + total\n        print(x)\n    for lettre in 'paeu':\n        if lettre in 'piano':\n            x += 1\ntotal = 54\nprint(x)",
+"answer": "1 total = 7-1 → 6\n2 x = 6-6 → 0\n3 6<0 → False\n11 total = 54\n12 > 0\nSortie :\n0",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Écris un programme qui additionne les nombres de la liste [37, 9, 5, 29, 16, 9] stp",
+"code": null,
+"answer": "Voici un programme qui calcule la somme de la liste [37, 9, 5, 29, 16, 9] :",
+"answer_code": "t = [37, 9, 5, 29, 16, 9]\ntotal = 0\nfor v in t:\n    total += v\nprint(total)"
+},
+{
+"kind": "monde",
+"question": "Exécute ce programme dans ta tête.",
+"code": "for c in 'pomme':\n    print(c)\n    print(c)\nfor c in 'zlfg':\n    print(c)\nprint('maman')",
+"answer": "1 c = 'p'\n2 > p\n3 > p\n1 c = 'o'\n2 > o\n3 > o\n1 c = 'm'\n2 > m\n3 > m\n1 c = 'm'\n2 > m\n3 > m\n1 c = 'e'\n2 > e\n3 > e\n1 fin\n4 c = 'z'\n5 > z\n4 c = 'l'\n5 > l\n4 c = 'f'\n5 > f\n4 c = 'g'\n5 > g\n4 fin\n6 > maman\nSortie :\np\np\no\no\nm\nm\nm\nm\ne\ne\nz\nl\nf\ng\nmaman",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que fait ce programme ?",
+"code": "a = 3 + 23\na = 24 % 8\np = 9 * 1\nr = 'lhnn'\nprint(a)",
+"answer": "1 a = 3+23 → 26\n2 a = 24%8 → 0\n3 p = 9*1 → 9\n4 r = 'lhnn'\n5 > 0\nSortie :\n0",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que fait ce code ?",
+"code": "z = 6 - 20 // 9\ncompte = 3 * z\nif z != 38:\n    z = compte - z\n    print('clavier', z)\nprint(z)",
+"answer": "1 z = 6-20//9 → 6-2 → 4\n2 compte = 3*4 → 12\n3 4!=38 → True\n4 z = 12-4 → 8\n5 > clavier 8\n6 > 8\nSortie :\nclavier 8\n8",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "simule ce programme.",
+"code": "for i in range(0, 10, 2):\n    print(i)",
+"answer": "1 i = 0\n2 > 0\n1 i = 2\n2 > 2\n1 i = 4\n2 > 4\n1 i = 6\n2 > 6\n1 i = 8\n2 > 8\n1 fin\nSortie :\n0\n2\n4\n6\n8",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Imagine ce que ce programme affiche.",
+"code": "for i in range(1):\n    if i % 4 == 1:\n        print(i)\n    print(i)\nfor c in 'byjs':\n    print(c)\n    print(c)",
+"answer": "1 i = 0\n2 0%4==1 → 0==1 → False\n4 > 0\n1 fin\n5 c = 'b'\n6 > b\n7 > b\n5 c = 'y'\n6 > y\n7 > y\n5 c = 'j'\n6 > j\n7 > j\n5 c = 's'\n6 > s\n7 > s\n5 fin\nSortie :\n0\nb\nb\ny\ny\nj\nj\ns\ns",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Simule ce programme.",
+"code": "for i in range(0, 8, 2):\n    print(i)",
+"answer": "1 i = 0\n2 > 0\n1 i = 2\n2 > 2\n1 i = 4\n2 > 4\n1 i = 6\n2 > 6\n1 fin\nSortie :\n0\n2\n4\n6",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Imagine ce que ce programme affiche.",
+"code": "n = 2 + 5\nn = 18 - 0\nn += n\nprint('neige', n)\nz = n\np = n\nnombres = [9, 9, 37, 63, 26, 3]\nprint(p)",
+"answer": "1 n = 2+5 → 7\n2 n = 18-0 → 18\n3 n = 18+18 → 36\n4 > neige 36\n5 z = 36\n6 p = 36\n7 nombres = [9, 9, 37, 63, 26, 3]\n8 > 36\nSortie :\nneige 36\n36",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que fait ce code ?",
+"code": "q = 26 - 3\nwhile q < 30:\n    q += 1\ny = 6 + q * 9\nprint(q)",
+"answer": "1 q = 26-3 → 23\n2 23<30 → True\n3 q = 23+1 → 24\n2 24<30 → True\n3 q = 24+1 → 25\n2 25<30 → True\n3 q = 25+1 → 26\n2 26<30 → True\n3 q = 26+1 → 27\n2 27<30 → True\n3 q = 27+1 → 28\n2 28<30 → True\n3 q = 28+1 → 29\n2 29<30 → True\n3 q = 29+1 → 30\n2 30<30 → False\n4 y = 6+30*9 → 6+270 → 276\n5 > 30\nSortie :\n30",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Qu'est-ce que ça affiche ?",
+"code": "t = [8, 68]\ntotal = 0\nfor v in t:\n    total += v\nprint(total)",
+"answer": "1 t = [8, 68]\n2 total = 0\n3 v = 8\n4 total = 0+8 → 8\n3 v = 68\n4 total = 8+68 → 76\n3 fin\n5 > 76\nSortie :\n76",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "",
+"code": "t = [14, 11, 11, 13, 9]\nr = []\nfor v in t:\n    d = v * 2\n    r.append(d)\nprint(r)",
+"answer": "1 t = [14, 11, 11, 13, 9]\n2 r = []\n3 v = 14\n4 d = 14*2 → 28\n5 r = [28]\n3 v = 11\n4 d = 11*2 → 22\n5 r = [28, 22]\n3 v = 11\n4 d = 11*2 → 22\n5 r = [28, 22, 22]\n3 v = 13\n4 d = 13*2 → 26\n5 r = [28, 22, 22, 26]\n3 v = 9\n4 d = 9*2 → 18\n5 r = [28, 22, 22, 26, 18]\n3 fin\n6 > [28, 22, 22, 26, 18]\nSortie :\n[28, 22, 22, 26, 18]",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "que fait ce code ?",
+"code": "q = 35 * 2 - 63\nq = 8 - q\nfor i in range(1):\n    q = q + i\n    for j in range(0, 1):\n        q += q\n    q *= 4\nb = 26 + 5\nprint(q)",
+"answer": "1 q = 35*2-63 → 70-63 → 7\n2 q = 8-7 → 1\n3 i = 0\n4 q = 1+0 → 1\n5 j = 0\n6 q = 1+1 → 2\n5 fin\n7 q = 2*4 → 8\n3 fin\n8 b = 26+5 → 31\n9 > 8\nSortie :\n8",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "calcule la moyenne arrondie en dessous de la liste [6, 13, 15, 3, 21]",
+"code": null,
+"answer": "Voici un programme qui calcule la moyenne entière de la liste [6, 13, 15, 3, 21] :",
+"answer_code": "t = [6, 13, 15, 3, 21]\ntotal = 0\nfor v in t:\n    total += v\nm = total // len(t)\nprint(m)"
+},
+{
+"kind": "monde",
+"question": "que fait ce code ?",
+"code": "x = 4 - 0\na = x + x\ntotal = a\nprint('kiwi', a)",
+"answer": "1 x = 4-0 → 4\n2 a = 4+4 → 8\n3 total = 8\n4 > kiwi 8\nSortie :\nkiwi 8",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Qu'est-ce que ça affiche ?",
+"code": "x = 1 + 4\ncompte = 87 - x\nb = 2 * compte + 55\nprint(compte)",
+"answer": "1 x = 1+4 → 5\n2 compte = 87-5 → 82\n3 b = 2*82+55 → 164+55 → 219\n4 > 82\nSortie :\n82",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Exécute ce programme dans ta tête.",
+"code": "print(6 - 0)",
+"answer": "1 > 6-0 → 6\nSortie :\n6",
+"answer_code": null
+},
+{
+"kind": "parle",
+"question": "Trop fort",
+"code": null,
+"answer": "Merci !",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Simule ce programme.",
+"code": "for i in range(2):\n    print('jeu')",
+"answer": "1 i = 0\n2 > jeu\n1 i = 1\n2 > jeu\n1 fin\nSortie :\njeu\njeu",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que fait ce programme ?",
+"code": "n = 8 + 15\nliste = [27, 9]\nn *= 2\nprint(n)",
+"answer": "1 n = 8+15 → 23\n2 liste = [27, 9]\n3 n = 23*2 → 46\n4 > 46\nSortie :\n46",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Imagine ce que ce programme affiche.",
+"code": "t = [25, 3, 3]\nn = 0\nfor v in t:\n    if v % 2 == 0:\n        n += 1\nprint(n)",
+"answer": "1 t = [25, 3, 3]\n2 n = 0\n3 v = 25\n4 25%2==0 → 1==0 → False\n3 v = 3\n4 3%2==0 → 1==0 → False\n3 v = 3\n4 3%2==0 → 1==0 → False\n3 fin\n6 > 0\nSortie :\n0",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Exécute ce programme dans ta tête.",
+"code": "t = [65, 25, 7, 27]\ntotal = 0\nfor v in t:\n    total += v\nm = total // len(t)\nprint(m)",
+"answer": "1 t = [65, 25, 7, 27]\n2 total = 0\n3 v = 65\n4 total = 0+65 → 65\n3 v = 25\n4 total = 65+25 → 90\n3 v = 7\n4 total = 90+7 → 97\n3 v = 27\n4 total = 97+27 → 124\n3 fin\n5 m = 124//len(t) → 124//4 → 31\n6 > 31\nSortie :\n31",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "que va afficher ce programme ?",
+"code": "z = 5 + 9\nz = z\nprint(z + z)\ny = 9 % 9\nt = [35, 60, 9, 1, 1, 27]\nprint(t)",
+"answer": "1 z = 5+9 → 14\n2 z = 14\n3 > 14+14 → 28\n4 y = 9%9 → 0\n5 t = [35, 60, 9, 1, 1, 27]\n6 > [35, 60, 9, 1, 1, 27]\nSortie :\n28\n[35, 60, 9, 1, 1, 27]",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "simule ce programme.",
+"code": "b = 3 % 9\ntexte = 'carte'\nprint(b)",
+"answer": "1 b = 3%9 → 3\n2 texte = 'carte'\n3 > 3\nSortie :\n3",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "exécute ce programme dans ta tête.",
+"code": "print(0 % 2)\nb = 5 - 3\nnombres = [8, 10, 17, 3]\nfor v in nombres:\n    b = 15 + 7\n    b += v\nprint(nombres)",
+"answer": "1 > 0%2 → 0\n2 b = 5-3 → 2\n3 nombres = [8, 10, 17, 3]\n4 v = 8\n5 b = 15+7 → 22\n6 b = 22+8 → 30\n4 v = 10\n5 b = 15+7 → 22\n6 b = 22+10 → 32\n4 v = 17\n5 b = 15+7 → 22\n6 b = 22+17 → 39\n4 v = 3\n5 b = 15+7 → 22\n6 b = 22+3 → 25\n4 fin\n7 > [8, 10, 17, 3]\nSortie :\n0\n[8, 10, 17, 3]",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "écris un programme qui multiplie par 2 chaque élément de la liste [18, 32, 25, 6, 47]",
+"code": null,
+"answer": "Voici un programme qui double chaque nombre de la liste [18, 32, 25, 6, 47] :",
+"answer_code": "t = [18, 32, 25, 6, 47]\nr = []\nfor v in t:\n    d = v * 2\n    r.append(d)\nprint(r)"
+},
+{
+"kind": "code",
+"question": "Fais-moi un programme qui double chaque nombre de la liste [13, 29, 7]",
+"code": null,
+"answer": "Voici un programme qui double chaque nombre de la liste [13, 29, 7] :",
+"answer_code": "t = [13, 29, 7]\nr = []\nfor v in t:\n    d = v * 2\n    r.append(d)\nprint(r)"
+},
+{
+"kind": "monde",
+"question": "Exécute ce programme dans ta tête.",
+"code": "a = 0\nb = 1\nfor i in range(4):\n    print(a)\n    c = a + b\n    a = b\n    b = c",
+"answer": "1 a = 0\n2 b = 1\n3 i = 0\n4 > 0\n5 c = 0+1 → 1\n6 a = 1\n7 b = 1\n3 i = 1\n4 > 1\n5 c = 1+1 → 2\n6 a = 1\n7 b = 2\n3 i = 2\n4 > 1\n5 c = 1+2 → 3\n6 a = 2\n7 b = 3\n3 i = 3\n4 > 2\n5 c = 2+3 → 5\n6 a = 3\n7 b = 5\n3 fin\nSortie :\n0\n1\n1\n2",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "ça affiche quoi ?",
+"code": "t = [4, 67, 27, 21]\ntotal = 0\nfor v in t:\n    total += v\nm = total // len(t)\nprint(m)",
+"answer": "1 t = [4, 67, 27, 21]\n2 total = 0\n3 v = 4\n4 total = 0+4 → 4\n3 v = 67\n4 total = 4+67 → 71\n3 v = 27\n4 total = 71+27 → 98\n3 v = 21\n4 total = 98+21 → 119\n3 fin\n5 m = 119//len(t) → 119//4 → 29\n6 > 29\nSortie :\n29",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Imagine ce que ce programme affiche.",
+"code": "print(8 + 4)\nn = 20 - 6 % 9\np = 96 * 2\nt = [4, 0, 8, 5]\nprint(n)",
+"answer": "1 > 8+4 → 12\n2 n = 20-6%9 → 20-6 → 14\n3 p = 96*2 → 192\n4 t = [4, 0, 8, 5]\n5 > 14\nSortie :\n12\n14",
+"answer_code": null
+},
+{
+"kind": "inconnu",
+"question": "Écris un poème sur les maths",
+"code": null,
+"answer": "Je ne sais pas encore répondre à ça. Je suis tout petit : je sais écrire des petits programmes Python et imaginer ce qu'ils affichent.",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "ca affiche quoi ?",
+"code": "a = 61\nb = 64\nif a > b:\n    print(a)\nelse:\n    print(b)",
+"answer": "1 a = 61\n2 b = 64\n3 61>64 → False\n6 > 64\nSortie :\n64",
+"answer_code": null
+},
+{
+"kind": "inconnu",
+"question": "Crée un programme qui télécharge une vidéo",
+"code": null,
+"answer": "Je ne sais pas encore écrire ce programme. Demande-moi par exemple une somme, une table de multiplication ou un compte à rebours.",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "",
+"code": "for i in range(1, 8):\n    if i % 2 == 0:\n        print(i)",
+"answer": "1 i = 1\n2 1%2==0 → 1==0 → False\n1 i = 2\n2 2%2==0 → 0==0 → True\n3 > 2\n1 i = 3\n2 3%2==0 → 1==0 → False\n1 i = 4\n2 4%2==0 → 0==0 → True\n3 > 4\n1 i = 5\n2 5%2==0 → 1==0 → False\n1 i = 6\n2 6%2==0 → 0==0 → True\n3 > 6\n1 i = 7\n2 7%2==0 → 1==0 → False\n1 fin\nSortie :\n2\n4\n6",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que va afficher ce programme ?",
+"code": "p = 14 + 29\np = 4 * 4\np += p\nz = p // 5\nprint(p)",
+"answer": "1 p = 14+29 → 43\n2 p = 4*4 → 16\n3 p = 16+16 → 32\n4 z = 32//5 → 6\n5 > 32\nSortie :\n32",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que fait ce programme ?",
+"code": "for i in range(5):\n    if i <= 4:\n        print('vent', i)\n        print(i + i)\n    else:\n        print(i)\n        print(i)",
+"answer": "1 i = 0\n2 0<=4 → True\n3 > vent 0\n4 > 0+0 → 0\n1 i = 1\n2 1<=4 → True\n3 > vent 1\n4 > 1+1 → 2\n1 i = 2\n2 2<=4 → True\n3 > vent 2\n4 > 2+2 → 4\n1 i = 3\n2 3<=4 → True\n3 > vent 3\n4 > 3+3 → 6\n1 i = 4\n2 4<=4 → True\n3 > vent 4\n4 > 4+4 → 8\n1 fin\nSortie :\nvent 0\n0\nvent 1\n2\nvent 2\n4\nvent 3\n6\nvent 4\n8",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Qu'affiche ce programme ?",
+"code": "t = [71]\nprint(t)",
+"answer": "1 t = [71]\n2 > [71]\nSortie :\n[71]",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "qu'affiche ce programme ?",
+"code": "n = 61\nif n % 2 == 0:\n    print('pair')\nelse:\n    print('impair')",
+"answer": "1 n = 61\n2 61%2==0 → 1==0 → False\n5 > impair\nSortie :\nimpair",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Ça affiche quoi ?",
+"code": "y = 21 * 7\ny *= 3\ny = y // 9\nwhile y < 7:\n    print('soleil', y)\n    y += 2\nprint(y)",
+"answer": "1 y = 21*7 → 147\n2 y = 147*3 → 441\n3 y = 441//9 → 49\n4 49<7 → False\n7 > 49\nSortie :\n49",
+"answer_code": null
+},
+{
+"kind": "inconnu",
+"question": "quelle heure est-il ?",
+"code": null,
+"answer": "Je ne sais pas encore répondre à ça. Je suis tout petit : je sais écrire des petits programmes Python et imaginer ce qu'ils affichent.",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "quel est le résultat de ce code ?",
+"code": "for i in range(1, 11):\n    print(i * 9)",
+"answer": "1 i = 1\n2 > 1*9 → 9\n1 i = 2\n2 > 2*9 → 18\n1 i = 3\n2 > 3*9 → 27\n1 i = 4\n2 > 4*9 → 36\n1 i = 5\n2 > 5*9 → 45\n1 i = 6\n2 > 6*9 → 54\n1 i = 7\n2 > 7*9 → 63\n1 i = 8\n2 > 8*9 → 72\n1 i = 9\n2 > 9*9 → 81\n1 i = 10\n2 > 10*9 → 90\n1 fin\nSortie :\n9\n18\n27\n36\n45\n54\n63\n72\n81\n90",
+"answer_code": null
+},
+{
+"kind": "parle",
+"question": "À demain",
+"code": null,
+"answer": "À bientôt !",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "exécute ce programme dans ta tête.",
+"code": "compte = 3 * 5\nz = compte\nfor c in 'zfjg':\n    if c in 'code':\n        z += 3\nz = compte\nprint(compte)",
+"answer": "1 compte = 3*5 → 15\n2 z = 15\n3 c = 'z'\n4 'z' in 'code' → False\n3 c = 'f'\n4 'f' in 'code' → False\n3 c = 'j'\n4 'j' in 'code' → False\n3 c = 'g'\n4 'g' in 'code' → False\n3 fin\n6 z = 15\n7 > 15\nSortie :\n15",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "que fait ce programme ?",
+"code": "t = [7, 3]\ntotal = 0\nfor v in t:\n    total += v\nprint(total)",
+"answer": "1 t = [7, 3]\n2 total = 0\n3 v = 7\n4 total = 0+7 → 7\n3 v = 3\n4 total = 7+3 → 10\n3 fin\n5 > 10\nSortie :\n10",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Exécute ce programme dans ta tête.",
+"code": "p = 9 // 8\ncompte = 15\ncompte += 19\np = 2 * 7\ncompte -= p\np = p * 9 % 5\nprint(p)",
+"answer": "1 p = 9//8 → 1\n2 compte = 15\n3 compte = 15+19 → 34\n4 p = 2*7 → 14\n5 compte = 34-14 → 20\n6 p = 14*9%5 → 126%5 → 1\n7 > 1\nSortie :\n1",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Simule ce programme.",
+"code": "print('robot')",
+"answer": "1 > robot\nSortie :\nrobot",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "",
+"code": "a = 1 % 7\nprint(a)",
+"answer": "1 a = 1%7 → 1\n2 > 1\nSortie :\n1",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que va afficher ce programme ?",
+"code": "for i in range(1, 9):\n    print(i * i)",
+"answer": "1 i = 1\n2 > 1*1 → 1\n1 i = 2\n2 > 2*2 → 4\n1 i = 3\n2 > 3*3 → 9\n1 i = 4\n2 > 4*4 → 16\n1 i = 5\n2 > 5*5 → 25\n1 i = 6\n2 > 6*6 → 36\n1 i = 7\n2 > 7*7 → 49\n1 i = 8\n2 > 8*8 → 64\n1 fin\nSortie :\n1\n4\n9\n16\n25\n36\n49\n64",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "quel est le résultat de ce code ?",
+"code": "z = 25\np = 2\nnombres = [24, 5, 2]\nprint(nombres)",
+"answer": "1 z = 25\n2 p = 2\n3 nombres = [24, 5, 2]\n4 > [24, 5, 2]\nSortie :\n[24, 5, 2]",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Ca affiche quoi ?",
+"code": "f = 1\nfor i in range(1, 6):\n    f = f * i\nprint(f)",
+"answer": "1 f = 1\n2 i = 1\n3 f = 1*1 → 1\n2 i = 2\n3 f = 1*2 → 2\n2 i = 3\n3 f = 2*3 → 6\n2 i = 4\n3 f = 6*4 → 24\n2 i = 5\n3 f = 24*5 → 120\n2 fin\n4 > 120\nSortie :\n120",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Simule ce programme.",
+"code": "f = 1\nfor i in range(1, 3):\n    f = f * i\nprint(f)",
+"answer": "1 f = 1\n2 i = 1\n3 f = 1*1 → 1\n2 i = 2\n3 f = 1*2 → 2\n2 fin\n4 > 2\nSortie :\n2",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que fait ce programme ?",
+"code": "a = 4 - 21 // 5\na += 5\na = a + a\nfor i in range(2):\n    for j in range(9, 13, 2):\n        print(j)\n        a = 16\nprint(a)",
+"answer": "1 a = 4-21//5 → 4-4 → 0\n2 a = 0+5 → 5\n3 a = 5+5 → 10\n4 i = 0\n5 j = 9\n6 > 9\n7 a = 16\n5 j = 11\n6 > 11\n7 a = 16\n5 fin\n4 i = 1\n5 j = 9\n6 > 9\n7 a = 16\n5 j = 11\n6 > 11\n7 a = 16\n5 fin\n4 fin\n8 > 16\nSortie :\n9\n11\n9\n11\n16",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "imagine ce que ce programme affiche.",
+"code": "print('Bonne nuit')",
+"answer": "1 > Bonne nuit\nSortie :\nBonne nuit",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que fait ce programme ?",
+"code": "n = 30 + 4\nn = n\nn += n\nn *= 3\nnombres = [5, 23]\nprint(nombres)",
+"answer": "1 n = 30+4 → 34\n2 n = 34\n3 n = 34+34 → 68\n4 n = 68*3 → 204\n5 nombres = [5, 23]\n6 > [5, 23]\nSortie :\n[5, 23]",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Qu'affiche ce programme ?",
+"code": "for i in range(1, 3):\n    print(i * i)",
+"answer": "1 i = 1\n2 > 1*1 → 1\n1 i = 2\n2 > 2*2 → 4\n1 fin\nSortie :\n1\n4",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Qu'affiche ce programme ?",
+"code": "for i in range(1, 11):\n    print(i * 6)",
+"answer": "1 i = 1\n2 > 1*6 → 6\n1 i = 2\n2 > 2*6 → 12\n1 i = 3\n2 > 3*6 → 18\n1 i = 4\n2 > 4*6 → 24\n1 i = 5\n2 > 5*6 → 30\n1 i = 6\n2 > 6*6 → 36\n1 i = 7\n2 > 7*6 → 42\n1 i = 8\n2 > 8*6 → 48\n1 i = 9\n2 > 9*6 → 54\n1 i = 10\n2 > 10*6 → 60\n1 fin\nSortie :\n6\n12\n18\n24\n30\n36\n42\n48\n54\n60",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Qu'est-ce que ca affiche ?",
+"code": "liste = [7, 6, 13, 10, 73]\nprint(liste)",
+"answer": "1 liste = [7, 6, 13, 10, 73]\n2 > [7, 6, 13, 10, 73]\nSortie :\n[7, 6, 13, 10, 73]",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Imagine ce que ce programme affiche.",
+"code": "x = 9 - 2\ncompte = 41 + 8 * 5\nb = x + 20\nprint(b)",
+"answer": "1 x = 9-2 → 7\n2 compte = 41+8*5 → 41+40 → 81\n3 b = 7+20 → 27\n4 > 27\nSortie :\n27",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Quel est le resultat de ce code ?",
+"code": "print(2 + 92)",
+"answer": "1 > 2+92 → 94\nSortie :\n94",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Quel est le resultat de ce code ?",
+"code": "compte = 74 - 6 + 0\nprint(compte)\nn = compte + compte\nfor v in [7]:\n    n -= compte\n    if n <= compte:\n        print(compte)\n        compte = v % 8\n    n *= 2\nprint(compte)",
+"answer": "1 compte = 74-6+0 → 68+0 → 68\n2 > 68\n3 n = 68+68 → 136\n4 v = 7\n5 n = 136-68 → 68\n6 68<=68 → True\n7 > 68\n8 compte = 7%8 → 7\n9 n = 68*2 → 136\n4 fin\n10 > 7\nSortie :\n68\n68\n7",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Ça affiche quoi ?",
+"code": "liste = [9, 95, 6, 14]\nprint(liste)\nliste.append(7)\nprint(liste)",
+"answer": "1 liste = [9, 95, 6, 14]\n2 > [9, 95, 6, 14]\n3 liste = [9, 95, 6, 14, 7]\n4 > [9, 95, 6, 14, 7]\nSortie :\n[9, 95, 6, 14]\n[9, 95, 6, 14, 7]",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Affiche le résultat de 22 moins 13",
+"code": null,
+"answer": "Voici un programme qui calcule 22 moins 13 :",
+"answer_code": "print(22 - 13)"
+},
+{
+"kind": "monde",
+"question": "Simule ce programme.",
+"code": "print('chat')",
+"answer": "1 > chat\nSortie :\nchat",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Écris un programme Python qui inverse le mot pluie s'il te plaît",
+"code": null,
+"answer": "Voici un programme qui inverse le mot pluie :",
+"answer_code": "mot = 'pluie'\nr = ''\nfor c in mot:\n    r = c + r\nprint(r)"
+},
+{
+"kind": "code",
+"question": "Affiche 3 fois le mot loup",
+"code": null,
+"answer": "Voici un programme qui affiche 3 fois le mot loup :",
+"answer_code": "for i in range(3):\n    print('loup')"
+},
+{
+"kind": "monde",
+"question": "Que fait ce programme ?",
+"code": "t = [10, 95]\nb = 9 * 9 + 2\nfor i in range(4, 5):\n    b = i * 3\n    t.append(54)\n    if i > 25:\n        b *= 3\n    else:\n        b = b - b\nprint(89 - b + 7)\nprint(b)",
+"answer": "1 t = [10, 95]\n2 b = 9*9+2 → 81+2 → 83\n3 i = 4\n4 b = 4*3 → 12\n5 t = [10, 95, 54]\n6 4>25 → False\n9 b = 12-12 → 0\n3 fin\n10 > 89-0+7 → 89+7 → 96\n11 > 0\nSortie :\n96\n0",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Exécute ce programme dans ta tête.",
+"code": "for i in range(0, 8, 2):\n    print(i)",
+"answer": "1 i = 0\n2 > 0\n1 i = 2\n2 > 2\n1 i = 4\n2 > 4\n1 i = 6\n2 > 6\n1 fin\nSortie :\n0\n2\n4\n6",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Ecris un code qui trouve le plus grand nombre de la liste [88, 8, 3] stp",
+"code": null,
+"answer": "Voici un programme qui trouve le plus grand nombre de la liste [88, 8, 3] :",
+"answer_code": "t = [88, 8, 3]\nm = t[0]\nfor v in t:\n    if v > m:\n        m = v\nprint(m)"
+},
+{
+"kind": "monde",
+"question": "simule ce programme.",
+"code": "for i in range(5):\n    print(i)\nfor c in 'feu':\n    print(c)\na = 30\nprint(a)",
+"answer": "1 i = 0\n2 > 0\n1 i = 1\n2 > 1\n1 i = 2\n2 > 2\n1 i = 3\n2 > 3\n1 i = 4\n2 > 4\n1 fin\n3 c = 'f'\n4 > f\n3 c = 'e'\n4 > e\n3 c = 'u'\n4 > u\n3 fin\n5 a = 30\n6 > 30\nSortie :\n0\n1\n2\n3\n4\nf\ne\nu\n30",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "exécute ce programme dans ta tête.",
+"code": "q = 8 // 9\nz = q + 5 + q\nif z >= 22:\n    z = q - z\nelif q % 3 != 0:\n    if q == 9:\n        print(71 // 8)\nelse:\n    for j in range(6):\n        q = j - q\nprint(q)",
+"answer": "1 q = 8//9 → 0\n2 z = 0+5+0 → 5+0 → 5\n3 5>=22 → False\n5 0%3!=0 → 0!=0 → False\n9 j = 0\n10 q = 0-0 → 0\n9 j = 1\n10 q = 1-0 → 1\n9 j = 2\n10 q = 2-1 → 1\n9 j = 3\n10 q = 3-1 → 2\n9 j = 4\n10 q = 4-2 → 2\n9 j = 5\n10 q = 5-2 → 3\n9 fin\n11 > 3\nSortie :\n3",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "quel est le résultat de ce code ?",
+"code": "for i in range(3):\n    print('inyibz')",
+"answer": "1 i = 0\n2 > inyibz\n1 i = 1\n2 > inyibz\n1 i = 2\n2 > inyibz\n1 fin\nSortie :\ninyibz\ninyibz\ninyibz",
+"answer_code": null
+},
+{
+"kind": "inconnu",
+"question": "Tu as quel âge ?",
+"code": null,
+"answer": "Je ne sais pas encore répondre à ça. Je suis tout petit : je sais écrire des petits programmes Python et imaginer ce qu'ils affichent.",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "quel est le resultat de ce code ?",
+"code": "t = [18, 61]\nn = 0\nfor v in t:\n    if v % 2 == 0:\n        n += 1\nprint(n)",
+"answer": "1 t = [18, 61]\n2 n = 0\n3 v = 18\n4 18%2==0 → 0==0 → True\n5 n = 0+1 → 1\n3 v = 61\n4 61%2==0 → 1==0 → False\n3 fin\n6 > 1\nSortie :\n1",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Qu'est-ce que ça affiche ?",
+"code": "r = 'neige'\nprint(r)",
+"answer": "1 r = 'neige'\n2 > neige\nSortie :\nneige",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Simule ce programme.",
+"code": "for i in range(1, 6):\n    print('*' * i)",
+"answer": "1 i = 1\n2 > '*'*1 → *\n1 i = 2\n2 > '*'*2 → **\n1 i = 3\n2 > '*'*3 → ***\n1 i = 4\n2 > '*'*4 → ****\n1 i = 5\n2 > '*'*5 → *****\n1 fin\nSortie :\n*\n**\n***\n****\n*****",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "affiche le plus grand élément de la liste [24, 13, 13, 15, 21]",
+"code": null,
+"answer": "Voici un programme qui trouve le plus grand nombre de la liste [24, 13, 13, 15, 21] :",
+"answer_code": "t = [24, 13, 13, 15, 21]\nm = t[0]\nfor v in t:\n    if v > m:\n        m = v\nprint(m)"
+},
+{
+"kind": "monde",
+"question": "Imagine ce que ce programme affiche.",
+"code": "print(18)\nfor i in range(2):\n    print(i)\nn = 3 + 5\nprint(n)",
+"answer": "1 > 18\n2 i = 0\n3 > 0\n2 i = 1\n3 > 1\n2 fin\n4 n = 3+5 → 8\n5 > 8\nSortie :\n18\n0\n1\n8",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Ecris un code qui compte les nombres pairs de la liste [48, 12, 10, 14, 29, 64].",
+"code": null,
+"answer": "Voici un programme qui compte les nombres pairs de la liste [48, 12, 10, 14, 29, 64] :",
+"answer_code": "t = [48, 12, 10, 14, 29, 64]\nn = 0\nfor v in t:\n    if v % 2 == 0:\n        n += 1\nprint(n)"
+},
+{
+"kind": "monde",
+"question": "Que fait ce programme ?",
+"code": "q = 3\nq *= 4\nprint(q)",
+"answer": "1 q = 3\n2 q = 3*4 → 12\n3 > 12\nSortie :\n12",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Écris un programme qui affiche les nombres pairs jusqu'à 15.",
+"code": null,
+"answer": "Voici un programme qui affiche les nombres pairs jusqu'à 15 :",
+"answer_code": "for i in range(0, 16, 2):\n    print(i)"
+},
+{
+"kind": "code",
+"question": "Affiche les nombres pairs de 0 a 10.",
+"code": null,
+"answer": "Voici un programme qui affiche les nombres pairs jusqu'à 10 :",
+"answer_code": "for i in range(0, 11, 2):\n    print(i)"
+},
+{
+"kind": "monde",
+"question": "Quel est le resultat de ce code ?",
+"code": "q = 15 * 1\nprint(q)",
+"answer": "1 q = 15*1 → 15\n2 > 15\nSortie :\n15",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Simule ce programme.",
+"code": "b = 8 * 8\nx = b * 4\ntotal = 4 * b\nt = [17, 0]\nfor c in 'bixi':\n    if c in 'oyrmol':\n        x += 2\n    print(c)\ntotal = len(t)\nprint(t)",
+"answer": "1 b = 8*8 → 64\n2 x = 64*4 → 256\n3 total = 4*64 → 256\n4 t = [17, 0]\n5 c = 'b'\n6 'b' in 'oyrmol' → False\n8 > b\n5 c = 'i'\n6 'i' in 'oyrmol' → False\n8 > i\n5 c = 'x'\n6 'x' in 'oyrmol' → False\n8 > x\n5 c = 'i'\n6 'i' in 'oyrmol' → False\n8 > i\n5 fin\n9 total = len(t) → 2\n10 > [17, 0]\nSortie :\nb\ni\nx\ni\n[17, 0]",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Fais-moi un programme qui colle les mots j et ldlmly.",
+"code": null,
+"answer": "Voici un programme qui colle les mots j et ldlmly :",
+"answer_code": "a = 'j'\nb = 'ldlmly'\nprint(a + b)"
+},
+{
+"kind": "monde",
+"question": "Ça affiche quoi ?",
+"code": "print(0)\nprint(6 * 9 + 9)\nprint('chat')",
+"answer": "1 > 0\n2 > 6*9+9 → 54+9 → 63\n3 > chat\nSortie :\n0\n63\nchat",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Ecris un programme qui affiche le message 'tigre' stp",
+"code": null,
+"answer": "Voici un programme qui affiche 'tigre' :",
+"answer_code": "print('tigre')"
+},
+{
+"kind": "monde",
+"question": "Quel est le résultat de ce code ?",
+"code": "a = 15 * 8\na = a * 5\nprint(a)",
+"answer": "1 a = 15*8 → 120\n2 a = 120*5 → 600\n3 > 600\nSortie :\n600",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Crée un programme qui calcule 2 puissance 9 s'il te plaît",
+"code": null,
+"answer": "Voici un programme qui calcule 2 puissance 9 :",
+"answer_code": "p = 1\nfor i in range(9):\n    p = p * 2\nprint(p)"
+},
+{
+"kind": "monde",
+"question": "Que fait ce programme ?",
+"code": "y = 6 + 4\ncompte = y - y + y\nif y % 3 == 0:\n    for lettre in 'ww':\n        if lettre == 'x':\n            compte += 3\nelse:\n    y = 1\nprint(compte)",
+"answer": "1 y = 6+4 → 10\n2 compte = 10-10+10 → 0+10 → 10\n3 10%3==0 → 1==0 → False\n8 y = 1\n9 > 10\nSortie :\n10",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "que fait ce code ?",
+"code": "mot = 'fqajaa'\ntexte = mot + mot\nprint(mot)",
+"answer": "1 mot = 'fqajaa'\n2 texte = 'fqajaa'+'fqajaa' → 'fqajaafqajaa'\n3 > fqajaa\nSortie :\nfqajaa",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que fait ce programme ?",
+"code": "y = 7\ny = y\nmot = ''\nprint('loup')\ntexte = 'euho'\nr = texte * 0\ny -= y\nprint(r)",
+"answer": "1 y = 7\n2 y = 7\n3 mot = ''\n4 > loup\n5 texte = 'euho'\n6 r = 'euho'*0 → ''\n7 y = 7-7 → 0\n8 >\nSortie :\nloup\n",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Qu'affiche ce programme ?",
+"code": "mot = 'orp'\nprint(len(mot))",
+"answer": "1 mot = 'orp'\n2 > len('orp') → 3\nSortie :\n3",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Fais-moi un programme qui multiplie par 2 chaque element de la liste [19, 14, 23].",
+"code": null,
+"answer": "Voici un programme qui double chaque nombre de la liste [19, 14, 23] :",
+"answer_code": "t = [19, 14, 23]\nr = []\nfor v in t:\n    d = v * 2\n    r.append(d)\nprint(r)"
+},
+{
+"kind": "code",
+"question": "Dis si 88 est pair ou impair",
+"code": null,
+"answer": "Voici un programme qui dit si 88 est pair ou impair :",
+"answer_code": "n = 88\nif n % 2 == 0:\n    print('pair')\nelse:\n    print('impair')"
+},
+{
+"kind": "monde",
+"question": "Que fait ce programme ?",
+"code": "a = 0\nb = 1\nfor i in range(7):\n    print(a)\n    c = a + b\n    a = b\n    b = c",
+"answer": "1 a = 0\n2 b = 1\n3 i = 0\n4 > 0\n5 c = 0+1 → 1\n6 a = 1\n7 b = 1\n3 i = 1\n4 > 1\n5 c = 1+1 → 2\n6 a = 1\n7 b = 2\n3 i = 2\n4 > 1\n5 c = 1+2 → 3\n6 a = 2\n7 b = 3\n3 i = 3\n4 > 2\n5 c = 2+3 → 5\n6 a = 3\n7 b = 5\n3 i = 4\n4 > 3\n5 c = 3+5 → 8\n6 a = 5\n7 b = 8\n3 i = 5\n4 > 5\n5 c = 5+8 → 13\n6 a = 8\n7 b = 13\n3 i = 6\n4 > 8\n5 c = 8+13 → 21\n6 a = 13\n7 b = 21\n3 fin\nSortie :\n0\n1\n1\n2\n3\n5\n8",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Trouve le plus petit nombre de la liste [5, 15, 18, 16].",
+"code": null,
+"answer": "Voici un programme qui trouve le plus petit nombre de la liste [5, 15, 18, 16] :",
+"answer_code": "t = [5, 15, 18, 16]\nm = t[0]\nfor v in t:\n    if v < m:\n        m = v\nprint(m)"
+},
+{
+"kind": "monde",
+"question": "Que fait ce code ?",
+"code": "total = 5 // 4\nnombres = [2, 10, 61, 8, 6, 35]\nprint(total)\ntotal *= 3\nprint(total)",
+"answer": "1 total = 5//4 → 1\n2 nombres = [2, 10, 61, 8, 6, 35]\n3 > 1\n4 total = 1*3 → 3\n5 > 3\nSortie :\n1\n3",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "écris un programme python qui calcule le carré de chaque nombre de 1 à 3.",
+"code": null,
+"answer": "Voici un programme qui affiche les carrés des nombres de 1 à 3 :",
+"answer_code": "for i in range(1, 4):\n    print(i * i)"
+},
+{
+"kind": "monde",
+"question": "Que va afficher ce programme ?",
+"code": "for i in range(6):\n    print('rctr')",
+"answer": "1 i = 0\n2 > rctr\n1 i = 1\n2 > rctr\n1 i = 2\n2 > rctr\n1 i = 3\n2 > rctr\n1 i = 4\n2 > rctr\n1 i = 5\n2 > rctr\n1 fin\nSortie :\nrctr\nrctr\nrctr\nrctr\nrctr\nrctr",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Écris un programme qui dit combien de lettres il y a dans le mot 'rcni' stp",
+"code": null,
+"answer": "Voici un programme qui affiche la longueur du mot 'rcni' :",
+"answer_code": "mot = 'rcni'\nprint(len(mot))"
+},
+{
+"kind": "monde",
+"question": "Que va afficher ce programme ?",
+"code": "r = 'souris'\nprint(r)",
+"answer": "1 r = 'souris'\n2 > souris\nSortie :\nsouris",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Qu'affiche ce programme ?",
+"code": "for i in range(1, 10):\n    if i % 5 == 0:\n        print(i)",
+"answer": "1 i = 1\n2 1%5==0 → 1==0 → False\n1 i = 2\n2 2%5==0 → 2==0 → False\n1 i = 3\n2 3%5==0 → 3==0 → False\n1 i = 4\n2 4%5==0 → 4==0 → False\n1 i = 5\n2 5%5==0 → 0==0 → True\n3 > 5\n1 i = 6\n2 6%5==0 → 1==0 → False\n1 i = 7\n2 7%5==0 → 2==0 → False\n1 i = 8\n2 8%5==0 → 3==0 → False\n1 i = 9\n2 9%5==0 → 4==0 → False\n1 fin\nSortie :\n5",
+"answer_code": null
+},
+{
+"kind": "inconnu",
+"question": "que penses-tu de paris ?",
+"code": null,
+"answer": "Je ne sais pas encore répondre à ça. Je suis tout petit : je sais écrire des petits programmes Python et imaginer ce qu'ils affichent.",
+"answer_code": null
+},
+{
+"kind": "parle",
+"question": "Es-tu intelligent ?",
+"code": null,
+"answer": "Je suis une toute petite IA. Je connais seulement un mini-Python, et je me trompe encore.",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Qu'affiche ce programme ?",
+"code": "n = 8\nwhile n > 0:\n    print(n)\n    n -= 1\nprint('Décollage !')",
+"answer": "1 n = 8\n2 8>0 → True\n3 > 8\n4 n = 8-1 → 7\n2 7>0 → True\n3 > 7\n4 n = 7-1 → 6\n2 6>0 → True\n3 > 6\n4 n = 6-1 → 5\n2 5>0 → True\n3 > 5\n4 n = 5-1 → 4\n2 4>0 → True\n3 > 4\n4 n = 4-1 → 3\n2 3>0 → True\n3 > 3\n4 n = 3-1 → 2\n2 2>0 → True\n3 > 2\n4 n = 2-1 → 1\n2 1>0 → True\n3 > 1\n4 n = 1-1 → 0\n2 0>0 → False\n5 > Décollage !\nSortie :\n8\n7\n6\n5\n4\n3\n2\n1\nDécollage !",
+"answer_code": null
+},
+{
+"kind": "parle",
+"question": "Qui t'a cree ?",
+"code": null,
+"answer": "J'ai été entraîné de zéro, en regardant des milliers de petits programmes Python s'exécuter.",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Qu'affiche ce programme ?",
+"code": "t = [24, 22, 6]\nr = []\nfor v in t:\n    d = v * 2\n    r.append(d)\nprint(r)",
+"answer": "1 t = [24, 22, 6]\n2 r = []\n3 v = 24\n4 d = 24*2 → 48\n5 r = [48]\n3 v = 22\n4 d = 22*2 → 44\n5 r = [48, 44]\n3 v = 6\n4 d = 6*2 → 12\n5 r = [48, 44, 12]\n3 fin\n6 > [48, 44, 12]\nSortie :\n[48, 44, 12]",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Qu'est-ce que ça affiche ?",
+"code": "print(55 - 17)",
+"answer": "1 > 55-17 → 38\nSortie :\n38",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Qu'est-ce que ça affiche ?",
+"code": "for i in range(1, 9):\n    if i % 5 == 0:\n        print(i)",
+"answer": "1 i = 1\n2 1%5==0 → 1==0 → False\n1 i = 2\n2 2%5==0 → 2==0 → False\n1 i = 3\n2 3%5==0 → 3==0 → False\n1 i = 4\n2 4%5==0 → 4==0 → False\n1 i = 5\n2 5%5==0 → 0==0 → True\n3 > 5\n1 i = 6\n2 6%5==0 → 1==0 → False\n1 i = 7\n2 7%5==0 → 2==0 → False\n1 i = 8\n2 8%5==0 → 3==0 → False\n1 fin\nSortie :\n5",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Qu'est-ce que ça affiche ?",
+"code": "x = 29\nfor c in 'ovef':\n    print(c)\nif x != x:\n    if x > x:\n        x = 4\n        x = x + x\n    elif x % 5 == 1:\n        print('piano', x)\n    else:\n        x = x - x\n    x = x\nprint(x)",
+"answer": "1 x = 29\n2 c = 'o'\n3 > o\n2 c = 'v'\n3 > v\n2 c = 'e'\n3 > e\n2 c = 'f'\n3 > f\n2 fin\n4 29!=29 → False\n13 > 29\nSortie :\no\nv\ne\nf\n29",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Code un programme qui calcule la moyenne arrondie en dessous de la liste [16, 30].",
+"code": null,
+"answer": "Voici un programme qui calcule la moyenne entière de la liste [16, 30] :",
+"answer_code": "t = [16, 30]\ntotal = 0\nfor v in t:\n    total += v\nm = total // len(t)\nprint(m)"
+},
+{
+"kind": "monde",
+"question": "Que va afficher ce programme ?",
+"code": "print(46 + 2)\nz = 7 + 1\nz += 9\nr = ''\nif z <= 19:\n    if z < z:\n        z = 5\n    z = z\nelif z % 4 != 0:\n    if z % 5 != 4:\n        z = z\nelse:\n    z = 7 % 5\nprint(r)",
+"answer": "1 > 46+2 → 48\n2 z = 7+1 → 8\n3 z = 8+9 → 17\n4 r = ''\n5 17<=19 → True\n6 17<17 → False\n8 z = 17\n14 >\nSortie :\n48\n",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "code un programme qui affiche la longueur du mot bleu stp",
+"code": null,
+"answer": "Voici un programme qui affiche la longueur du mot bleu :",
+"answer_code": "mot = 'bleu'\nprint(len(mot))"
+},
+{
+"kind": "monde",
+"question": "Qu'est-ce que ça affiche ?",
+"code": "a = 'a'\nb = 'lmpqp'\nprint(a + b)",
+"answer": "1 a = 'a'\n2 b = 'lmpqp'\n3 > 'a'+'lmpqp' → almpqp\nSortie :\nalmpqp",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "simule ce programme.",
+"code": "for i in range(2):\n    print(i)\nprint(5)\nn = 4 - 1\nprint(n)",
+"answer": "1 i = 0\n2 > 0\n1 i = 1\n2 > 1\n1 fin\n3 > 5\n4 n = 4-1 → 3\n5 > 3\nSortie :\n0\n1\n5\n3",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "",
+"code": "t = [93, 21, 9]\ntotal = 0\nfor v in t:\n    total += v\nm = total // len(t)\nprint(m)",
+"answer": "1 t = [93, 21, 9]\n2 total = 0\n3 v = 93\n4 total = 0+93 → 93\n3 v = 21\n4 total = 93+21 → 114\n3 v = 9\n4 total = 114+9 → 123\n3 fin\n5 m = 123//len(t) → 123//3 → 41\n6 > 41\nSortie :\n41",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que va afficher ce programme ?",
+"code": "a = 'carte'\nb = 'ami'\nprint(a + b)",
+"answer": "1 a = 'carte'\n2 b = 'ami'\n3 > 'carte'+'ami' → carteami\nSortie :\ncarteami",
+"answer_code": null
+},
+{
+"kind": "parle",
+"question": "cool",
+"code": null,
+"answer": "Merci !",
+"answer_code": null
+},
+{
+"kind": "inconnu",
+"question": "Raconte une blague",
+"code": null,
+"answer": "Je ne sais pas encore répondre à ça. Je suis tout petit : je sais écrire des petits programmes Python et imaginer ce qu'ils affichent.",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "quel est le résultat de ce code ?",
+"code": "print('Coucou')",
+"answer": "1 > Coucou\nSortie :\nCoucou",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Écris un programme Python qui cherche le plus grand nombre dans [27, 6, 24]",
+"code": null,
+"answer": "Voici un programme qui trouve le plus grand nombre de la liste [27, 6, 24] :",
+"answer_code": "t = [27, 6, 24]\nm = t[0]\nfor v in t:\n    if v > m:\n        m = v\nprint(m)"
+},
+{
+"kind": "monde",
+"question": "Que fait ce code ?",
+"code": "a = 2 + 16\nb = a - 9\nmot = 'gctke'\nq = b * 3\nliste = [3, 5, 23, 5]\nif q % 3 == 0:\n    a *= 2\n    a = a + a\nelse:\n    q = b + b\n    print(a)\nprint(mot)",
+"answer": "1 a = 2+16 → 18\n2 b = 18-9 → 9\n3 mot = 'gctke'\n4 q = 9*3 → 27\n5 liste = [3, 5, 23, 5]\n6 27%3==0 → 0==0 → True\n7 a = 18*2 → 36\n8 a = 36+36 → 72\n12 > gctke\nSortie :\ngctke",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que va afficher ce programme ?",
+"code": "compte = 75\ncompte += compte\nfor i in range(6, 8):\n    while compte < 20:\n        compte += 4\n    if i % 3 == 1:\n        print('feu', compte)\n        compte = compte + i + i\ns = 'wuf'\nx = 19\nprint(s)",
+"answer": "1 compte = 75\n2 compte = 75+75 → 150\n3 i = 6\n4 150<20 → False\n6 6%3==1 → 0==1 → False\n3 i = 7\n4 150<20 → False\n6 7%3==1 → 1==1 → True\n7 > feu 150\n8 compte = 150+7+7 → 157+7 → 164\n3 fin\n9 s = 'wuf'\n10 x = 19\n11 > wuf\nSortie :\nfeu 150\nwuf",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Affiche 6 fois le mot \"souris\" stp",
+"code": null,
+"answer": "Voici un programme qui affiche 6 fois le mot \"souris\" :",
+"answer_code": "for i in range(6):\n    print('souris')"
+},
+{
+"kind": "monde",
+"question": "Que fait ce programme ?",
+"code": "print('nuage')",
+"answer": "1 > nuage\nSortie :\nnuage",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "exécute ce programme dans ta tête.",
+"code": "p = 24 - 8\nfor i in range(7, 9):\n    p = i + i + i\n    p = i * 6\nprint(p)",
+"answer": "1 p = 24-8 → 16\n2 i = 7\n3 p = 7+7+7 → 14+7 → 21\n4 p = 7*6 → 42\n2 i = 8\n3 p = 8+8+8 → 16+8 → 24\n4 p = 8*6 → 48\n2 fin\n5 > 48\nSortie :\n48",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Repete 3 fois le mot « zczg ».",
+"code": null,
+"answer": "Voici un programme qui affiche 3 fois le mot « zczg » :",
+"answer_code": "for i in range(3):\n    print('zczg')"
+},
+{
+"kind": "inconnu",
+"question": "Chante une chanson",
+"code": null,
+"answer": "Je ne sais pas encore répondre à ça. Je suis tout petit : je sais écrire des petits programmes Python et imaginer ce qu'ils affichent.",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Qu'est-ce que ça affiche ?",
+"code": "z = 7 + 4\nz = 23 - 6\nprint('bleu', z)",
+"answer": "1 z = 7+4 → 11\n2 z = 23-6 → 17\n3 > bleu 17\nSortie :\nbleu 17",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Imagine ce que ce programme affiche.",
+"code": "p = 1\nfor i in range(3):\n    p = p * 2\nprint(p)",
+"answer": "1 p = 1\n2 i = 0\n3 p = 1*2 → 2\n2 i = 1\n3 p = 2*2 → 4\n2 i = 2\n3 p = 4*2 → 8\n2 fin\n4 > 8\nSortie :\n8",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Imagine ce que ce programme affiche.",
+"code": "z = 3\nz = 9 + z\nx = z * 4\nx = x + 19\nz = z * 7 % 9\nprint(x)",
+"answer": "1 z = 3\n2 z = 9+3 → 12\n3 x = 12*4 → 48\n4 x = 48+19 → 67\n5 z = 12*7%9 → 84%9 → 3\n6 > 67\nSortie :\n67",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Simule ce programme.",
+"code": "print(23 - 23)\nb = 9 // 1 // 9\nz = b\ny = b % 4\ntotal = z * 9 * 9\nprint(z)",
+"answer": "1 > 23-23 → 0\n2 b = 9//1//9 → 9//9 → 1\n3 z = 1\n4 y = 1%4 → 1\n5 total = 1*9*9 → 9*9 → 81\n6 > 1\nSortie :\n0\n1",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Imagine ce que ce programme affiche.",
+"code": "nombres = []\nprint('chat')\nn = 4 + 7\np = n\nprint(nombres)",
+"answer": "1 nombres = []\n2 > chat\n3 n = 4+7 → 11\n4 p = 11\n5 > []\nSortie :\nchat\n[]",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "ca affiche quoi ?",
+"code": "total = 2 - 1\nb = total\nif total % 2 != 0:\n    b = 11 + 19 // 7\n    if b + b < 0:\n        total += 8\n        b = total - total * 5\nelif total + total < 3:\n    b = total\nelse:\n    total = b * 5 + total\n    b = b - 6 + b\nprint(b)",
+"answer": "1 total = 2-1 → 1\n2 b = 1\n3 1%2!=0 → 1!=0 → True\n4 b = 11+19//7 → 11+2 → 13\n5 13+13<0 → 26<0 → False\n13 > 13\nSortie :\n13",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Quel est le résultat de ce code ?",
+"code": "t = [20, 1, 8, 52]\ntotal = 0\nfor v in t:\n    total += v\nprint(total)",
+"answer": "1 t = [20, 1, 8, 52]\n2 total = 0\n3 v = 20\n4 total = 0+20 → 20\n3 v = 1\n4 total = 20+1 → 21\n3 v = 8\n4 total = 21+8 → 29\n3 v = 52\n4 total = 29+52 → 81\n3 fin\n5 > 81\nSortie :\n81",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "écris 6 fois le mot v",
+"code": null,
+"answer": "Voici un programme qui affiche 6 fois le mot v :",
+"answer_code": "for i in range(6):\n    print('v')"
+},
+{
+"kind": "monde",
+"question": "que fait ce programme ?",
+"code": "print('Bonne nuit')",
+"answer": "1 > Bonne nuit\nSortie :\nBonne nuit",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Ça affiche quoi ?",
+"code": "compte = 6 + 8\nx = 3\nq = compte + 19\nprint(compte)",
+"answer": "1 compte = 6+8 → 14\n2 x = 3\n3 q = 14+19 → 33\n4 > 14\nSortie :\n14",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "exécute ce programme dans ta tête.",
+"code": "n = 5 % 5 // 2\nb = n\nprint(b)\nq = b - n\nfor i in range(1):\n    b = n\nprint(q)",
+"answer": "1 n = 5%5//2 → 0//2 → 0\n2 b = 0\n3 > 0\n4 q = 0-0 → 0\n5 i = 0\n6 b = 0\n5 fin\n7 > 0\nSortie :\n0\n0",
+"answer_code": null
+},
+{
+"kind": "parle",
+"question": "au revoir",
+"code": null,
+"answer": "À bientôt !",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que fait ce programme ?",
+"code": "compte = 5 + 10\nprint(compte)",
+"answer": "1 compte = 5+10 → 15\n2 > 15\nSortie :\n15",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Quel est le résultat de ce code ?",
+"code": "n = 9\na = n // 8\nfor i in range(6):\n    n += a\na += n\nprint(n)",
+"answer": "1 n = 9\n2 a = 9//8 → 1\n3 i = 0\n4 n = 9+1 → 10\n3 i = 1\n4 n = 10+1 → 11\n3 i = 2\n4 n = 11+1 → 12\n3 i = 3\n4 n = 12+1 → 13\n3 i = 4\n4 n = 13+1 → 14\n3 i = 5\n4 n = 14+1 → 15\n3 fin\n5 a = 1+15 → 16\n6 > 15\nSortie :\n15",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Imagine ce que ce programme affiche.",
+"code": "compte = 16 + 4\nprint(compte)",
+"answer": "1 compte = 16+4 → 20\n2 > 20\nSortie :\n20",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Affiche « Hello » stp",
+"code": null,
+"answer": "Voici un programme qui affiche « Hello » :",
+"answer_code": "print('Hello')"
+},
+{
+"kind": "monde",
+"question": "Imagine ce que ce programme affiche.",
+"code": "a = 36\nb = 18\nif a > b:\n    print(a)\nelse:\n    print(b)",
+"answer": "1 a = 36\n2 b = 18\n3 36>18 → True\n4 > 36\nSortie :\n36",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Ça affiche quoi ?",
+"code": "t = [11, 13, 17, 26, 30]\ntotal = 0\nfor v in t:\n    total += v\nm = total // len(t)\nprint(m)",
+"answer": "1 t = [11, 13, 17, 26, 30]\n2 total = 0\n3 v = 11\n4 total = 0+11 → 11\n3 v = 13\n4 total = 11+13 → 24\n3 v = 17\n4 total = 24+17 → 41\n3 v = 26\n4 total = 41+26 → 67\n3 v = 30\n4 total = 67+30 → 97\n3 fin\n5 m = 97//len(t) → 97//5 → 19\n6 > 19\nSortie :\n19",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Ça affiche quoi ?",
+"code": "t = [8, 17, 42]\ntotal = 0\nfor v in t:\n    total += v\nprint(total)",
+"answer": "1 t = [8, 17, 42]\n2 total = 0\n3 v = 8\n4 total = 0+8 → 8\n3 v = 17\n4 total = 8+17 → 25\n3 v = 42\n4 total = 25+42 → 67\n3 fin\n5 > 67\nSortie :\n67",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "que va afficher ce programme ?",
+"code": "z = 9 + 4\nn = z\nfor v in [7, 14, 32]:\n    while z < 20:\n        n = n + 5 // 9\n        z += 3\nprint(n)",
+"answer": "1 z = 9+4 → 13\n2 n = 13\n3 v = 7\n4 13<20 → True\n5 n = 13+5//9 → 13+0 → 13\n6 z = 13+3 → 16\n4 16<20 → True\n5 n = 13+5//9 → 13+0 → 13\n6 z = 16+3 → 19\n4 19<20 → True\n5 n = 13+5//9 → 13+0 → 13\n6 z = 19+3 → 22\n4 22<20 → False\n3 v = 14\n4 22<20 → False\n3 v = 32\n4 22<20 → False\n3 fin\n7 > 13\nSortie :\n13",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Ça affiche quoi ?",
+"code": "b = 30 - 2 // 7\nb -= 3\nb *= 3\nfor c in 'i':\n    if c in 'aeiouy':\n        b += 2\nprint(b)",
+"answer": "1 b = 30-2//7 → 30-0 → 30\n2 b = 30-3 → 27\n3 b = 27*3 → 81\n4 c = 'i'\n5 'i' in 'aeiouy' → True\n6 b = 81+2 → 83\n4 fin\n7 > 83\nSortie :\n83",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Exécute ce programme dans ta tête.",
+"code": "for i in range(5, 14, 4):\n    print(i)\nnombres = [77, 8, 1, 7, 6, 31]\nnombres = [23, 6]\nprint(nombres)",
+"answer": "1 i = 5\n2 > 5\n1 i = 9\n2 > 9\n1 i = 13\n2 > 13\n1 fin\n3 nombres = [77, 8, 1, 7, 6, 31]\n4 nombres = [23, 6]\n5 > [23, 6]\nSortie :\n5\n9\n13\n[23, 6]",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Ca affiche quoi ?",
+"code": "q = 17\nprint(q)",
+"answer": "1 q = 17\n2 > 17\nSortie :\n17",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "qu'affiche ce programme ?",
+"code": "total = 0\nfor i in range(1, 6):\n    total += i\nprint(total)",
+"answer": "1 total = 0\n2 i = 1\n3 total = 0+1 → 1\n2 i = 2\n3 total = 1+2 → 3\n2 i = 3\n3 total = 3+3 → 6\n2 i = 4\n3 total = 6+4 → 10\n2 i = 5\n3 total = 10+5 → 15\n2 fin\n4 > 15\nSortie :\n15",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "fais un programme qui retourne le mot « maman » s'il te plaît",
+"code": null,
+"answer": "Voici un programme qui inverse le mot « maman » :",
+"answer_code": "mot = 'maman'\nr = ''\nfor c in mot:\n    r = c + r\nprint(r)"
+},
+{
+"kind": "code",
+"question": "donne-moi un programme qui trouve le plus grand nombre de la liste [46, 55, 6, 5].",
+"code": null,
+"answer": "Voici un programme qui trouve le plus grand nombre de la liste [46, 55, 6, 5] :",
+"answer_code": "t = [46, 55, 6, 5]\nm = t[0]\nfor v in t:\n    if v > m:\n        m = v\nprint(m)"
+},
+{
+"kind": "monde",
+"question": "Qu'affiche ce programme ?",
+"code": "y = 9 - 5\nprint(y)\nprint(y)",
+"answer": "1 y = 9-5 → 4\n2 > 4\n3 > 4\nSortie :\n4\n4",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "crée un programme qui affiche les nombres pairs de 0 à 10",
+"code": null,
+"answer": "Voici un programme qui affiche les nombres pairs jusqu'à 10 :",
+"answer_code": "for i in range(0, 11, 2):\n    print(i)"
+},
+{
+"kind": "monde",
+"question": "Quel est le résultat de ce code ?",
+"code": "for i in range(1, 10):\n    if 9 % i == 0:\n        print(i)",
+"answer": "1 i = 1\n2 9%1==0 → 0==0 → True\n3 > 1\n1 i = 2\n2 9%2==0 → 1==0 → False\n1 i = 3\n2 9%3==0 → 0==0 → True\n3 > 3\n1 i = 4\n2 9%4==0 → 1==0 → False\n1 i = 5\n2 9%5==0 → 4==0 → False\n1 i = 6\n2 9%6==0 → 3==0 → False\n1 i = 7\n2 9%7==0 → 2==0 → False\n1 i = 8\n2 9%8==0 → 1==0 → False\n1 i = 9\n2 9%9==0 → 0==0 → True\n3 > 9\n1 fin\nSortie :\n1\n3\n9",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Exécute ce programme dans ta tête.",
+"code": "p = 87 * 2\np = p\np = p * 5\nprint(p)",
+"answer": "1 p = 87*2 → 174\n2 p = 174\n3 p = 174*5 → 870\n4 > 870\nSortie :\n870",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "imagine ce que ce programme affiche.",
+"code": "for i in range(1, 8):\n    if 7 % i == 0:\n        print(i)",
+"answer": "1 i = 1\n2 7%1==0 → 0==0 → True\n3 > 1\n1 i = 2\n2 7%2==0 → 1==0 → False\n1 i = 3\n2 7%3==0 → 1==0 → False\n1 i = 4\n2 7%4==0 → 3==0 → False\n1 i = 5\n2 7%5==0 → 2==0 → False\n1 i = 6\n2 7%6==0 → 1==0 → False\n1 i = 7\n2 7%7==0 → 0==0 → True\n3 > 7\n1 fin\nSortie :\n1\n7",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Imagine ce que ce programme affiche.",
+"code": "total = 0\nfor i in range(1, 4):\n    total += i\nprint(total)",
+"answer": "1 total = 0\n2 i = 1\n3 total = 0+1 → 1\n2 i = 2\n3 total = 1+2 → 3\n2 i = 3\n3 total = 3+3 → 6\n2 fin\n4 > 6\nSortie :\n6",
+"answer_code": null
+},
+{
+"kind": "inconnu",
+"question": "Fais un programme qui pirate un compte",
+"code": null,
+"answer": "Je ne sais pas encore écrire ce programme. Demande-moi par exemple une somme, une table de multiplication ou un compte à rebours.",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Affiche \"nuage\" stp",
+"code": null,
+"answer": "Voici un programme qui affiche \"nuage\" :",
+"answer_code": "print('nuage')"
+},
+{
+"kind": "monde",
+"question": "imagine ce que ce programme affiche.",
+"code": "t = [27, 12, 80, 14, 13]\ntotal = 0\nfor v in t:\n    total += v\nm = total // len(t)\nprint(m)",
+"answer": "1 t = [27, 12, 80, 14, 13]\n2 total = 0\n3 v = 27\n4 total = 0+27 → 27\n3 v = 12\n4 total = 27+12 → 39\n3 v = 80\n4 total = 39+80 → 119\n3 v = 14\n4 total = 119+14 → 133\n3 v = 13\n4 total = 133+13 → 146\n3 fin\n5 m = 146//len(t) → 146//5 → 29\n6 > 29\nSortie :\n29",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "",
+"code": "mot = 'lune'\nprint(len(mot))",
+"answer": "1 mot = 'lune'\n2 > len('lune') → 4\nSortie :\n4",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "",
+"code": "x = 8 - 0\nx = x\nprint(x)\nx = x % 7 + 9\nx += 1\nprint(x)",
+"answer": "1 x = 8-0 → 8\n2 x = 8\n3 > 8\n4 x = 8%7+9 → 1+9 → 10\n5 x = 10+1 → 11\n6 > 11\nSortie :\n8\n11",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que fait ce code ?",
+"code": "print(9 * 5)\nnombres = []\nprint(16 % 5)",
+"answer": "1 > 9*5 → 45\n2 nombres = []\n3 > 16%5 → 1\nSortie :\n45\n1",
+"answer_code": null
+},
+{
+"kind": "inconnu",
+"question": "Tu connais le temps ?",
+"code": null,
+"answer": "Je ne sais pas encore répondre à ça. Je suis tout petit : je sais écrire des petits programmes Python et imaginer ce qu'ils affichent.",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Exécute ce programme dans ta tête.",
+"code": "liste = [57]\nprint('souris', liste)\nmot = 'cgebod'\nq = 8 % 6\nq += q\nprint(mot)",
+"answer": "1 liste = [57]\n2 > souris [57]\n3 mot = 'cgebod'\n4 q = 8%6 → 2\n5 q = 2+2 → 4\n6 > cgebod\nSortie :\nsouris [57]\ncgebod",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Quel est le resultat de ce code ?",
+"code": "a = 2 % 6 * 4\ncompte = 1 + 7 + 3\nliste = [4, 1, 8, 6]\nt = [4, 11, 4]\nprint(t)",
+"answer": "1 a = 2%6*4 → 2*4 → 8\n2 compte = 1+7+3 → 8+3 → 11\n3 liste = [4, 1, 8, 6]\n4 t = [4, 11, 4]\n5 > [4, 11, 4]\nSortie :\n[4, 11, 4]",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Trouve le maximum entre 2 et 17.",
+"code": null,
+"answer": "Voici un programme qui affiche le plus grand nombre entre 2 et 17 :",
+"answer_code": "a = 2\nb = 17\nif a > b:\n    print(a)\nelse:\n    print(b)"
+},
+{
+"kind": "monde",
+"question": "",
+"code": "total = 29 * 9\ntotal += total\nliste = [5, 19, 9]\nprint(total)",
+"answer": "1 total = 29*9 → 261\n2 total = 261+261 → 522\n3 liste = [5, 19, 9]\n4 > 522\nSortie :\n522",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Imagine ce que ce programme affiche.",
+"code": "for i in range(1, 4):\n    print(i * i)",
+"answer": "1 i = 1\n2 > 1*1 → 1\n1 i = 2\n2 > 2*2 → 4\n1 i = 3\n2 > 3*3 → 9\n1 fin\nSortie :\n1\n4\n9",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Qu'est-ce que ça affiche ?",
+"code": "x = 0 + 25\nprint(x)",
+"answer": "1 x = 0+25 → 25\n2 > 25\nSortie :\n25",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "quel est le resultat de ce code ?",
+"code": "p = 21 * 1\nn = 14\nwhile p < 10:\n    p += 6\nprint(n)\nprint(p)",
+"answer": "1 p = 21*1 → 21\n2 n = 14\n3 21<10 → False\n5 > 14\n6 > 21\nSortie :\n14\n21",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "imagine ce que ce programme affiche.",
+"code": "r = 'nuage'\nfor v in [74, 9, 15]:\n    for j in range(6, 13, 3):\n        print(r)\nz = 0 + 84\nprint(r)",
+"answer": "1 r = 'nuage'\n2 v = 74\n3 j = 6\n4 > nuage\n3 j = 9\n4 > nuage\n3 j = 12\n4 > nuage\n3 fin\n2 v = 9\n3 j = 6\n4 > nuage\n3 j = 9\n4 > nuage\n3 j = 12\n4 > nuage\n3 fin\n2 v = 15\n3 j = 6\n4 > nuage\n3 j = 9\n4 > nuage\n3 j = 12\n4 > nuage\n3 fin\n2 fin\n5 z = 0+84 → 84\n6 > nuage\nSortie :\nnuage\nnuage\nnuage\nnuage\nnuage\nnuage\nnuage\nnuage\nnuage\nnuage",
+"answer_code": null
+},
+{
+"kind": "inconnu",
+"question": "parle-moi de le soleil",
+"code": null,
+"answer": "Je ne sais pas encore répondre à ça. Je suis tout petit : je sais écrire des petits programmes Python et imaginer ce qu'ils affichent.",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que va afficher ce programme ?",
+"code": "n = 61\nif n % 2 == 0:\n    print('pair')\nelse:\n    print('impair')",
+"answer": "1 n = 61\n2 61%2==0 → 1==0 → False\n5 > impair\nSortie :\nimpair",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Imagine ce que ce programme affiche.",
+"code": "for i in range(1, 3):\n    print('*' * i)",
+"answer": "1 i = 1\n2 > '*'*1 → *\n1 i = 2\n2 > '*'*2 → **\n1 fin\nSortie :\n*\n**",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Execute ce programme dans ta tete.",
+"code": "y = 29 * 4 + 11\ny = y\nwhile y < 17:\n    y += 6\nif y % 4 == 0:\n    while y < 30:\n        print(y)\n        print(y // 8)\n        y += 2\nprint(y)",
+"answer": "1 y = 29*4+11 → 116+11 → 127\n2 y = 127\n3 127<17 → False\n5 127%4==0 → 3==0 → False\n10 > 127\nSortie :\n127",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "que fait ce code ?",
+"code": "n = 24 + 7 + 0\nz = n * 6 // 8\ny = z\ntexte = 'ami'\nprint(texte)",
+"answer": "1 n = 24+7+0 → 31+0 → 31\n2 z = 31*6//8 → 186//8 → 23\n3 y = 23\n4 texte = 'ami'\n5 > ami\nSortie :\nami",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Simule ce programme.",
+"code": "for i in range(6):\n    print('mer', i)\nprint(0 + 7 - 0)\np = 30 - 3\nif p % 5 == 0:\n    if p % 4 != 2:\n        p = 3 + p\nprint(p)",
+"answer": "1 i = 0\n2 > mer 0\n1 i = 1\n2 > mer 1\n1 i = 2\n2 > mer 2\n1 i = 3\n2 > mer 3\n1 i = 4\n2 > mer 4\n1 i = 5\n2 > mer 5\n1 fin\n3 > 0+7-0 → 7-0 → 7\n4 p = 30-3 → 27\n5 27%5==0 → 2==0 → False\n8 > 27\nSortie :\nmer 0\nmer 1\nmer 2\nmer 3\nmer 4\nmer 5\n7\n27",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "ça affiche quoi ?",
+"code": "y = 27 + 20 + 2\ny -= y\nprint(y)",
+"answer": "1 y = 27+20+2 → 47+2 → 49\n2 y = 49-49 → 0\n3 > 0\nSortie :\n0",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "que va afficher ce programme ?",
+"code": "b = 52\nb = 7\nfor c in 'souris':\n    if c == 'e':\n        b += 3\nprint(b)",
+"answer": "1 b = 52\n2 b = 7\n3 c = 's'\n4 's'=='e' → False\n3 c = 'o'\n4 'o'=='e' → False\n3 c = 'u'\n4 'u'=='e' → False\n3 c = 'r'\n4 'r'=='e' → False\n3 c = 'i'\n4 'i'=='e' → False\n3 c = 's'\n4 's'=='e' → False\n3 fin\n6 > 7\nSortie :\n7",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "inverse le mot cab",
+"code": null,
+"answer": "Voici un programme qui inverse le mot cab :",
+"answer_code": "mot = 'cab'\nr = ''\nfor c in mot:\n    r = c + r\nprint(r)"
+},
+{
+"kind": "monde",
+"question": "Qu'est-ce que ça affiche ?",
+"code": "a = 0 % 8\na = a * 7\nprint(a)\nnombres = [42, 8, 7, 8, 5, 6]\nnombres.append(6)\nnombres.append(43)\na *= 2\nprint(nombres)",
+"answer": "1 a = 0%8 → 0\n2 a = 0*7 → 0\n3 > 0\n4 nombres = [42, 8, 7, 8, 5, 6]\n5 nombres = [42, 8, 7, 8, 5, 6, 6]\n6 nombres = [42, 8, 7, 8, 5, 6, 6, 43]\n7 a = 0*2 → 0\n8 > [42, 8, 7, 8, 5, 6, 6, 43]\nSortie :\n0\n[42, 8, 7, 8, 5, 6, 6, 43]",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Qu'est-ce que ça affiche ?",
+"code": "a = 0\nb = 1\nfor i in range(3):\n    print(a)\n    c = a + b\n    a = b\n    b = c",
+"answer": "1 a = 0\n2 b = 1\n3 i = 0\n4 > 0\n5 c = 0+1 → 1\n6 a = 1\n7 b = 1\n3 i = 1\n4 > 1\n5 c = 1+1 → 2\n6 a = 1\n7 b = 2\n3 i = 2\n4 > 1\n5 c = 1+2 → 3\n6 a = 2\n7 b = 3\n3 fin\nSortie :\n0\n1\n1",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "",
+"code": "n = 26 - 2 + 53\nn = n\nfor i in range(1, 5):\n    if i % 2 != 1:\n        print(i)\n    n = 6 + 6 + 9\nprint(n)",
+"answer": "1 n = 26-2+53 → 24+53 → 77\n2 n = 77\n3 i = 1\n4 1%2!=1 → 1!=1 → False\n6 n = 6+6+9 → 12+9 → 21\n3 i = 2\n4 2%2!=1 → 0!=1 → True\n5 > 2\n6 n = 6+6+9 → 12+9 → 21\n3 i = 3\n4 3%2!=1 → 1!=1 → False\n6 n = 6+6+9 → 12+9 → 21\n3 i = 4\n4 4%2!=1 → 0!=1 → True\n5 > 4\n6 n = 6+6+9 → 12+9 → 21\n3 fin\n7 > 21\nSortie :\n2\n4\n21",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Qu'est-ce que ca affiche ?",
+"code": "for i in range(0, 18, 2):\n    print(i)",
+"answer": "1 i = 0\n2 > 0\n1 i = 2\n2 > 2\n1 i = 4\n2 > 4\n1 i = 6\n2 > 6\n1 i = 8\n2 > 8\n1 i = 10\n2 > 10\n1 i = 12\n2 > 12\n1 i = 14\n2 > 14\n1 i = 16\n2 > 16\n1 fin\nSortie :\n0\n2\n4\n6\n8\n10\n12\n14\n16",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "que va afficher ce programme ?",
+"code": "print(13 - 4)\ny = 5\nprint(y)",
+"answer": "1 > 13-4 → 9\n2 y = 5\n3 > 5\nSortie :\n9\n5",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Imagine ce que ce programme affiche.",
+"code": "b = 4 % 5\np = 8 // 8\ntotal = b\ntotal = p + 3\nprint(b)",
+"answer": "1 b = 4%5 → 4\n2 p = 8//8 → 1\n3 total = 4\n4 total = 1+3 → 4\n5 > 4\nSortie :\n4",
+"answer_code": null
+},
+{
+"kind": "inconnu",
+"question": "Fais un programme qui calcule pi",
+"code": null,
+"answer": "Je ne sais pas encore écrire ce programme. Demande-moi par exemple une somme, une table de multiplication ou un compte à rebours.",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Ecris un code qui calcule la somme de la liste [24, 26, 13, 75, 28, 13].",
+"code": null,
+"answer": "Voici un programme qui calcule la somme de la liste [24, 26, 13, 75, 28, 13] :",
+"answer_code": "t = [24, 26, 13, 75, 28, 13]\ntotal = 0\nfor v in t:\n    total += v\nprint(total)"
+},
+{
+"kind": "monde",
+"question": "Imagine ce que ce programme affiche.",
+"code": "compte = 28 + 6\ncompte = compte - compte\ncompte = 8 + 3\nprint(compte)",
+"answer": "1 compte = 28+6 → 34\n2 compte = 34-34 → 0\n3 compte = 8+3 → 11\n4 > 11\nSortie :\n11",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "quel est le résultat de ce code ?",
+"code": "x = 16 - 1\nz = x + x\nt = [4, 0, 1, 3]\nprint(t)",
+"answer": "1 x = 16-1 → 15\n2 z = 15+15 → 30\n3 t = [4, 0, 1, 3]\n4 > [4, 0, 1, 3]\nSortie :\n[4, 0, 1, 3]",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "que va afficher ce programme ?",
+"code": "a = 9 // 8 % 8\na += a\na = 13 - a\na *= 2\nprint(a)",
+"answer": "1 a = 9//8%8 → 1%8 → 1\n2 a = 1+1 → 2\n3 a = 13-2 → 11\n4 a = 11*2 → 22\n5 > 22\nSortie :\n22",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "fais-moi un programme qui fait un compte à rebours à partir de 8.",
+"code": null,
+"answer": "Voici un programme qui fait un compte à rebours à partir de 8 :",
+"answer_code": "n = 8\nwhile n > 0:\n    print(n)\n    n -= 1\nprint('Décollage !')"
+},
+{
+"kind": "code",
+"question": "dis si 89 est pair ou impair",
+"code": null,
+"answer": "Voici un programme qui dit si 89 est pair ou impair :",
+"answer_code": "n = 89\nif n % 2 == 0:\n    print('pair')\nelse:\n    print('impair')"
+},
+{
+"kind": "monde",
+"question": "Que va afficher ce programme ?",
+"code": "t = [21, 25]\nn = 0\nfor v in t:\n    if v % 2 == 0:\n        n += 1\nprint(n)",
+"answer": "1 t = [21, 25]\n2 n = 0\n3 v = 21\n4 21%2==0 → 1==0 → False\n3 v = 25\n4 25%2==0 → 1==0 → False\n3 fin\n6 > 0\nSortie :\n0",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "imagine ce que ce programme affiche.",
+"code": "z = 12 * 6\nx = z\nz += 2\nwhile x < 13:\n    x += 3\ntotal = 8 // 9\ntotal *= 4\nnombres = [72, 9]\nprint(x)",
+"answer": "1 z = 12*6 → 72\n2 x = 72\n3 z = 72+2 → 74\n4 72<13 → False\n6 total = 8//9 → 0\n7 total = 0*4 → 0\n8 nombres = [72, 9]\n9 > 72\nSortie :\n72",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Ca affiche quoi ?",
+"code": "for i in range(1, 4):\n    print(i * i)",
+"answer": "1 i = 1\n2 > 1*1 → 1\n1 i = 2\n2 > 2*2 → 4\n1 i = 3\n2 > 3*3 → 9\n1 fin\nSortie :\n1\n4\n9",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "que fait ce code ?",
+"code": "for c in 'sttj':\n    print(c)\nb = 8 + 12\nprint(b)",
+"answer": "1 c = 's'\n2 > s\n1 c = 't'\n2 > t\n1 c = 't'\n2 > t\n1 c = 'j'\n2 > j\n1 fin\n3 b = 8+12 → 20\n4 > 20\nSortie :\ns\nt\nt\nj\n20",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Ça affiche quoi ?",
+"code": "z = 0 // 2\nfor i in range(1, 4):\n    z = i % 4\n    z = z - z\nprint(z)",
+"answer": "1 z = 0//2 → 0\n2 i = 1\n3 z = 1%4 → 1\n4 z = 1-1 → 0\n2 i = 2\n3 z = 2%4 → 2\n4 z = 2-2 → 0\n2 i = 3\n3 z = 3%4 → 3\n4 z = 3-3 → 0\n2 fin\n5 > 0\nSortie :\n0",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "que fait ce programme ?",
+"code": "t = [23, 74, 4]\nn = 0\nfor v in t:\n    if v % 2 == 0:\n        n += 1\nprint(n)",
+"answer": "1 t = [23, 74, 4]\n2 n = 0\n3 v = 23\n4 23%2==0 → 1==0 → False\n3 v = 74\n4 74%2==0 → 0==0 → True\n5 n = 0+1 → 1\n3 v = 4\n4 4%2==0 → 0==0 → True\n5 n = 1+1 → 2\n3 fin\n6 > 2\nSortie :\n2",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "simule ce programme.",
+"code": "z = 17 * 1\nz *= 3\nt = [5, 7, 12]\nt.append(16)\nprint(t)",
+"answer": "1 z = 17*1 → 17\n2 z = 17*3 → 51\n3 t = [5, 7, 12]\n4 t = [5, 7, 12, 16]\n5 > [5, 7, 12, 16]\nSortie :\n[5, 7, 12, 16]",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que fait ce programme ?",
+"code": "p = 62 % 5 + 0\np = p - p\np *= 3\nprint(p)",
+"answer": "1 p = 62%5+0 → 2+0 → 2\n2 p = 2-2 → 0\n3 p = 0*3 → 0\n4 > 0\nSortie :\n0",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Qu'est-ce que ça affiche ?",
+"code": "compte = 12\nmot = 'vg'\ncompte = 8 + compte % 5\nfor i in range(6):\n    compte = compte + compte\nprint(mot)",
+"answer": "1 compte = 12\n2 mot = 'vg'\n3 compte = 8+12%5 → 8+2 → 10\n4 i = 0\n5 compte = 10+10 → 20\n4 i = 1\n5 compte = 20+20 → 40\n4 i = 2\n5 compte = 40+40 → 80\n4 i = 3\n5 compte = 80+80 → 160\n4 i = 4\n5 compte = 160+160 → 320\n4 i = 5\n5 compte = 320+320 → 640\n4 fin\n6 > vg\nSortie :\nvg",
+"answer_code": null
+},
+{
+"kind": "inconnu",
+"question": "quelle heure est-il ?",
+"code": null,
+"answer": "Je ne sais pas encore répondre à ça. Je suis tout petit : je sais écrire des petits programmes Python et imaginer ce qu'ils affichent.",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que fait ce code ?",
+"code": "for v in [9, 9, 1, 8, 5]:\n    print('arbre', v)\n    print(v)\n    print(v + 8)\nq = 3 * 2\nprint(q)",
+"answer": "1 v = 9\n2 > arbre 9\n3 > 9\n4 > 9+8 → 17\n1 v = 9\n2 > arbre 9\n3 > 9\n4 > 9+8 → 17\n1 v = 1\n2 > arbre 1\n3 > 1\n4 > 1+8 → 9\n1 v = 8\n2 > arbre 8\n3 > 8\n4 > 8+8 → 16\n1 v = 5\n2 > arbre 5\n3 > 5\n4 > 5+8 → 13\n1 fin\n5 q = 3*2 → 6\n6 > 6\nSortie :\narbre 9\n9\n17\narbre 9\n9\n17\narbre 1\n1\n9\narbre 8\n8\n16\narbre 5\n5\n13\n6",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Fais un programme qui affiche le résultat de 30 * 5.",
+"code": null,
+"answer": "Voici un programme qui calcule 30 * 5 :",
+"answer_code": "print(30 * 5)"
+},
+{
+"kind": "code",
+"question": "donne-moi un programme qui donne les 3 premiers termes de la suite de Fibonacci.",
+"code": null,
+"answer": "Voici un programme qui affiche les 3 premiers nombres de Fibonacci :",
+"answer_code": "a = 0\nb = 1\nfor i in range(3):\n    print(a)\n    c = a + b\n    a = b\n    b = c"
+},
+{
+"kind": "code",
+"question": "Donne-moi un programme qui affiche tous les entiers de 4 à 11.",
+"code": null,
+"answer": "Voici un programme qui compte de 4 à 11 :",
+"answer_code": "for i in range(4, 12):\n    print(i)"
+},
+{
+"kind": "monde",
+"question": "exécute ce programme dans ta tête.",
+"code": "for i in range(1, 11):\n    print(i * 4)",
+"answer": "1 i = 1\n2 > 1*4 → 4\n1 i = 2\n2 > 2*4 → 8\n1 i = 3\n2 > 3*4 → 12\n1 i = 4\n2 > 4*4 → 16\n1 i = 5\n2 > 5*4 → 20\n1 i = 6\n2 > 6*4 → 24\n1 i = 7\n2 > 7*4 → 28\n1 i = 8\n2 > 8*4 → 32\n1 i = 9\n2 > 9*4 → 36\n1 i = 10\n2 > 10*4 → 40\n1 fin\nSortie :\n4\n8\n12\n16\n20\n24\n28\n32\n36\n40",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Imagine ce que ce programme affiche.",
+"code": "t = [27, 26, 27]\ntotal = 0\nfor v in t:\n    total += v\nprint(total)",
+"answer": "1 t = [27, 26, 27]\n2 total = 0\n3 v = 27\n4 total = 0+27 → 27\n3 v = 26\n4 total = 27+26 → 53\n3 v = 27\n4 total = 53+27 → 80\n3 fin\n5 > 80\nSortie :\n80",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Quel est le résultat de ce code ?",
+"code": "for i in range(3, 8):\n    print(i)",
+"answer": "1 i = 3\n2 > 3\n1 i = 4\n2 > 4\n1 i = 5\n2 > 5\n1 i = 6\n2 > 6\n1 i = 7\n2 > 7\n1 fin\nSortie :\n3\n4\n5\n6\n7",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Trouve tous les diviseurs de 4",
+"code": null,
+"answer": "Voici un programme qui affiche les diviseurs de 4 :",
+"answer_code": "for i in range(1, 5):\n    if 4 % i == 0:\n        print(i)"
+},
+{
+"kind": "monde",
+"question": "",
+"code": "mot = 'xyxni'\nn = 0\nfor c in mot:\n    if c in 'aeiouy':\n        n += 1\nprint(n)",
+"answer": "1 mot = 'xyxni'\n2 n = 0\n3 c = 'x'\n4 'x' in 'aeiouy' → False\n3 c = 'y'\n4 'y' in 'aeiouy' → True\n5 n = 0+1 → 1\n3 c = 'x'\n4 'x' in 'aeiouy' → False\n3 c = 'n'\n4 'n' in 'aeiouy' → False\n3 c = 'i'\n4 'i' in 'aeiouy' → True\n5 n = 1+1 → 2\n3 fin\n6 > 2\nSortie :\n2",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Imagine ce que ce programme affiche.",
+"code": "a = 25 * 3\nn = a - a + 0\nfor i in range(4):\n    print(a)\n    n = i * 4\nprint(n)",
+"answer": "1 a = 25*3 → 75\n2 n = 75-75+0 → 0+0 → 0\n3 i = 0\n4 > 75\n5 n = 0*4 → 0\n3 i = 1\n4 > 75\n5 n = 1*4 → 4\n3 i = 2\n4 > 75\n5 n = 2*4 → 8\n3 i = 3\n4 > 75\n5 n = 3*4 → 12\n3 fin\n6 > 12\nSortie :\n75\n75\n75\n75\n12",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Écris un programme qui additionne les nombres de 1 a 3 stp",
+"code": null,
+"answer": "Voici un programme qui calcule la somme des nombres de 1 à 3 :",
+"answer_code": "total = 0\nfor i in range(1, 4):\n    total += i\nprint(total)"
+},
+{
+"kind": "monde",
+"question": "Imagine ce que ce programme affiche.",
+"code": "total = 21 * 6\ntotal = total % 1 + total\nprint(total)",
+"answer": "1 total = 21*6 → 126\n2 total = 126%1+126 → 0+126 → 126\n3 > 126\nSortie :\n126",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Donne les 6 premiers termes de la suite de Fibonacci",
+"code": null,
+"answer": "Voici un programme qui affiche les 6 premiers nombres de Fibonacci :",
+"answer_code": "a = 0\nb = 1\nfor i in range(6):\n    print(a)\n    c = a + b\n    a = b\n    b = c"
+},
+{
+"kind": "parle",
+"question": "Tu vas bien ?",
+"code": null,
+"answer": "Ça va bien, merci ! Tu veux un petit programme ?",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Code un programme qui fait la somme des entiers de 1 à 6.",
+"code": null,
+"answer": "Voici un programme qui calcule la somme des nombres de 1 à 6 :",
+"answer_code": "total = 0\nfor i in range(1, 7):\n    total += i\nprint(total)"
+},
+{
+"kind": "code",
+"question": "Écris un code qui fait un triangle d'étoiles de 5 lignes",
+"code": null,
+"answer": "Voici un programme qui dessine un triangle d'étoiles de hauteur 5 :",
+"answer_code": "for i in range(1, 6):\n    print('*' * i)"
+},
+{
+"kind": "monde",
+"question": "Que fait ce programme ?",
+"code": "q = 7 // 5\nprint(q)",
+"answer": "1 q = 7//5 → 1\n2 > 1\nSortie :\n1",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "Que fait ce code ?",
+"code": "print(71 + 62)\nfor i in range(5, 9, 4):\n    print(i * i)\n    print(i * 2 // 2)",
+"answer": "1 > 71+62 → 133\n2 i = 5\n3 > 5*5 → 25\n4 > 5*2//2 → 10//2 → 5\n2 fin\nSortie :\n133\n25\n5",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "Affiche 'nuage'.",
+"code": null,
+"answer": "Voici un programme qui affiche 'nuage' :",
+"answer_code": "print('nuage')"
+},
+{
+"kind": "monde",
+"question": "que fait ce code ?",
+"code": "for i in range(1, 3):\n    print('*' * i)",
+"answer": "1 i = 1\n2 > '*'*1 → *\n1 i = 2\n2 > '*'*2 → **\n1 fin\nSortie :\n*\n**",
+"answer_code": null
+},
+{
+"kind": "monde",
+"question": "que fait ce programme ?",
+"code": "a = 'c'\nb = 'sable'\nprint(a + b)",
+"answer": "1 a = 'c'\n2 b = 'sable'\n3 > 'c'+'sable' → csable\nSortie :\ncsable",
+"answer_code": null
+},
+{
+"kind": "code",
+"question": "cree un programme qui compte les voyelles dans le mot « clavier ».",
+"code": null,
+"answer": "Voici un programme qui compte les voyelles dans le mot « clavier » :",
+"answer_code": "mot = 'clavier'\nn = 0\nfor c in mot:\n    if c in 'aeiouy':\n        n += 1\nprint(n)"
+},
+{
+"kind": "monde",
+"question": "Exécute ce programme dans ta tête.",
+"code": "b = 9 - 6\nnombres = []\ncompte = 70 + b\nprint(nombres)",
+"answer": "1 b = 9-6 → 3\n2 nombres = []\n3 compte = 70+3 → 73\n4 > []\nSortie :\n[]",
+"answer_code": null
+}
+]

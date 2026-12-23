@@ -6,12 +6,15 @@ Quatre sortes :
   parle    quelques phrases de discussion
   inconnu  une question hors sujet -> « je ne sais pas encore »
 """
+import json
 import random
 import unicodedata
+from pathlib import Path
 
 from . import tokenizer as tok
 from .world import WORDS, accept, make_program, word
 
+CONTROL = Path(__file__).with_name("controle.json")
 ASK = ["Que va afficher ce programme ?", "Qu'affiche ce programme ?", "Que fait ce programme ?", "Que fait ce code ?",
        "Simule ce programme.", "Exécute ce programme dans ta tête.", "Quel est le résultat de ce code ?",
        "Qu'est-ce que ça affiche ?", "Imagine ce que ce programme affiche.", "Ça affiche quoi ?", ""]
@@ -293,7 +296,15 @@ def to_ids(s):
     return ids + [tok.END], start
 
 
-def held_out(n=600, seed=987_654):
-    """Des exemples mis de côté pour noter le modèle : l'entraînement ne les voit jamais."""
+def held_out():
+    """Le contrôle : 600 exemples mis de côté, que l'entraînement ne voit jamais.
+
+    Ils sont figés dans controle.json : toutes les versions sont notées sur les mêmes.
+    """
+    return json.loads(CONTROL.read_text(encoding="utf-8"))
+
+
+def make_control(n=600, seed=987_654):
+    """À lancer une seule fois : tire les exemples du contrôle et les écrit dans controle.json."""
     r = random.Random(seed)
-    return [sample(r) for _ in range(n)]
+    CONTROL.write_text(json.dumps([sample(r) for _ in range(n)], ensure_ascii=False, indent=0), encoding="utf-8")

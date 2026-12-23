@@ -1,7 +1,9 @@
 """Entraîne Jaris à partir de zéro.
 
-    python -m jaris.train --minutes 45                 sur un processeur
+    python -m jaris.train --minutes 50                  sur un processeur
     python -m jaris.train --taille petit --minutes 180  avec une carte graphique
+
+Chaque entraînement crée une nouvelle version : models/v1.pt, puis v2.pt, …
 
 Le modèle démarre avec des poids tirés au hasard. Il apprend en devinant la suite de
 millions d'exemples fabriqués par jaris/data.py.
@@ -17,6 +19,7 @@ import torch.nn.functional as F
 
 from . import data, tokenizer as tok
 from .model import SIZES, Jaris, load
+from .versions import following
 
 
 def collate(group, device):
@@ -88,9 +91,10 @@ def main():
     ap.add_argument("--lot", type=int, default=5000, help="jetons par étape")
     ap.add_argument("--lr", type=float, default=2e-3)
     ap.add_argument("--seed", type=int, default=1)
-    ap.add_argument("--out", default="models/jaris.pt")
+    ap.add_argument("--out", help="fichier du modèle (par défaut : la version suivante, models/v2.pt par exemple)")
     ap.add_argument("--reprendre", help="continuer l'entraînement d'un modèle déjà sauvegardé")
     a = ap.parse_args()
+    a.out = a.out or str(following())
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     torch.manual_seed(a.seed)
@@ -102,7 +106,7 @@ def main():
         dim, layers, heads, context = SIZES[a.taille]
         model, before = Jaris(tok.VOCAB, dim, layers, heads, context).to(device), (0, 0)
     context = model.config["context"]
-    print(f"{sum(p.numel() for p in model.parameters()):,} paramètres, sur {device}", flush=True)
+    print(f"{sum(p.numel() for p in model.parameters()):,} paramètres, sur {device}, vers {a.out}", flush=True)
 
     test = data.held_out()
     hidden = {(s["question"], s["code"]) for s in test}

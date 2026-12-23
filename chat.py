@@ -19,6 +19,7 @@ from pathlib import Path
 
 from jaris import tokenizer as tok
 from jaris.model import load
+from jaris.versions import latest
 from jaris.world import Unknown, canon, trace
 
 ROOT = Path(__file__).parent
@@ -78,6 +79,7 @@ def really_run(code):
 class Brain:
     def __init__(self, path):
         self.model, self.info = load(path)
+        self.name = Path(path).stem
         self.lock = threading.Lock()
         self.size = sum(p.numel() for p in self.model.parameters())
 
@@ -165,7 +167,7 @@ def make_handler(brain, port):
             if not self.allowed():
                 return
             if self.path == "/api/etat":
-                return self.send(200, dict(parametres=brain.size, exemples=brain.info.get("exemples"),
+                return self.send(200, dict(version=brain.name, parametres=brain.size, exemples=brain.info.get("exemples"),
                                            minutes=brain.info.get("minutes"), note=brain.info.get("note")))
             f = (WEB / (self.path.split("?")[0].lstrip("/") or "index.html")).resolve()
             if f.is_relative_to(WEB.resolve()) and f.is_file() and f.suffix in TYPES:
@@ -200,15 +202,16 @@ def make_handler(brain, port):
 
 def main():
     ap = argparse.ArgumentParser(description="Discuter avec Jaris")
-    ap.add_argument("--modele", default=str(ROOT / "models" / "jaris.pt"))
+    ap.add_argument("--modele", help="par défaut : la dernière version dans models/")
     ap.add_argument("--port", type=int, default=8088)
     ap.add_argument("--sans-navigateur", action="store_true")
     a = ap.parse_args()
-    if not Path(a.modele).is_file():
-        sys.exit(f"Pas de modèle dans {a.modele}. Entraîne-le d'abord : python -m jaris.train")
-    brain = Brain(a.modele)
+    path = Path(a.modele) if a.modele else latest()
+    if not path or not path.is_file():
+        sys.exit("Pas de modèle. Entraîne-le d'abord : python -m jaris.train")
+    brain = Brain(path)
     server = ThreadingHTTPServer(("127.0.0.1", a.port), make_handler(brain, a.port))
-    print(f"Jaris ({brain.size:,} paramètres) : http://localhost:{a.port}   (Ctrl+C pour arrêter)")
+    print(f"Jaris {brain.name} ({brain.size:,} paramètres) : http://localhost:{a.port}   (Ctrl+C pour arrêter)")
     if not a.sans_navigateur:
         threading.Timer(1, webbrowser.open, [f"http://localhost:{a.port}"]).start()
     try:

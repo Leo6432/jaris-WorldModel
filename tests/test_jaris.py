@@ -97,17 +97,26 @@ def test_writing_with_memory_equals_full_computation():
     assert len(set(written)) > 1
 
 
-def test_only_the_answer_is_graded_and_test_set_is_hidden():
-    test = data.held_out(40)
+def test_only_the_answer_is_graded_and_control_is_hidden():
+    test = data.held_out()
+    assert len(test) == 600 and {s["kind"] for s in test} == {"monde", "code", "parle", "inconnu"}
     x, y = collate([data.to_ids(s) for s in test[:3]], "cpu")
     ids, start = data.to_ids(test[0])
     assert (y[0, :start - 1] == -100).all() and y[0, start - 1] == ids[start] and y[0, len(ids) - 2] == tok.END
-    hidden = {(s["question"], s["code"]) for s in test}
-    seen = stream(random.Random(987_654), 3000, 640, hidden)       # même graine que le test : tout serait vu sans le filtre
-    first = {tuple(data.to_ids(s)[0]) for s in test}
-    assert not any(tuple(e[0]) in first for _ in range(6) for e in next(seen))
-    note = score(small_model(), test)
+    r = random.Random(3)
+    hide = [data.sample(r) for _ in range(60)]                     # avec la même graine, l'entraînement les tirerait tous
+    seen = stream(random.Random(3), 3000, 640, {(s["question"], s["code"]) for s in hide})
+    assert not {tuple(data.to_ids(s)[0]) for s in hide} & {tuple(e[0]) for _ in range(6) for e in next(seen)}
+    note = score(small_model(), test[:40])
     assert sum(v["exemples"] for v in note.values()) == 40 and all(v["exact"] == 0 for v in note.values())
+
+
+def test_control_programs_are_still_right():
+    """Le contrôle est figé : ses réponses doivent rester celles du vrai Python."""
+    for s in data.held_out():
+        if s["kind"] == "monde":
+            lines, out = trace(s["code"])
+            assert s["answer"] == "\n".join(lines) + "\nSortie :\n" + out and real(s["code"]) == out + "\n"
 
 
 def test_find_code_and_safety():

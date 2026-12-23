@@ -110,7 +110,7 @@ $('form').onsubmit = e => { e.preventDefault(); if (busy) return busy.abort(); c
 (async function state() {
   try {
     const s = await (await fetch('/api/etat')).json();
-    $('state').textContent = `Modèle créé de zéro : ${(s.parametres / 1e6).toFixed(1).replace('.', ',')} millions de paramètres, ${String(s.minutes).replace('.', ',')} min d’entraînement sur ${s.exemples.toLocaleString('fr-FR')} exemples.`;
+    $('state').textContent = `Jaris ${s.version}, créé de zéro : ${(s.parametres / 1e6).toFixed(1).replace('.', ',')} millions de paramètres, ${String(s.minutes).replace('.', ',')} min d’entraînement sur ${s.exemples.toLocaleString('fr-FR')} exemples.`;
   } catch { $('state').textContent = 'Jaris ne tourne plus : relance chat.py'; }
   setTimeout(state, 15000);
 })();

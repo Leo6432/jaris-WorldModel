@@ -1,0 +1,12 @@
+{
+  "1": {
+    "titre": "Première version créée de zéro",
+    "nouveau": [
+      "Un réseau de 2,7 millions de paramètres, avec des poids tirés au hasard au départ.",
+      "Son monde : un mini-Python avec nombres entiers, textes, listes, boucles et conditions.",
+      "26 sortes de demandes de programmes, et quelques phrases de discussion en français.",
+      "Entraîné sur un processeur, sans carte graphique."
+    ],
+    "suite": []
+  }
+}
