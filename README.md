@@ -39,32 +39,40 @@ La version 2 apprend de vraies conversations en français. Il lui faut une carte
 pip install -r requirements.txt
 ```
 
-3. Regarde ce que ton PC peut entraîner :
+3. Lance le poste de pilotage :
+
+```bash
+python studio.py
+```
+
+Une page s'ouvre dans ton navigateur. Elle montre ta carte graphique, télécharge le corpus, puis
+démarre l'entraînement pour la durée que tu choisis. Pendant qu'il tourne, elle affiche le temps
+restant, la courbe d'erreur, et ce que Jaris répond à « Bonjour ! Comment vas-tu ? ».
+
+- **Arrêter et sauvegarder** met l'entraînement en pause ; **Reprendre** le continue plus tard.
+- Laisse la fenêtre du terminal ouverte : si tu la fermes, l'entraînement s'arrête (il aura
+  sauvegardé il y a moins de 15 minutes).
+- À la fin, **Discuter avec Jaris** ouvre la discussion.
+
+### Sans la page
+
+Les mêmes étapes, en commandes :
 
 ```bash
 python -m jaris.pc
 ```
 
-4. Fabrique le corpus (environ 3 Go à télécharger, une seule fois) :
-
 ```bash
 python -m jaris.corpus --taille moyen
 ```
-
-5. Lance l'entraînement, par exemple pour 12 heures. Il choisit la taille du modèle d'après ta carte
-   graphique, sauvegarde toutes les 15 minutes, et montre régulièrement un essai de conversation.
 
 ```bash
 python -m jaris.train --donnees data/corpus --heures 12
 ```
 
-Tu peux l'arrêter avec Ctrl+C et le reprendre plus tard :
-
 ```bash
 python -m jaris.train --reprendre models/v2.pt
 ```
-
-6. Discute avec le résultat :
 
 ```bash
 python chat.py
@@ -117,6 +125,7 @@ python -m jaris.train --minutes 50
 | `jaris/versions.py`, `versions/` | le carnet des versions, avec Jaris qui tourne dans la page (`versions/jaris.js`) |
 | `models/` | les versions entraînées et leurs notes |
 | `chat.py`, `web/` | la page de discussion |
+| `studio.py`, `web/studio.html` | le poste de pilotage de l'entraînement |
 | `tests/` | `python -m pytest -q` |
 
 ## Les limites de la version 1

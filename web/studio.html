@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Entraînement de Jaris</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&family=Unbounded:wght@500;800&display=swap">
+<style>
+:root{color-scheme:light dark;--coral:light-dark(#f2656f,#7d2436);--on:light-dark(#2a0f1a,#ffe9dc);--bg:light-dark(#fff6ee,#1c1017);--ink:light-dark(#2a0f1a,#f6e6dc);--dim:light-dark(#7d5f66,#b99aa0);--panel:light-dark(#ffe7d9,#2c1a23);--line:light-dark(#efd0c0,#4a2f3a);--track:light-dark(#e0525d,#5a1826);--leaf:light-dark(#1f7a3d,#7ddc93);--bad:light-dark(#a3162e,#ff97a3)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1120px;margin-inline:auto;padding-inline:max(4vw,16px)}
+.hero{background:var(--coral);color:var(--on);padding-block:clamp(18px,3vw,30px) clamp(26px,4vw,44px)}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 24px;font-weight:500;margin-bottom:clamp(22px,4vw,48px)}
+.stage{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:clamp(20px,4vw,56px);align-items:end}
+.what{margin:0;font-weight:500;font-size:19px}
+.clock{font:800 clamp(54px,10.5vw,132px)/.95 Unbounded,Rubik,system-ui,sans-serif;letter-spacing:-.04em;margin:6px 0 10px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.clock small{font-size:.3em;font-weight:500;letter-spacing:0;margin-left:.35em}
+.when{margin:0 0 20px;min-height:1.5em}
+h1{font:800 clamp(30px,4.6vw,50px)/1.08 Unbounded,Rubik,system-ui,sans-serif;letter-spacing:-.03em;margin:6px 0 14px;text-wrap:balance}
+.lead{margin:0 0 18px;max-width:46ch}
+button{font:500 17px/1.2 Rubik,system-ui,sans-serif;min-height:48px;border:0;border-radius:14px;padding:0 20px;cursor:pointer;color:inherit;background:none}
+.go{background:var(--on);color:var(--coral);font-weight:700;min-height:56px;padding:0 26px;font-size:18px}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid var(--on);outline-offset:3px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+.chips button{box-shadow:inset 0 0 0 2px var(--on);min-height:44px;padding:0 16px}
+.chips button[aria-pressed=true]{background:var(--on);color:var(--coral)}
+.voice{background:var(--bg);color:var(--ink);border-radius:26px 26px 26px 6px;padding:clamp(16px,2.4vw,26px)}
+.voice p{margin:0}
+.voice .asked{color:var(--dim);font-size:15px;margin-bottom:10px}
+.voice .said{font-size:clamp(18px,2.1vw,23px);line-height:1.4;overflow-wrap:anywhere;max-height:8.4em;overflow:hidden}
+.voice .age{color:var(--dim);font-size:15px;margin-top:12px}
+.road{margin-top:clamp(26px,4vw,44px)}
+.road .bar{position:relative;height:18px;border-radius:9px;background:var(--track)}
+.road .bar i{position:absolute;inset:0 auto 0 0;border-radius:9px;background:var(--on);min-width:18px}
+.road .bar b{position:absolute;top:5px;width:8px;height:8px;border-radius:50%;background:var(--coral);translate:-50% 0}
+.road .ends{display:flex;justify-content:space-between;gap:16px;margin-top:8px;font-size:15px}
+.below{padding-block:clamp(24px,4vw,44px);display:grid;gap:clamp(24px,4vw,44px)}
+.two{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(20px,4vw,48px)}
+h2{font:500 clamp(19px,2.1vw,23px)/1.2 Unbounded,Rubik,system-ui,sans-serif;letter-spacing:-.02em;margin:0 0 6px}
+.note{color:var(--dim);margin:0 0 12px;font-size:16px;max-width:60ch}
+svg{display:block;width:100%;height:230px}
+svg text{font:14px Rubik,system-ui,sans-serif;fill:var(--dim)}
+dl{margin:0;display:grid;gap:0}
+dl div{display:grid;grid-template-columns:minmax(8.5em,auto) minmax(0,1fr);gap:16px;padding:11px 0;border-top:1px solid var(--line);align-items:baseline}
+dl div:last-child{border-bottom:1px solid var(--line)}
+dt{color:var(--dim)}dd{margin:0;font-weight:500;text-align:right;font-variant-numeric:tabular-nums}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;counter-reset:step;list-style:none;margin:0;padding:0}
+.steps li{background:var(--panel);border-radius:18px;padding:16px 18px;counter-increment:step}
+.steps li::before{content:counter(step);font:800 22px/1 Unbounded,Rubik,sans-serif;display:block;margin-bottom:10px}
+.steps strong{display:block;font-weight:700}
+.steps .ok{color:var(--leaf);font-weight:500}.steps .ko{color:var(--bad);font-weight:500}
+.steps a{color:inherit}
+pre{margin:0 0 16px;font:14px/1.5 ui-monospace,Consolas,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);color:var(--ink);border-radius:14px;padding:14px 16px;max-height:260px;overflow:auto}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.ghost{box-shadow:inset 0 0 0 2px var(--on)}
+[hidden]{display:none!important}
+@media(max-width:760px){.stage,.two{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:minmax(0,1fr)}.clock{white-space:normal}}
+</style>
+</head>
+<body>
+<header class="hero"><div class="wrap">
+  <div class="top"><span id="title">Jaris, entraînement</span><span id="card"></span></div>
+  <div class="stage">
+    <div aria-live="polite">
+      <p class="what" id="what"></p>
+      <div class="clock" id="clock" hidden></div>
+      <h1 id="big" hidden></h1>
+      <p class="when" id="when"></p>
+      <p class="lead" id="lead" hidden></p>
+      <pre id="log" hidden></pre>
+      <div class="chips" id="chips" hidden></div>
+      <div class="row"><button class="go" id="main" hidden></button><button class="ghost" id="second" hidden></button></div>
+    </div>
+    <div class="voice" id="voice">
+      <p class="asked">« Bonjour ! Comment vas-tu ? »</p>
+      <p class="said" id="said"></p>
+      <p class="age" id="age"></p>
+    </div>
+  </div>
+  <div class="road" id="road" hidden>
+    <div class="bar" id="bar" role="progressbar" aria-label="Avancement de l'entraînement" aria-valuemin="0" aria-valuemax="100"></div>
+    <div class="ends"><span id="from"></span><span id="to"></span></div>
+  </div>
+</div></header>
+<main class="wrap below">
+  <section class="two" id="live" hidden>
+    <div>
+      <h2 id="charttitle">Son erreur</h2>
+      <p class="note">L'erreur mesure à quel point Jaris se trompe en devinant la suite d'un texte. Plus la courbe descend, mieux il apprend. Les points sont des textes qu'il n'a jamais lus.</p>
+      <svg id="chart" role="img" aria-label="Courbe de l'erreur pendant l'entraînement"></svg>
+    </div>
+    <div>
+      <h2>Où il en est</h2>
+      <dl id="facts"></dl>
+    </div>
+  </section>
+  <section>
+    <h2>Les trois étapes</h2>
+    <ol class="steps" id="steps"></ol>
+  </section>
+</main>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = (x, d = 0) => Number(x).toLocaleString('fr-FR', { maximumFractionDigits: d });
+const millions = x => `${num(x / 1e6, x < 1e7 ? 1 : 0)} million${x >= 2e6 ? 's' : ''}`;
+const CORPUS = { petit: '1,5 Go', moyen: '3 Go', grand: '5 Go' };
+let S = null, at = 0, hours = 12, corpus = 'moyen', sending = false, chosen = false;
+try { hours = Number(localStorage.jarisHours) || 12; corpus = localStorage.jarisCorpus || 'moyen'; } catch {}
+
+const span = m => { m = Math.max(0, m); const h = Math.floor(m / 60), r = Math.floor(m % 60); return h ? `${h} h ${String(r).padStart(2, '0')}` : `${r} min`; };
+const clockTime = t => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ');
+async function post(path, body = {}) {
+  if (sending) return; sending = true;
+  try { S = await (await fetch(path, { method: 'POST', body: JSON.stringify(body) })).json(); at = Date.now(); } catch {}
+  sending = false; draw();
+}
+function show(id, on, html) { const e = $(id); e.hidden = !on; if (on && html !== undefined) e.innerHTML = html; }
+function chips(values, current, label, pick) {
+  show('chips', true, values.map(v => `<button type="button" aria-pressed="${v === current}" data-v="${v}">${label(v)}</button>`).join(''));
+  $('chips').onclick = e => { const b = e.target.closest('button'); if (b) { pick(isNaN(b.dataset.v) ? b.dataset.v : Number(b.dataset.v)); draw(); } };
+}
+function button(id, text, act) { const b = $(id); b.hidden = !text; b.textContent = text || ''; b.onclick = act || null; b.disabled = sending; }
+
+function draw() {
+  if (!S) return;
+  const { pc, corpus: C, entrainement: R } = S, run = R.etat, live = run === 'en cours' || run === 'sauvegarde';
+  const left = R.prevu !== undefined ? Math.max(0, R.prevu - R.minutes - (live ? (Date.now() - at) / 60000 + (S.maintenant - R.maj) / 60 : 0)) : 0;
+  $('title').textContent = R.version ? `Jaris, entraînement de la version ${R.version.slice(1)}` : 'Jaris, entraînement';
+  $('card').textContent = pc.carte ? `${pc.carte}, ${pc.memoire} Go` : 'Pas de carte graphique utilisable';
+  for (const id of ['clock', 'big', 'lead', 'log', 'chips']) $(id).hidden = true;
+  $('when').textContent = ''; button('main'); button('second');
+  const pickHours = () => chips([2, 6, 12, 24], hours, v => `${v} h`, v => { hours = v; chosen = true; try { localStorage.jarisHours = v; } catch {} });
+  if (!chosen && run === 'arrêté' && R.prevu >= 60) hours = Math.round(R.prevu / 60);      // par défaut : la durée déjà prévue
+
+  if (run === 'erreur') {
+    $('what').textContent = 'Problème';
+    show('big', true, 'L’entraînement s’est arrêté sur une erreur');
+    show('log', true, esc(R.journal || 'Le journal est vide.'));
+    button('main', R.reprenable ? 'Reprendre l’entraînement' : 'Réessayer', () => post('/api/demarrer', { heures: hours }));
+    button('second', 'Copier le message', async () => { try { await navigator.clipboard.writeText(R.journal || ''); $('second').textContent = 'Copié'; } catch {} });
+  } else if (live || R.demarre) {
+    $('what').textContent = run === 'sauvegarde' ? 'Sauvegarde en cours' : R.demarre ? 'Démarrage' : 'Il reste';
+    const s = Math.floor(left * 60 % 60);
+    show('clock', true, R.demarre ? '…' : `${span(left)}<small>${String(s).padStart(2, '0')} s</small>`);
+    $('when').textContent = R.demarre ? 'Le modèle se prépare, ça peut prendre une minute.' : `Fin vers ${clockTime(Date.now() + left * 60000)}`;
+    button('main', run === 'sauvegarde' ? 'Sauvegarde…' : 'Arrêter et sauvegarder', () => post('/api/arreter')); $('main').disabled ||= run === 'sauvegarde';
+  } else if (run === 'arrêté') {
+    $('what').textContent = 'En pause, il reste';
+    show('clock', true, span(Math.max(0, hours * 60 - R.minutes)));
+    $('when').textContent = `Déjà fait : ${span(R.minutes)}. Choisis la durée totale, puis reprends quand tu veux.`;
+    pickHours();
+    button('main', 'Reprendre l’entraînement', () => post('/api/demarrer', { heures: hours }));
+  } else if (run === 'fini') {
+    $('what').textContent = `La version ${R.version.slice(1)} est entraînée`;
+    show('clock', true, span(R.minutes));
+    $('when').textContent = 'Tu peux lui parler, ou continuer à l’entraîner un peu plus.';
+    chips([1, 2, 6, 12], Math.min(hours, 12), v => `+ ${v} h`, v => { hours = v; });
+    button('main', S.discussion ? 'Ouvrir la discussion' : 'Discuter avec Jaris', async () => { await post('/api/discuter'); setTimeout(() => window.open(`http://localhost:${Number(location.port) + 1}`, '_blank'), S.discussion ? 0 : 6000); });
+    button('second', 'Continuer l’entraînement', () => post('/api/demarrer', { heures: Math.min(hours, 12) }));
+  } else if (C.en_cours) {
+    $('what').textContent = 'Préparation du corpus';
+    show('big', true, 'Je télécharge et je prépare les textes');
+    show('lead', true, 'Ça peut prendre de quelques minutes à une heure, selon ta connexion. Tu peux laisser cette page ouverte.');
+    show('log', true, esc(C.journal || 'Démarrage…'));
+  } else if (!C.pret) {
+    $('what').textContent = C.erreur ? 'Problème' : 'Première étape';
+    show('big', true, C.erreur ? 'Le corpus n’a pas pu être préparé' : 'Il faut d’abord le corpus');
+    if (C.erreur) show('log', true, esc(C.journal));
+    else show('lead', true, `Ce sont les textes que Jaris va lire : des conversations en français, Wikipédia, et son mini-Python. Environ ${CORPUS[corpus]} à télécharger, une seule fois.`);
+    chips(['petit', 'moyen', 'grand'], corpus, v => `${v[0].toUpperCase() + v.slice(1)}, ${CORPUS[v]}`, v => { corpus = v; try { localStorage.jarisCorpus = v; } catch {} });
+    button('main', C.erreur ? 'Réessayer' : 'Télécharger le corpus', () => post('/api/corpus', { taille: corpus }));
+  } else {
+    $('what').textContent = 'Durée prévue';
+    show('clock', true, `${hours} h`);
+    $('when').textContent = 'Plus c’est long, mieux il apprend. Tu pourras arrêter et reprendre quand tu veux.';
+    pickHours();
+    button('main', 'Démarrer l’entraînement', () => post('/api/demarrer', { heures: hours }));
+  }
+
+  // ce que Jaris répond en ce moment
+  const tries = R.controles ?? [], last = tries.at(-1);
+  $('said').textContent = last ? last.essai.trim() || '(rien)' : 'Jaris n’a encore rien appris. Pendant l’entraînement, tu verras ici sa réponse changer.';
+  $('age').textContent = last ? `Sa réponse après ${span(last.minutes)} d’entraînement. Elle est mise à jour à chaque sauvegarde.` : '';
+
+  // la route : du début à la fin, avec un point à chaque sauvegarde
+  const started = R.prevu !== undefined && run !== 'aucun';
+  show('road', started);
+  if (started) {
+    const total = run === 'arrêté' ? Math.max(hours * 60, R.minutes) : R.prevu, done = Math.min(1, (total - (live ? left : total - R.minutes)) / total);
+    $('bar').innerHTML = `<i style="width:${(100 * done).toFixed(2)}%"></i>` + tries.filter(t => t.minutes < total * .995).map(t => `<b style="left:${(100 * t.minutes / total).toFixed(2)}%"></b>`).join('');
+    $('bar').setAttribute('aria-valuenow', Math.round(100 * done));
+    $('from').textContent = tries.length ? `${tries.length} sauvegarde${tries.length > 1 ? 's' : ''}, un point chacune` : 'Début'; $('to').textContent = `${Math.round(100 * done)} % de ${span(total)}`;
+  }
+
+  show('live', started && (R.historique?.length > 1 || tries.length > 0));
+  if (!$('live').hidden) {
+    $('charttitle').textContent = R.erreur !== undefined ? `Son erreur : ${num(R.erreur, 2)}` : 'Son erreur';
+    chart(R);
+    const control = last ? ['monde', 'code', 'parle'].filter(k => last[k] !== undefined).map(k => `${{ monde: 'imaginer', code: 'coder', parle: 'parler' }[k]} ${num(100 * last[k])} %`).join(', ') : '';
+    $('facts').innerHTML = [
+      ['Taille du modèle', `${R.taille.replace('_', ' ')}, ${millions(R.parametres)} de paramètres`],
+      ['Vitesse', R.vitesse ? `${num(R.vitesse)} jetons par seconde` : '–'],
+      ['Déjà lu', `${millions(R.jetons)} de jetons` + (C.info ? ` (${num(R.jetons / C.info.jetons, 1)} fois le corpus)` : '')],
+      ['Tête world model', R.monde !== undefined ? `erreur ${num(R.monde, 2)} sur 1` : '–'],
+      ...(control ? [['Mini-Python', control]] : []),
+      ['Calculé sur', R.appareil],
+    ].map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('');
+  }
+
+  $('steps').innerHTML = [
+    ['Ton ordinateur', pc.carte ? `<span class="ok">${esc(pc.carte)}, ${pc.memoire} Go.</span> Taille de modèle conseillée : ${pc.taille.replace('_', ' ')}.`
+      : pc.nvidia_sans_pytorch ? '<span class="ko">Ta carte graphique NVIDIA n’est pas utilisée.</span> Installe PyTorch pour carte graphique : <a href="https://pytorch.org/get-started/locally/" target="_blank" rel="noopener">pytorch.org</a>, puis relance ce programme.'
+        : '<span class="ko">Pas de carte graphique.</span> L’entraînement tournera sur le processeur, très lentement, avec le plus petit modèle.'],
+    ['Le corpus', C.pret ? `<span class="ok">Prêt.</span> ${millions(C.info.jetons)} de jetons, dont ${millions(C.info.sources.conversations?.jetons ?? 0)} de conversations.`
+      : C.en_cours ? 'En préparation…' : `Pas encore téléchargé. Il te reste ${pc.disque} Go de libre sur le disque.`],
+    ['L’entraînement', live ? 'En cours. Tu peux fermer cette page : il continue tant que le programme tourne.' : run === 'fini' ? '<span class="ok">Terminé.</span>' : run === 'arrêté' ? 'En pause, sauvegardé.' : 'Pas encore démarré.'],
+  ].map(([k, v]) => `<li><strong>${k}</strong>${v}</li>`).join('');
+}
+
+function chart(R) {
+  const svg = $('chart'), W = svg.clientWidth, H = svg.clientHeight, line = R.historique ?? [], dots = (R.controles ?? []).map(c => [c.minutes, c.erreur]);
+  const all = [...line, ...dots];
+  if (!W || !all.length) { svg.innerHTML = ''; return; }
+  const xmax = Math.max(R.prevu ?? 0, ...all.map(p => p[0])), ys = all.map(p => p[1]), lo = Math.min(...ys), hi = Math.max(...ys);
+  const pad = { l: 44, r: 16, t: 12, b: 28 }, y0 = Math.max(0, lo - (hi - lo) * .08), y1 = hi + (hi - lo) * .05 || lo + 1;
+  const x = m => pad.l + (W - pad.l - pad.r) * m / (xmax || 1), y = v => pad.t + (H - pad.t - pad.b) * (1 - (v - y0) / (y1 - y0 || 1));
+  const ink = 'var(--ink)', grid = [y1, (y0 + y1) / 2, y0];
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = grid.map(v => `<line x1="${pad.l}" x2="${W - pad.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${pad.l - 8}" y="${y(v) + 5}" text-anchor="end">${num(v, 1)}</text>`).join('')
+    + `<text x="${pad.l}" y="${H - 6}">début</text><text x="${W - pad.r}" y="${H - 6}" text-anchor="end">${span(xmax)}</text>`
+    + (line.length > 1 ? `<path d="M${line.map(p => `${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join('L')}" fill="none" stroke="${ink}" stroke-width="2.5" stroke-linejoin="round"/>` : '')
+    + dots.map(p => `<circle cx="${x(p[0]).toFixed(1)}" cy="${y(p[1]).toFixed(1)}" r="5" fill="var(--coral)" stroke="var(--bg)" stroke-width="2"/>`).join('');
+}
+
+async function poll() {
+  try { S = await (await fetch('/api/etat')).json(); at = Date.now(); draw(); }
+  catch { $('what').textContent = 'Le programme studio.py ne répond plus'; }
+  setTimeout(poll, 2000);
+}
+setInterval(() => { if (S && ['en cours'].includes(S.entrainement.etat)) draw(); }, 1000);
+const watch = new ResizeObserver(() => { if (S && !$('live').hidden) chart(S.entrainement); }); watch.observe($('chart'));
+poll();
+}
+</script>
+</body>
+</html>

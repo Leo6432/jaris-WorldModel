@@ -4,4 +4,7 @@ venv/
 .venv/
 data/
 versions/*.bin
-models/*.pt\n!models/v1.pt\n
+models/*.pt\n!models/v1.pt\nmodels/*.suivi.json
+models/*.log
+models/*.stop
+models/*.tmp

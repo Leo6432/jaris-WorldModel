@@ -16,6 +16,7 @@ import argparse
 import contextlib
 import json
 import math
+import os
 import random
 import time
 from pathlib import Path
@@ -94,16 +95,29 @@ def score(model, samples, device="cpu", budget=12000):
     return {k: dict(exemples=n, exact=round(e / n, 4), jetons=round(a / b, 4)) for k, (n, e, a, b) in out.items()}
 
 
+MIX = {"conversations": .35, "textes": .55, "monde": .10}       # part de chaque source dans ce que le modèle lit
+
+
 class Corpus:
     """Le corpus en jetons, lu directement sur le disque (il n'a pas besoin de tenir en mémoire)."""
 
-    def __init__(self, folder, context, device):
+    def __init__(self, folder, context, device, info=None):
         self.parts = {k: np.memmap(Path(folder) / f"{k}.bin", np.uint16, "r") for k in ("train", "val")}
-        self.context, self.device = context, device
+        self.context, self.device, self.zones = context, device, None
+        sizes = [(name, s.get("entrainement")) for name, s in (info or {}).get("sources", {}).items()]
+        if sizes and all(n and n > context + 1 for _, n in sizes) and sum(n for _, n in sizes) == len(self.parts["train"]):
+            ends = np.cumsum([n for _, n in sizes])                 # train.bin = une source après l'autre
+            weights = np.array([MIX.get(name, .1) for name, _ in sizes])
+            self.zones = ends - [n for _, n in sizes], ends, weights / weights.sum()
 
     def batch(self, n, rng, part="train"):
         d = self.parts[part]
-        starts = rng.integers(0, len(d) - self.context - 1, n)
+        if part == "train" and self.zones:                          # les conversations sont lues plus souvent que leur poids
+            first, last, weights = self.zones
+            z = rng.choice(len(weights), n, p=weights)
+            starts = rng.integers(first[z], last[z] - self.context - 1)
+        else:
+            starts = rng.integers(0, len(d) - self.context - 1, n)
         x = torch.from_numpy(np.stack([d[i:i + self.context + 1] for i in starts]).astype(np.int64))
         return x[:, :-1].to(self.device, non_blocking=True), x[:, 1:].to(self.device, non_blocking=True)
 
@@ -134,8 +148,8 @@ def train_corpus(a):
         total = a.heures * 60 if a.heures else a.minutes or 45
     model.train()
     context = model.config["context"]
-    corpus = Corpus(a.donnees, context, device)
     info = json.loads((Path(a.donnees) / "info.json").read_text(encoding="utf-8"))
+    corpus = Corpus(a.donnees, context, device, info)
     seqs = a.sequences or (done0 or {}).get("sequences") or advise(size)[1]
     params = sum(p.numel() for p in model.parameters())
     print(f"Jaris « {size} » : {params / 1e6:.1f} millions de paramètres, sur {device}. Corpus : {info['jetons'] / 1e6:.0f} "
@@ -157,6 +171,21 @@ def train_corpus(a):
     rng, test = np.random.default_rng(a.seed + before["etapes"]), data.held_out()
     start = last = saved = time.time()
     step, seen, log = before["etapes"], before["jetons"], []
+    board, stop = Path(a.out).with_suffix(".suivi.json"), Path(a.out).with_suffix(".stop")
+    stop.unlink(missing_ok=True)
+    old = json.loads(board.read_text(encoding="utf-8")) if done0 and board.exists() else {}
+    seen_by = dict(etat="en cours", sortie=str(a.out), taille=size, parametres=params, prevu=total, sequences=seqs,
+                   appareil=torch.cuda.get_device_name(0) if device == "cuda" else "processeur",
+                   historique=old.get("historique", []), controles=old.get("controles", []))
+
+    def report(etat="en cours", **more):
+        """Écrit où en est l'entraînement, pour la page de pilotage (studio.py)."""
+        seen_by.update(etat=etat, minutes=round(before["minutes"] + (time.time() - start) / 60, 2), etape=step, jetons=seen,
+                       maj=time.time(), **more)
+        board.with_suffix(".tmp").write_text(json.dumps(seen_by, ensure_ascii=False), encoding="utf-8")
+        os.replace(board.with_suffix(".tmp"), board)
+
+    report()
 
     @torch.no_grad()
     def check():
@@ -180,6 +209,8 @@ def train_corpus(a):
                         minutes=minutes, jetons=seen, exemples=None, corpus=info), a.out)
         torch.save(dict(opt=opt.state_dict(), minutes=minutes, jetons=seen, etapes=step, sequences=seqs, prevu=total,
                         donnees=str(a.donnees)), Path(a.out).with_suffix(".suite.pt"))
+        seen_by["controles"].append(dict(minutes=minutes, erreur=note["erreur_textes_jamais_vus"], essai=said,
+                                         **{k: v["exact"] for k, v in note.items() if isinstance(v, dict)}))
 
     try:
         while (done := (before["minutes"] + (time.time() - start) / 60) / total) < 1:
@@ -205,12 +236,19 @@ def train_corpus(a):
                 opt.zero_grad(set_to_none=True)
                 torch.cuda.empty_cache()
                 print(f"      mémoire de la carte graphique pleine : je passe à {seqs} séquences par étape", flush=True)
+                seen_by["sequences"] = seqs
                 continue
             step, seen = step + 1, seen + x.numel()
             log.append((words.item(), world.item(), x.numel()))
+            if stop.exists():                             # bouton « Arrêter » de la page de pilotage
+                stop.unlink(missing_ok=True)
+                raise KeyboardInterrupt
             if step % a.journal == 0:
                 now = time.time()
                 left = total * (1 - done)
+                seen_by["historique"].append([round(before["minutes"] + (now - start) / 60, 2), round(sum(l[0] for l in log) / len(log), 4)])
+                report(erreur=round(sum(l[0] for l in log) / len(log), 4), monde=round(sum(l[1] for l in log) / len(log), 4),
+                       vitesse=round(sum(l[2] for l in log) / (now - last)))
                 print(f"{before['minutes'] + (now - start) / 60:7.1f} min  étape {step:6d}  erreur {sum(l[0] for l in log) / len(log):.3f}  "
                       f"monde {sum(l[1] for l in log) / len(log):.3f}  {sum(l[2] for l in log) / (now - last):,.0f} jetons/s  "
                       f"reste {duration(left)}", flush=True)
@@ -218,9 +256,13 @@ def train_corpus(a):
             if time.time() - saved > a.sauver * 60:
                 save()
                 saved = time.time()
+        end = "fini"
     except KeyboardInterrupt:
+        end = "arrêté"
         print("Arrêt demandé : je sauvegarde. Pour continuer plus tard : python -m jaris.train --reprendre", a.out, flush=True)
+    report("sauvegarde")
     save()
+    report(end)
     print(f"Sauvegardé dans {a.out} : {step} étapes, {seen / 1e6:.1f} millions de jetons lus.", flush=True)
 
 

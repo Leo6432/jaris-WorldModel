@@ -140,14 +140,15 @@ def main():
     with open(out / "train.bin", "wb") as train, open(out / "val.bin", "wb") as val, \
             multiprocessing.get_context("spawn").Pool(workers, tok.use, (spec,)) as pool:
         for name, make in sources.items():
-            docs = tokens = 0
+            docs = tokens = kept = 0
             for arrays in pool.imap(encode, batches(make(), 500)):               # plusieurs processeurs à la fois
                 for ids in arrays:
-                    ids.tofile(val if docs % 200 == 199 else train)             # 1 document sur 200 sert à vérifier
-                    docs, tokens = docs + 1, tokens + len(ids)
+                    check = docs % 200 == 199                                   # 1 document sur 200 sert à vérifier
+                    ids.tofile(val if check else train)
+                    docs, tokens, kept = docs + 1, tokens + len(ids), kept + (0 if check else len(ids))
                 if docs % 50_000 < 500 and docs >= 50_000:
                     print(f"   {name} : {docs:,} documents…", flush=True)
-            info["sources"][name] = dict(documents=docs, jetons=tokens)
+            info["sources"][name] = dict(documents=docs, jetons=tokens, entrainement=kept)
             print(f"   {name} : {docs:,} documents, {tokens / 1e6:.1f} millions de jetons", flush=True)
     info["jetons"] = sum(s["jetons"] for s in info["sources"].values())
     (out / "info.json").write_text(json.dumps(info, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")

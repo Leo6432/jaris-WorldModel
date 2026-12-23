@@ -70,6 +70,9 @@ def test_whole_chain_train_resume_and_talk(tmp_path, monkeypatch):
         tokens = np.fromfile(folder / "train.bin", np.uint16)
         assert set(info["sources"]) == {"conversations", "textes", "monde"} and len(tokens) > 20_000 and tokens.max() < info["vocab"]
         assert (tokens == tok.END).sum() > 700 and len(np.fromfile(folder / "val.bin", np.uint16)) > 129
+        mixed = train.Corpus(folder, 64, "cpu", info)                              # les conversations sont lues plus que leur poids
+        assert mixed.zones is not None and abs(mixed.zones[2].sum() - 1) < 1e-9 and mixed.zones[1][-1] == len(tokens)
+        assert mixed.batch(16, np.random.default_rng(0))[0].shape == (16, 64)
 
         common = ["--sequences", "4", "--journal", "5", "--sauver", "0.02"]
         monkeypatch.setattr(sys, "argv", ["train", "--donnees", str(folder), "--taille", "mini", "--minutes", "0.08", "--out", str(out)] + common)
