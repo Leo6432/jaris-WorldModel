@@ -17,6 +17,7 @@ from pathlib import Path
 
 os.environ.setdefault("HF_ALLOW_CODE_EVAL", "1")
 import lm_eval                                                                 # noqa: E402
+from lm_eval.models.openai_completions import LocalChatCompletion              # noqa: E402
 from lm_eval.tasks import TaskManager                                          # noqa: E402
 
 GREEDY = dict(do_sample=False, temperature=0.0, max_gen_toks=700)
@@ -26,6 +27,20 @@ TASKS = {
     "humaneval_instruct": dict(generation_kwargs=dict(GREEDY, until=["\n```"])),
     "mgsm_native_cot_fr": dict(generation_kwargs=dict(GREEDY, until=["Question :"])),
 }
+
+
+class Engine(LocalChatCompletion):
+    """HumanEval impose le début de la réponse, et llama.cpp le répète dans son texte : on l'enlève,
+    sinon l'outil coupe la réponse trop tôt et compte 0 même quand le code est bon."""
+
+    def generate_until(self, requests, **kw):
+        out = super().generate_until(requests, **kw)
+        for i, r in enumerate(requests):
+            last = json.loads(r.args[0].prompt)[-1]
+            start = last["content"].rstrip()
+            if last["role"] == "assistant" and out[i].startswith(start):
+                out[i] = out[i][len(start):]
+        return out
 
 
 def main():
@@ -41,9 +56,8 @@ def main():
         for key, value in TASKS.get(name, {}).items():
             task.set_config(key, value)
     r = lm_eval.simple_evaluate(
-        model="local-chat-completions",
-        model_args=dict(model="jaris", base_url=a.moteur.rstrip("/") + "/v1/chat/completions",
-                        num_concurrent=a.parallele, max_retries=2, timeout=900),
+        model=Engine(model="jaris", base_url=a.moteur.rstrip("/") + "/v1/chat/completions",
+                     num_concurrent=a.parallele, max_retries=2, timeout=900),
         tasks=list(tasks.values()),
         limit=a.limite, apply_chat_template=True, confirm_run_unsafe_code=True, log_samples=True, bootstrap_iters=0)
     for name, s in r["results"].items():
