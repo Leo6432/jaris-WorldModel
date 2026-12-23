@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Versions de Jaris</title>
-<meta name="claude:search" content="Carnet des versions de Jaris, un petit world model créé de zéro qui imagine ce que font des programmes Python. On y lit la note de chaque version, un vrai exemple d'exécution imaginée ligne par ligne, et ce qui a changé d'une version à l'autre. Page aux bandes corail et crème avec des barres de score. Journal de versions, changelog, résultats d'un modèle.">
+<meta name="claude:search" content="Carnet des versions de Jaris, un petit modèle créé de zéro qui écrit des petits programmes Python et imagine ce qu'ils affichent. On peut lui parler directement dans la page, puis lire la note de chaque version à un examen officiel et à un contrôle maison. Page aux bandes corail et crème avec une zone de discussion et des barres de score. Journal de versions, changelog, démo de modèle, tableau de résultats.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap">
 <style>
@@ -41,6 +41,16 @@ mark{background:var(--mark);color:inherit;border-radius:4px;padding:0 3px}
 table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:6px 10px 6px 0;border-bottom:1px solid var(--line)}th{font-weight:500;color:var(--dim)}td+td,th+th{text-align:right}
 details{margin-top:18px}summary{cursor:pointer;font-weight:500;min-height:44px;display:flex;align-items:center}.scroll{overflow-x:auto}
 .legend{color:var(--dim);font-size:15px;margin-top:14px}.legend s{display:inline-block;width:2px;height:14px;background:var(--bad);vertical-align:-2px;margin-right:6px}
+.lab{background:var(--bg);color:var(--ink);border-radius:18px;padding:clamp(12px,2vw,18px);margin-top:22px}
+.log{display:grid;gap:14px;max-height:640px;overflow-y:auto}.log .hero{margin:0}
+.me{justify-self:end;background:var(--panel);border-radius:16px 16px 4px 16px;padding:8px 14px;max-width:85%;white-space:pre-wrap;overflow-wrap:anywhere}
+.say{margin:0;max-width:none;overflow-wrap:anywhere}.say pre{white-space:pre-wrap;margin-top:6px}.tag{color:var(--dim);font-size:14px;margin:0}
+#ask{display:flex;gap:10px;align-items:end;margin-top:14px}
+textarea{flex:1;font:16px/1.45 ui-monospace,Consolas,Menlo,monospace;color:inherit;background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:10px 14px;resize:vertical;min-height:48px}
+button{font:500 16px/1.2 Rubik,system-ui,sans-serif;min-height:44px;border:0;border-radius:12px;padding:0 16px;cursor:pointer;background:var(--ink);color:var(--bg)}
+button:disabled{opacity:.5;cursor:default}:focus-visible{outline:3px solid #5ec46a;outline-offset:2px}
+.ideas{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.ideas button{background:var(--panel);color:var(--ink);font-weight:400;font-size:15px;text-align:left;padding:8px 14px}
+#labstate{color:var(--dim);font-size:14px;margin:10px 0 0;max-width:none}
 .alt{background:var(--panel)}.alt .bar i{background:var(--bg)}
 .version{border-top:2px solid var(--ink);padding:16px 0 20px;display:grid;grid-template-columns:minmax(0,11rem) minmax(0,1fr);gap:8px 24px}
 .version .n{font:700 34px/1 Rubik,system-ui,sans-serif}.version .when{color:var(--dim);font-size:15px}
@@ -54,8 +64,16 @@ footer{color:var(--dim);font-size:15px}
   <p class="brand">Jaris, carnet des versions</p>
   <h1 id="finding">Jaris</h1>
   <p class="lead" id="verdict" style="font-weight:500"></p>
-  <p class="lead"><span>Jaris est un petit modèle créé de zéro, qui doit devenir un assistant : parler, chercher, coder. Chaque version passe le même examen officiel et le même contrôle maison. Voici ce qu'il sait déjà faire : imaginer, ligne par ligne, ce qu'un petit programme va afficher.</span></p>
-  <div class="hero" id="hero"></div>
+  <p class="lead"><span>Jaris est un petit modèle créé de zéro, qui doit devenir un assistant : parler, chercher, coder. Chaque version passe le même examen officiel et le même contrôle maison. Essaie-le ici : il tourne dans ta page, sans rien installer.</span></p>
+  <div class="lab">
+    <div class="log" id="log" aria-live="polite"></div>
+    <form id="ask">
+      <textarea id="msg" rows="2" placeholder="Demande un programme, ou colle-en un" aria-label="Ton message pour Jaris"></textarea>
+      <button id="go">Envoyer</button>
+    </form>
+    <div class="ideas" id="ideas"></div>
+    <p id="labstate" role="status"></p>
+  </div>
   <dl class="figures" id="figures"></dl>
 </header>
 <section class="band" id="s-exam"><h2 id="t-exam">L'examen officiel</h2>
@@ -67,7 +85,8 @@ footer{color:var(--dim);font-size:15px}
 <section class="band" id="s-miss"><h2>Là où il se trompe encore</h2><div class="hero" id="miss"></div></section>
 <section class="band alt"><h2>Toutes les versions</h2><div id="all"></div></section>
 <section class="band" id="s-next"><h2>Idées pour la version suivante</h2><ul id="next"></ul></section>
-<footer class="band"><p>Examen officiel : les points d'une capacité sont la moyenne de ses tests, multipliée par son poids. Le protocole est le même pour toutes les versions. Contrôle maison : <span id="total">600</span> exemples sont mis de côté et ne servent jamais à l'entraînement. Une réponse compte seulement si elle est identique au caractère près. Pour « le bon résultat », Jaris écrit tout seul ce qu'il imagine, puis le vrai Python lance le programme et on compare.</p></footer>
+<footer class="band"><p>Examen officiel : les points d'une capacité sont la moyenne de ses tests, multipliée par son poids. Le protocole est le même pour toutes les versions. Contrôle maison : <span id="total">600</span> exemples sont mis de côté et ne servent jamais à l'entraînement. Une réponse compte seulement si elle est identique au caractère près. Pour « le bon résultat », Jaris écrit tout seul ce qu'il imagine, puis le vrai Python lance le programme et on compare. Dans la zone d'essai, c'est un mini-Python écrit en JavaScript qui vérifie : il est testé pour donner exactement le même résultat que le vrai Python sur plus de 1 400 programmes.</p></footer>
+<script src="jaris.js"></script>
 <script>
 {
 const V = "__VERSIONS__";
@@ -100,18 +119,72 @@ if (ex) {
   if (q?.exemple) $('exq').innerHTML = `<div class="card"><h3>Une vraie question de l'examen</h3><pre style="white-space:pre-wrap">${esc(q.exemple.question.trim())}</pre></div><div class="card light"><h3>La réponse de Jaris</h3><pre style="white-space:pre-wrap">${esc(q.exemple.reponse.trim() || '(rien)')}</pre></div>`;
 } else { $('s-exam').remove(); $('verdict').remove(); }
 
-function example(x, good) {                      // un vrai exemple : le programme, puis ce que Jaris a imaginé
-  const wrong = x.imagine.findIndex((l, i) => l !== x.vrai[i]);
+function example(x, good, mode = 'control') {    // le programme, puis ce que Jaris a imaginé ; mode : control, live ou wait
+  const judge = mode === 'control' ? 'le vrai Python' : 'le mini-Python de la page';
+  const wrong = mode === 'wait' ? -1 : x.imagine.findIndex((l, i) => l !== x.vrai[i]);
   const lines = x.imagine.map((l, i) => i === wrong ? `<mark>${esc(l)}</mark>` + (x.vrai[i] !== undefined ? `\n<span class="truth">en vrai : ${esc(x.vrai[i])}</span>` : '') : esc(l)).join('\n');
   return `<div class="card"><h3>Le programme</h3><pre>${x.code.split('\n').map((l, i) => `<b>${i + 1}  </b>${esc(l)}`).join('\n')}</pre></div>`
     + `<div class="card light"><h3>Ce que Jaris imagine, ligne par ligne</h3><pre>${lines}</pre>`
-    + `<p class="verdict ${good ? 'ok' : 'ko'}">${good ? `Il annonce « ${esc(cut(x.sortie_imaginee))} », et le vrai Python affiche la même chose.` : `Il annonce « ${esc(cut(x.sortie_imaginee) || 'rien')} », mais le vrai Python affiche « ${esc(cut(x.vraie_sortie))} ».`}</p></div>`;
+    + (mode === 'wait' ? '' : `<p class="verdict ${good ? 'ok' : 'ko'}">${good ? `Il annonce « ${esc(cut(x.sortie_imaginee))} », et ${judge} affiche la même chose.` : `Il annonce « ${esc(cut(x.sortie_imaginee) || 'rien')} », mais ${judge} affiche « ${esc(cut(x.vraie_sortie))} ».`}</p>`) + '</div>';
 }
 const shown = last.exemples_montres ?? {};
-if (shown.reussi) $('hero').innerHTML = example(shown.reussi, true);
-else if (shown.rate) $('hero').innerHTML = example(shown.rate, false);
-else $('hero').remove();
-if (shown.reussi && shown.rate) $('miss').innerHTML = example(shown.rate, false); else $('s-miss').remove();
+if (shown.rate) $('miss').innerHTML = `<div class="hero">${example(shown.rate, false)}</div>`; else $('s-miss').remove();
+
+// --- essayer Jaris : le modèle tourne dans la page (jaris.js) ---
+const IDEAS = ['Écris un programme qui affiche la table de 7', 'Écris le mot robot à l’envers', 'Que va afficher ce programme ?\nx = 4\nwhile x < 20:\n    x = x * 2\nprint(x)', 'Qui es-tu ?'];
+const state = { draft: '', talks: [] };            // gardé si la page est mise à jour pendant qu'on l'utilise
+let net = null, busy = false, stop = false;
+const mb = n => (n / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+function talk(t) {                                 // un échange : le message, la réponse, et ce que Jaris imagine
+  const w = t.world, said = (t.text ?? '').split('\n```python\n');
+  return `<div class="me">${esc(t.q)}</div>`
+    + (said[0].trim() ? `<p class="say">${esc(said[0].trim())}</p>` : '')
+    + (said[1] && !w ? `<p class="say"><pre>${esc(said[1].replace(/\n```\n?$/, ''))}</pre></p>` : '')
+    + (t.note ? `<p class="say verdict ko">${esc(t.note)}</p>` : '')
+    + (w ? `<div class="hero">${example({ code: w.code, imagine: (w.etapes ?? w.steps.split('\nSortie :\n')[0].split('\n')), vrai: w.vraie_trace ?? [], sortie_imaginee: w.imagine ?? '', vraie_sortie: w.reel ?? '' }, w.verdict === 'juste', w.verdict ? 'live' : 'wait')}</div>` : '')
+    + (t.wait ? `<p class="tag">${esc(t.wait)}</p>` : '');
+}
+function drawLog() {
+  const first = shown.reussi ? `<p class="tag">Un exemple enregistré pendant le contrôle de la version ${last.version}</p><div class="hero">${example(shown.reussi, true)}</div>` : '';
+  $('log').innerHTML = first + state.talks.map(talk).join('');
+  $('log').scrollTop = $('log').scrollHeight;
+}
+async function wake() {                            // télécharge les poids du réseau, une seule fois
+  if (net) return;
+  const r = await fetch(last.poids);
+  if (!r.ok) throw new Error('poids introuvables');
+  const total = last.poids_octets, reader = r.body.getReader(), parts = []; let got = 0;
+  for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; $('labstate').textContent = `Jaris arrive : ${mb(got)} Mo sur ${mb(total)}`; }
+  const all = new Uint8Array(got); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; }
+  net = new Jaris.Net(all.buffer, last.config);
+  $('labstate').textContent = '';
+}
+async function send(text) {
+  if (busy || !text.trim()) return;
+  busy = true; stop = false; $('go').textContent = 'Stop';
+  const t = { q: text.trim(), text: '', wait: 'Jaris lit ton message…' }; state.talks.push(t); drawLog();
+  try {
+    await wake();
+    let last_draw = performance.now();
+    for (const [kind, x] of Jaris.reply(net, t.q)) {
+      if (kind === 'texte') { t.text += x; t.wait = ''; }
+      else if (kind === 'note') { t.note = x; t.wait = ''; }
+      else if (kind === 'monde') { t.world = { code: x, steps: '' }; t.wait = 'Jaris imagine ce que le programme va faire…'; }
+      else if (kind === 'trace') { t.world.steps += x; }
+      else if (kind === 'verdict') { Object.assign(t.world, x); t.wait = ''; }
+      if (performance.now() - last_draw > 40) { drawLog(); await new Promise(r => setTimeout(r)); last_draw = performance.now(); if (stop) break; }
+    }
+  } catch (e) { t.note = 'Jaris ne peut pas démarrer ici. Ouvre la page depuis son lien, ou lance python chat.py sur ton ordinateur.'; }
+  t.wait = stop ? 'Arrêté.' : ''; busy = false; $('go').textContent = 'Envoyer'; drawLog();
+}
+$('ideas').innerHTML = IDEAS.map((t, i) => `<button type="button" data-i="${i}">${esc(t.split('\n')[0])}</button>`).join('');
+$('ideas').onclick = e => { const b = e.target.closest('button'); if (b) send(IDEAS[b.dataset.i]); };
+$('ask').onsubmit = e => { e.preventDefault(); if (busy) { stop = true; return; } const v = $('msg').value; $('msg').value = state.draft = ''; send(v); };
+$('msg').oninput = () => { state.draft = $('msg').value; };
+$('msg').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('ask').requestSubmit(); } };
+const boot = d => { state.draft = d.draft ?? ''; state.talks = (d.talks ?? []).map(t => ({ ...t, wait: '' })); $('msg').value = state.draft; drawLog(); };
+window.claude?.hot?.snapshot?.(() => state);
+if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data ?? {});
 
 $('figures').innerHTML = [
   ...(ex ? [['Examen officiel', `${pts(ex.modele_seul.points)} / ${ex.modele_seul.sur}`]] : []),

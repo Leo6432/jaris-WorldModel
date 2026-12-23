@@ -46,7 +46,8 @@ def test_trace_shows_each_step():
 
 
 @pytest.mark.parametrize("code", ["import os", "x = open('f')", "x = 1 / 2", "def f():\n    pass", "x = y", "print(1 // 0)",
-                                  "while 1 < 2:\n    x = 1", "x = (", "t = [1]\nprint(t[5])"])
+                                  "while 1 < 2:\n    x = 1", "x = (", "t = [1]\nprint(t[5])", "print(1 in 2)",
+                                  "x = 9\nfor i in range(40):\n    x = x * x", "s = 'ab' * 99999999", "x = 1 < 2"])
 def test_outside_the_world_is_refused(code):
     with pytest.raises(Unknown):
         trace(canon(code))

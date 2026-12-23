@@ -17,6 +17,7 @@ BIN = {ast.Add: ("+", operator.add, 2), ast.Sub: ("-", operator.sub, 2), ast.Mul
 CMP = {ast.Lt: ("<", operator.lt), ast.Gt: (">", operator.gt), ast.LtE: ("<=", operator.le), ast.GtE: (">=", operator.ge),
        ast.Eq: ("==", operator.eq), ast.NotEq: ("!=", operator.ne), ast.In: (" in ", lambda a, b: a in b)}
 MAX_LINES = 80          # un programme plus long que ça n'est pas simulé
+BIG_NUMBER, BIG_TEXT = 10 ** 15, 2000
 
 
 class Unknown(Exception):
@@ -112,12 +113,16 @@ def step(t, strict):
         return ("op", sign, fn, prio, a, step(b, strict))
     x, y = a[-1], b[-1]
     kinds = (type(x), type(y))
-    if not (kinds == (int, int) or (kinds == (str, str) and sign in ("+", "==", "!=", " in "))
+    if not ((kinds == (int, int) and sign != " in ") or (kinds == (str, str) and sign in ("+", "==", "!=", " in "))
             or (kinds == (str, int) and sign == "*") or (kinds[1] is list and sign == " in ")):
         raise Unknown(f"je ne connais pas encore : {show(t)}")
     if sign in ("//", "%") and y == 0:
         raise Unknown("division par zéro")
+    if kinds == (str, int) and len(x) * y > BIG_TEXT:
+        raise Unknown("ce texte est trop long pour moi")
     v = fn(x, y)
+    if (type(v) is int and abs(v) > BIG_NUMBER) or (type(v) is str and len(v) > BIG_TEXT):
+        raise Unknown("c'est trop grand pour moi")
     if strict:
         if kinds == (int, int) and (not (0 <= x <= 999 and 0 <= y <= 999) or (type(v) is int and not 0 <= v <= 999)
                                     or (sign == "*" and min(x, y) > 12) or (sign in ("//", "%") and y > 12)):
