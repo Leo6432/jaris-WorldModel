@@ -110,6 +110,43 @@ version 1. Chaque entraînement crée la version suivante (`models/v2.pt`, puis 
 python -m jaris.train --minutes 50
 ```
 
+## L'entraînement à plusieurs (en construction)
+
+Le but : que plusieurs PC entraînent le même Jaris. Pour l'instant, seul le cœur existe, et il n'a
+tourné qu'ici, avec de faux PC sur un petit modèle. Rien n'est encore branché sur Internet.
+
+- `jaris/commun.py` : le centre garde le modèle commun, prête le travail et fusionne ce qui
+  revient. Il fait la moyenne des travaux et ne la garde que si le modèle ne recule pas sur des
+  textes jamais vus. Un envoi abîmé ou malveillant est écarté.
+- `jaris/examen.py` : l'examen à 4 niveaux (français, compréhension, savoir et raisonner, code),
+  une note sur 100 calculée en quelques secondes, avec des questions de FrenchBench, ARC,
+  Global MMLU, CRUXEval et de notre mini-Python.
+
+```bash
+python -m jaris.examen models/v1.pt
+```
+
+Ce que les essais ont montré, sur un modèle de 2 millions de paramètres déjà un peu entraîné
+(détail dans `models/essais_commun.json`) :
+
+| Qui entraîne | Erreur après 16 tours (plus bas = mieux) |
+|---|---|
+| 1 PC seul, au mieux de trois réglages | 4,03 |
+| 4 PC, chacun entraîne tout le modèle | 3,93 |
+| 8 PC, chacun entraîne tout le modèle | 3,88 |
+| 4 PC, chacun entraîne une tranche du modèle | 4,04 |
+| 8 PC, chacun entraîne une tranche du modèle | 4,04 |
+
+- 4 PC atteignent en 7 tours environ le niveau qu'un PC seul atteint en 16, et 8 PC en 6 tours.
+  Plus de PC aide donc, mais de moins en moins : 8 PC ne vont pas 8 fois plus vite.
+- Tout au début d'un entraînement, plusieurs PC ne vont pas plus vite qu'un seul : ils apprennent
+  tous la même chose. Le modèle commun doit donc partir d'une base déjà entraînée.
+- Entraîner seulement une tranche du modèle par PC économise la mémoire et les envois, mais dans
+  ces essais ça n'allait pas plus vite qu'un PC seul.
+- Chaque PC doit garder l'élan de son optimiseur d'un tour à l'autre. Sans ça, presque tout son
+  travail était perdu.
+- Ce sont de faux PC, un modèle minuscule et un seul tirage par essai : une tendance, pas une garantie.
+
 ## Les fichiers
 
 | Fichier | Rôle |
@@ -122,6 +159,7 @@ python -m jaris.train --minutes 50
 | `jaris/train.py`, `jaris/pc.py` | l'entraînement, et le diagnostic de ton PC |
 | `jaris/evaluate.py`, `jaris/controle.json` | la note, sur 600 exemples jamais vus |
 | `jaris/official.py` | l'examen officiel (lm-evaluation-harness) |
+| `jaris/commun.py`, `jaris/examen.py` | l'entraînement à plusieurs (cœur seulement) et l'examen à 4 niveaux |
 | `jaris/versions.py`, `versions/` | le carnet des versions, avec Jaris qui tourne dans la page (`versions/jaris.js`) |
 | `models/` | les versions entraînées et leurs notes |
 | `chat.py`, `web/` | la page de discussion |
