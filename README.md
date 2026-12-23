@@ -1,48 +1,70 @@
 # Jaris
 
-Un chatbot qui discute et qui code, sur ton ordinateur, gratuitement et sans envoyer tes messages sur internet.
+Un petit **world model créé de zéro** : au départ, ses poids sont tirés au hasard. Il ne contient
+aucun modèle fait par quelqu'un d'autre.
 
-C'est aussi un petit **language world model**. Quand il écrit un programme Python, il :
+Son monde, c'est un mini-Python. Jaris :
 
-1. **imagine** ce que le programme va afficher ;
-2. **lance** le programme dans un bac à sable du navigateur, sans accès à tes fichiers ;
-3. **compare**, et se corrige tout seul si le programme plante.
+1. **parle** un peu français ;
+2. **écrit** de petits programmes quand on lui en demande ;
+3. **imagine**, ligne par ligne, ce qu'un programme va faire et afficher.
 
-Chaque essai est gardé dans `data/experiences.jsonl`. Ces exemples pourront servir à l'entraîner.
+Ensuite le vrai Python lance le programme, et la page montre si Jaris avait bien imaginé, et à
+quelle ligne il s'est trompé.
 
-## Lancer Jaris
+Tout tourne sur ton ordinateur, sans internet.
 
-Il faut Python 3.9 ou plus, et un moteur (un seul des deux) :
-
-- **llama.cpp** : `winget install llama.cpp` (Windows), `brew install llama.cpp` (Mac)
-- **Ollama** : <https://ollama.com>
+## L'essayer
 
 ```bash
-python jaris.py
+pip install -r requirements.txt
 ```
 
-La page s'ouvre toute seule. Au premier lancement, le modèle se télécharge.
+```bash
+python chat.py
+```
 
-| Option | Modèle | Téléchargement |
+## L'entraîner toi-même
+
+```bash
+python -m jaris.train --minutes 50
+```
+
+```bash
+python -m jaris.evaluate models/jaris.pt
+```
+
+L'entraînement fabrique ses exemples tout seul : il invente des programmes, les exécute pour de
+vrai, et le modèle apprend à deviner la suite. `--reprendre models/jaris.pt` continue un
+entraînement.
+
+| `--taille` | Paramètres | Pour |
 |---|---|---|
-| `--taille petit` | Qwen3.5 2B | 1,3 Go |
-| `--taille moyen` (par défaut) | Qwen3.5 4B | 2,7 Go |
-| `--taille grand` | Qwen3.5 9B | environ 6 Go |
+| `mini` (par défaut) | 2,7 millions | un processeur |
+| `petit` | 14 millions | une carte graphique |
+| `moyen` | 85 millions | une carte graphique, plusieurs heures |
 
-Pour un autre modèle : `--modele depot/nom-GGUF:Q4_K_M` ou `--modele fichier.gguf`.
-
-Le cerveau de Jaris est un modèle libre existant, Qwen3.5 (licence Apache 2.0). Il n'a pas encore été
-entraîné spécialement pour Jaris.
+Seule la taille `mini` a été entraînée et testée.
 
 ## Les fichiers
 
 | Fichier | Rôle |
 |---|---|
-| `jaris.py` | lance le moteur et le petit serveur local |
-| `web/app.js` | la discussion, et la boucle imaginer, lancer, comparer |
-| `web/python-worker.js` | le bac à sable Python (Pyodide) |
-| `tests/test_jaris.py` | tests automatiques, sans modèle : `python -m pytest -q` |
-| `tests/measure.py` | prédit-il exactement ce qu'affiche un programme inventé au hasard ? |
-| `tests/lm_eval_jaris.py` | scores officiels avec [lm-evaluation-harness](https://github.com/EleutherAI/lm-evaluation-harness) |
+| `jaris/world.py` | le mini-Python : exécute un programme pas à pas, invente des programmes |
+| `jaris/data.py` | les exemples : exécutions, demandes de programmes, phrases en français |
+| `jaris/tokenizer.py` | transforme le texte en jetons (un par caractère) |
+| `jaris/model.py` | le réseau de neurones (un transformer) |
+| `jaris/train.py` | l'entraînement |
+| `jaris/evaluate.py` | la note, sur des exemples jamais vus |
+| `chat.py`, `web/` | la page de discussion |
+| `tests/` | `python -m pytest -q` |
 
-<!--SCORES-->
+## Ce que Jaris ne sait pas faire
+
+- Son Python est minuscule : nombres entiers jusqu'à 999, textes, listes, `for`, `while`, `if`,
+  `print`, `len`, `append`. Pas de fonctions, pas de `import`.
+- Il connaît une trentaine de sortes de demandes. Hors de ça, il répond qu'il ne sait pas, ou il
+  se trompe.
+- Il répond à un message à la fois, sans mémoire de la discussion.
+
+<!--NOTE-->

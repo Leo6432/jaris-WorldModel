@@ -12,7 +12,7 @@ nav div{display:flex}nav button{font-weight:500;min-height:38px;padding:0 10px}
 nav button:first-child{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 nav .here{background:#ffffff38;border-radius:12px}
 .score b{display:block;font-size:30px;line-height:1.1}.score span,#state{font-size:14px;margin:0}
-label{display:flex;gap:8px;align-items:center;font-size:15px;min-height:28px;cursor:pointer}input{width:18px;height:18px;accent-color:#2a0f1a;flex:none}
+.small{font-size:14px;margin:0;opacity:.85}
 main{display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100%;min-height:0}
 header{display:none}
 #chat{overflow:auto;padding:28px max(20px,calc(50% - 380px))}
@@ -30,7 +30,6 @@ code{font:14px/1.5 ui-monospace,Consolas,Menlo,monospace;background:var(--card);
 .code>div{display:flex;align-items:center;justify-content:flex-end;gap:2px;padding:2px 6px 0 16px;font-size:14px}.code>div span{flex:1;color:#cfa9ae}
 .code button{min-height:36px;padding:0 10px;font-weight:500;font-size:14px}
 .k{color:#ff97a3}.s{color:#ffcd6b}.c{color:#a68590}.n{color:#a9c7ff}
-.code iframe{display:block;width:100%;height:380px;border:0;background:#fff}
 .world{border:1px solid var(--line);border-radius:14px;margin:0 0 14px;overflow:hidden}
 .world>b{display:block;padding:9px 14px;background:var(--card);font-size:15px}
 .world.juste>b{color:var(--ok)}.world.erreur>b,.world.surprise>b{color:light-dark(#b3223a,#ff97a3)}
@@ -38,8 +37,9 @@ code{font:14px/1.5 ui-monospace,Consolas,Menlo,monospace;background:var(--card);
 .world section{padding:10px 14px}.world section+section{border-left:1px solid var(--line)}
 .world h4{margin:0 0 4px;font-size:14px;font-weight:600;color:var(--dim)}
 .world pre{margin:0;font:14px/1.5 ui-monospace,Consolas,Menlo,monospace;white-space:pre-wrap;max-height:260px;overflow:auto}
-details{color:var(--dim);font-size:15px;margin-bottom:10px;white-space:pre-wrap}summary{cursor:pointer}
-.err{color:light-dark(#b3223a,#ff97a3)}
+.world details{border-bottom:1px solid var(--line)}.world.imagine details,.world.coupe details{border:0}summary{cursor:pointer;padding:8px 14px;font-size:15px;color:var(--dim)}
+.world details pre{padding:0 14px 12px;max-height:340px}mark{background:light-dark(#ffd0d6,#6b1f30);color:inherit;border-radius:4px;padding:0 3px}.world i{color:var(--ok);font-style:normal}
+.note{color:light-dark(#b3223a,#ff97a3)}.dim{color:var(--dim)}
 #form{display:flex;gap:10px;align-items:end;padding:10px max(20px,calc(50% - 380px)) 20px}
 textarea{flex:1;font:inherit;color:inherit;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:10px 16px;resize:none;max-height:220px;min-height:48px}
 #send{min-height:48px}

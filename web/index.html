@@ -13,15 +13,14 @@
   <button id="new" class="main">Nouvelle discussion</button>
   <nav id="list" aria-label="Discussions"></nav>
   <div class="score"><b id="score">–</b><span id="scoretext">Jaris n'a encore rien prédit</span></div>
-  <label><input type="checkbox" id="verify" checked> Imaginer puis vérifier le code</label>
-  <label><input type="checkbox" id="think"> Réfléchir plus longtemps</label>
   <p id="state" role="status">Connexion…</p>
+  <p class="small">Jaris répond à un message à la fois : il ne se souvient pas encore des précédents.</p>
 </aside>
 <main>
   <header><button id="menu" aria-expanded="false" aria-controls="side">Menu</button><strong>Jaris</strong></header>
   <div id="chat" aria-live="polite"></div>
   <form id="form">
-    <textarea id="box" rows="1" placeholder="Parle à Jaris ou demande-lui du code" aria-label="Ton message"></textarea>
+    <textarea id="box" rows="1" placeholder="Demande un programme, ou colle-en un" aria-label="Ton message"></textarea>
     <button id="send" class="main">Envoyer</button>
   </form>
 </main>
