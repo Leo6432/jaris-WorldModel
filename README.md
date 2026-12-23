@@ -32,10 +32,14 @@ Chaque entraînement crée la version suivante (`models/v2.pt`, puis `v3.pt`, �
 python -m jaris.train --minutes 50
 ```
 
-Ensuite, on la note sur le contrôle : 600 exemples figés, jamais vus à l'entraînement.
+Ensuite, on la note (voir plus bas) :
 
 ```bash
 python -m jaris.evaluate
+```
+
+```bash
+python -m jaris.official
 ```
 
 Puis on met à jour le carnet des versions (`versions/index.html`). Ce qui a changé s'écrit à la main
@@ -67,7 +71,8 @@ Seule la taille `mini` a été entraînée et testée.
 | `jaris/model.py` | le réseau de neurones (un transformer) |
 | `jaris/train.py` | l'entraînement |
 | `jaris/evaluate.py`, `jaris/controle.json` | la note, sur 600 exemples jamais vus |
-| `jaris/versions.py`, `versions/` | le carnet des versions |
+| `jaris/official.py` | l'examen officiel (lm-evaluation-harness) |
+| `jaris/versions.py`, `versions/` | le carnet des versions, avec Jaris qui tourne dans la page (`versions/jaris.js`) |
 | `models/` | les versions entraînées et leurs notes |
 | `chat.py`, `web/` | la page de discussion |
 | `tests/` | `python -m pytest -q` |
@@ -80,11 +85,42 @@ Seule la taille `mini` a été entraînée et testée.
   se trompe.
 - Il répond à un message à la fois, sans mémoire de la discussion.
 
+## Noter une version
+
+Deux mesures, toujours les mêmes d'une version à l'autre.
+
+**L'examen officiel** fait passer les vrais tests de
+[lm-evaluation-harness](https://github.com/EleutherAI/lm-evaluation-harness), sur 100 points :
+parler français (15), comprendre les consignes (15), coder (20), raisonner (15), puis chercher sur
+Internet (15) et utiliser des outils (20). Les 35 derniers points demandent un agent complet et ne
+sont pas encore testés. Le protocole est décrit en haut de `jaris/official.py`.
+
+```bash
+pip install -r tests/requirements.txt
+```
+
+```bash
+python -m jaris.official
+```
+
+**Le contrôle maison** (`python -m jaris.evaluate`) mesure ce que la version a appris dans son
+mini-Python.
+
 ## Version 1
 
 Entraînée 50 minutes sur un processeur, à partir de poids tirés au hasard (100 676 exemples).
 
-| Sur le contrôle | Réponses exactes |
+| Examen officiel | Points | Au hasard |
+|---|---|---|
+| Parler français | 2,9 sur 15 | 3,1 |
+| Comprendre les consignes | 1,6 sur 15 | – |
+| Coder | 0 sur 20 | – |
+| Raisonner | 3,2 sur 15 | 3,8 |
+| **Modèle seul** | **7,6 sur 65** | **6,8** |
+
+C'est le niveau du hasard : la version 1 ne connaît qu'un mini-Python.
+
+| Contrôle maison | Réponses exactes |
 |---|---|
 | Imagine le bon résultat (200 programmes lancés pour de vrai) | 52 % |
 | Imagine chaque ligne sans une seule erreur (431 programmes) | 50 % |
@@ -92,4 +128,4 @@ Entraînée 50 minutes sur un processeur, à partir de poids tirés au hasard (1
 | Répond la bonne phrase en français (22 messages) | 68 % |
 | Dit « je ne sais pas » quand il faut (27 questions) | 100 % |
 
-Le détail et les pistes pour la suite sont dans `versions/index.html`.
+Le détail, les pistes pour la suite et une zone pour essayer Jaris sont dans `versions/index.html`.

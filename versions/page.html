@@ -78,7 +78,7 @@ footer{color:var(--dim);font-size:15px}
 </header>
 <section class="band" id="s-exam"><h2 id="t-exam">L'examen officiel</h2>
   <p class="lead"><span>Ce sont les vrais tests de lm-evaluation-harness, avec leurs questions et leur notation. Le modèle seul peut gagner 65 points. Les 35 autres demandent un agent complet, avec ses outils et Internet : ils ne sont pas encore testés.</span></p>
-  <div class="bars" id="exam"></div><p class="legend" id="chance"></p>
+  <div class="bars" id="exam"></div><p class="legend" id="chance"></p><p class="legend" id="remark"></p>
   <details><summary>Le détail de chaque test</summary><div class="scroll"><table id="tests"></table></div></details>
   <div class="hero" id="exq" style="margin-top:18px"></div></section>
 <section class="band alt"><h2 id="t-notes">Le contrôle maison</h2><p class="lead"><span>600 exemples dans son mini-Python, jamais vus pendant l'entraînement. Il mesure ce que cette version a vraiment appris.</span></p><div class="bars" id="bars"></div></section>
@@ -106,13 +106,14 @@ $('finding').textContent = ex ? `Version ${last.version} : ${pts(ex.modele_seul.
 $('t-notes').textContent = `Le contrôle maison de la version ${last.version}`;
 if (ex) {
   const above = ex.modele_seul.points - ex.modele_seul.hasard;
-  $('verdict').textContent = above < 1.5 ? `C'est le niveau du hasard (${pts(ex.modele_seul.hasard)} points) : cette version ne sait encore répondre à aucune vraie question de l'examen.`
+  $('verdict').textContent = above < 1.5 ? `C'est le niveau du hasard (${pts(ex.modele_seul.hasard)} points) : cette version ne sait pas encore répondre aux vraies questions de l'examen.`
     : `C'est ${pts(above)} points de plus qu'en répondant au hasard (${pts(ex.modele_seul.hasard)} points).`;
   $('t-exam').textContent = `L'examen officiel de la version ${last.version}`;
   $('exam').innerHTML = ex.capacites.map(c => `<div class="bar ${c.points === undefined ? '' : 'main'}"><div>${esc(c.nom)}<small>${esc(c.plus_tard ?? `${c.poids} points`)}</small></div>`
     + (c.points === undefined ? `<span class="later">${c.plus_tard ? 'pas encore testé' : 'test incomplet'}</span><strong>– / ${c.poids}</strong>`
       : `<i>${c.points > 0 ? `<u style="width:${(100 * c.points / c.poids).toFixed(1)}%"></u>` : ''}${c.hasard > 0 ? `<s style="left:${(100 * c.hasard / c.poids).toFixed(1)}%"></s>` : ''}</i><strong>${pts(c.points)} / ${c.poids}</strong>`) + '</div>').join('');
   $('chance').innerHTML = `<s></s>Le trait rouge montre ce qu'on obtient en répondant au hasard aux QCM : ${pts(ex.modele_seul.hasard)} points en tout.`;
+  if (last.remarque_examen) $('remark').textContent = last.remarque_examen; else $('remark').remove();
   const rows = Object.entries(ex.tests).filter(([, t]) => t.principale);
   $('tests').innerHTML = '<tr><th>Test</th><th>Questions</th><th>Note</th><th>Hasard</th></tr>' + rows.map(([k, t]) => `<tr><td>${esc(k)}</td><td>${num(t.questions)}</td><td>${pct(t.notes[t.principale])}</td><td>${t.hasard ? pct(t.hasard) : '–'}</td></tr>`).join('');
   const q = ex.tests.french_bench_trivia ?? rows.find(([, t]) => t.exemple.reponse)?.[1];
@@ -128,7 +129,7 @@ function example(x, good, mode = 'control') {    // le programme, puis ce que Ja
     + (mode === 'wait' ? '' : `<p class="verdict ${good ? 'ok' : 'ko'}">${good ? `Il annonce « ${esc(cut(x.sortie_imaginee))} », et ${judge} affiche la même chose.` : `Il annonce « ${esc(cut(x.sortie_imaginee) || 'rien')} », mais ${judge} affiche « ${esc(cut(x.vraie_sortie))} ».`}</p>`) + '</div>';
 }
 const shown = last.exemples_montres ?? {};
-if (shown.rate) $('miss').innerHTML = `<div class="hero">${example(shown.rate, false)}</div>`; else $('s-miss').remove();
+if (shown.rate) $('miss').innerHTML = example(shown.rate, false); else $('s-miss').remove();
 
 // --- essayer Jaris : le modèle tourne dans la page (jaris.js) ---
 const IDEAS = ['Écris un programme qui affiche la table de 7', 'Écris le mot robot à l’envers', 'Que va afficher ce programme ?\nx = 4\nwhile x < 20:\n    x = x * 2\nprint(x)', 'Qui es-tu ?'];
