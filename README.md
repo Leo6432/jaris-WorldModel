@@ -24,52 +24,94 @@ pip install -r requirements.txt
 python chat.py
 ```
 
-## Entraîner une nouvelle version
+Sans rien installer, la version 1 se teste aussi dans la page des versions (`versions/index.html`).
 
-Chaque entraînement crée la version suivante (`models/v2.pt`, puis `v3.pt`, …).
+## Entraîner la version 2 sur ton PC
+
+La version 2 apprend de vraies conversations en français. Il lui faut une carte graphique NVIDIA.
+
+1. Installe [Python](https://www.python.org/downloads/) (3.10 ou plus), puis PyTorch **pour carte
+   graphique** en suivant <https://pytorch.org/get-started/locally/>.
+
+2. Installe le reste, depuis le dossier du projet :
+
+```bash
+pip install -r requirements.txt
+```
+
+3. Regarde ce que ton PC peut entraîner :
+
+```bash
+python -m jaris.pc
+```
+
+4. Fabrique le corpus (environ 3 Go à télécharger, une seule fois) :
+
+```bash
+python -m jaris.corpus --taille moyen
+```
+
+5. Lance l'entraînement, par exemple pour 12 heures. Il choisit la taille du modèle d'après ta carte
+   graphique, sauvegarde toutes les 15 minutes, et montre régulièrement un essai de conversation.
+
+```bash
+python -m jaris.train --donnees data/corpus --heures 12
+```
+
+Tu peux l'arrêter avec Ctrl+C et le reprendre plus tard :
+
+```bash
+python -m jaris.train --reprendre models/v2.pt
+```
+
+6. Discute avec le résultat :
+
+```bash
+python chat.py
+```
+
+### Ce qui change dans la version 2
+
+- **Un world model à deux têtes.** La première devine le jeton suivant, comme avant. La deuxième doit
+  deviner l'état interne du modèle 8 jetons plus tard : il apprend à anticiper la suite, pas seulement
+  le prochain mot. C'est une idée inspirée des architectures JEPA ; son effet reste à mesurer.
+- **Notre propre tokenizer.** Des morceaux de mots (BPE) appris sur notre corpus, à la place d'un
+  jeton par caractère. Il est écrit dans `jaris/tokenizer.py`, sans bibliothèque externe.
+- **De vraies données.** Des conversations en français (`angeluriot/french_instruct`, licence MIT),
+  Wikipédia en français, et le mini-Python de la version 1. Environ 70 % des réponses des
+  conversations ont été écrites par des chatbots comme ChatGPT ; `python -m jaris.corpus --humain`
+  garde seulement celles écrites par des humains.
+- **Une mémoire de la conversation.** Jaris relit les messages précédents.
+
+| `--taille` | Paramètres | Carte graphique |
+|---|---|---|
+| `petit` | 21 millions | 4 Go |
+| `moyen` | 47 millions | 6 à 8 Go |
+| `grand` | 98 millions | 10 à 12 Go |
+| `tres_grand` | 219 millions | 16 à 24 Go |
+
+La partie « carte graphique » du code n'a pas pu être essayée ici, faute de carte graphique : seule
+la chaîne complète en petit, sur processeur, est testée.
+
+## Sans carte graphique
+
+Sur un processeur, on peut seulement entraîner un petit modèle sur le mini-Python, comme la
+version 1. Chaque entraînement crée la version suivante (`models/v2.pt`, puis `v3.pt`, …).
 
 ```bash
 python -m jaris.train --minutes 50
 ```
-
-Ensuite, on la note (voir plus bas) :
-
-```bash
-python -m jaris.evaluate
-```
-
-```bash
-python -m jaris.official
-```
-
-Puis on met à jour le carnet des versions (`versions/index.html`). Ce qui a changé s'écrit à la main
-dans `versions/notes.json`.
-
-```bash
-python -m jaris.versions
-```
-
-L'entraînement fabrique ses exemples tout seul : il invente des programmes, les exécute pour de
-vrai, et le modèle apprend à deviner la suite. `--reprendre models/v1.pt` repart d'une version
-existante.
-
-| `--taille` | Paramètres | Pour |
-|---|---|---|
-| `mini` (par défaut) | 2,7 millions | un processeur |
-| `petit` | 14 millions | une carte graphique |
-| `moyen` | 85 millions | une carte graphique, plusieurs heures |
-
-Seule la taille `mini` a été entraînée et testée.
 
 ## Les fichiers
 
 | Fichier | Rôle |
 |---|---|
 | `jaris/world.py` | le mini-Python : exécute un programme pas à pas, invente des programmes |
-| `jaris/data.py` | les exemples : exécutions, demandes de programmes, phrases en français |
-| `jaris/tokenizer.py` | transforme le texte en jetons (un par caractère) |
-| `jaris/model.py` | le réseau de neurones (un transformer) |
-| `jaris/train.py` | l'entraînement |
+| `jaris/data.py` | les exemples du mini-Python : exécutions, demandes de programmes, phrases |
+| `jaris/corpus.py` | le corpus de la version 2 : conversations, Wikipédia, mini-Python |
+| `jaris/tokenizer.py` | transforme le texte en jetons (caractères en v1, morceaux de mots ensuite) |
+| `jaris/model.py` | le réseau de neurones (un transformer à deux têtes) |
+| `jaris/train.py`, `jaris/pc.py` | l'entraînement, et le diagnostic de ton PC |
 | `jaris/evaluate.py`, `jaris/controle.json` | la note, sur 600 exemples jamais vus |
 | `jaris/official.py` | l'examen officiel (lm-evaluation-harness) |
 | `jaris/versions.py`, `versions/` | le carnet des versions, avec Jaris qui tourne dans la page (`versions/jaris.js`) |
@@ -77,13 +119,13 @@ Seule la taille `mini` a été entraînée et testée.
 | `chat.py`, `web/` | la page de discussion |
 | `tests/` | `python -m pytest -q` |
 
-## Ce que Jaris ne sait pas faire
+## Les limites de la version 1
 
 - Son Python est minuscule : nombres entiers jusqu'à 999, textes, listes, `for`, `while`, `if`,
   `print`, `len`, `append`. Pas de fonctions, pas de `import`.
-- Il connaît une trentaine de sortes de demandes. Hors de ça, il répond qu'il ne sait pas, ou il
-  se trompe.
-- Il répond à un message à la fois, sans mémoire de la discussion.
+- Elle connaît une trentaine de sortes de demandes. Hors de ça, elle répond qu'elle ne sait pas, ou
+  elle se trompe.
+- Elle répond à un message à la fois, sans mémoire de la discussion.
 
 ## Noter une version
 

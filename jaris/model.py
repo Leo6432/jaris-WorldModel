@@ -1,16 +1,24 @@
-"""Le cerveau de Jaris : un petit transformer, vide au départ (poids tirés au hasard).
+"""Le cerveau de Jaris : un transformer, vide au départ (poids tirés au hasard).
 
-Il lit une suite de jetons et devine le suivant. C'est tout : parler, coder et imaginer
-l'exécution d'un programme, c'est toujours « deviner la suite ».
+Il lit une suite de jetons et devine le suivant. Parler, coder et imaginer l'exécution d'un
+programme, c'est toujours « deviner la suite ».
+
+Depuis la version 2, il a une deuxième tête, celle du world model : à chaque jeton, il doit aussi
+deviner dans quel état il sera lui-même quelques jetons plus tard (`horizon`). Il n'apprend donc pas
+seulement le mot suivant, mais aussi à anticiper où va la suite.
 """
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-SIZES = {                                   # dim, couches, têtes, contexte
-    "mini": (192, 6, 6, 640),               # 2,7 millions de paramètres : s'entraîne sur un processeur
-    "petit": (384, 8, 6, 1024),             # 14 millions : pour une carte graphique
-    "moyen": (768, 12, 12, 2048),           # 85 millions : carte graphique, plusieurs heures
+from . import tokenizer as tok
+
+SIZES = {                                   # dim, couches, têtes, contexte    (paramètres avec 16 384 jetons)
+    "mini": (192, 6, 6, 640),               # 3 millions : s'entraîne sur un processeur (version 1)
+    "petit": (384, 8, 6, 1024),             # 21 millions : petite carte graphique (4 Go)
+    "moyen": (512, 12, 8, 1024),            # 47 millions : carte graphique de 6 à 8 Go
+    "grand": (768, 12, 12, 1024),           # 98 millions : carte graphique de 10 à 12 Go
+    "tres_grand": (1024, 16, 16, 1024),     # 219 millions : carte graphique de 16 à 24 Go
 }
 
 
@@ -18,7 +26,7 @@ def rotate(x, turn):
     """Position des jetons : on tourne chaque paire de nombres d'un angle qui dépend de la place."""
     a, b = x[..., ::2], x[..., 1::2]
     cos, sin = turn
-    return torch.stack([a * cos - b * sin, a * sin + b * cos], -1).flatten(-2)
+    return torch.stack([a * cos - b * sin, a * sin + b * cos], -1).flatten(-2).to(x.dtype)
 
 
 class Block(nn.Module):
@@ -44,9 +52,11 @@ class Block(nn.Module):
 
 
 class Jaris(nn.Module):
-    def __init__(self, vocab, dim, layers, heads, context):
+    def __init__(self, vocab, dim, layers, heads, context, horizon=0):
         super().__init__()
-        self.config = dict(vocab=vocab, dim=dim, layers=layers, heads=heads, context=context)
+        self.config = dict(vocab=vocab, dim=dim, layers=layers, heads=heads, context=context, horizon=horizon)
+        if horizon:                                   # la tête du world model : état actuel -> état futur
+            self.world = nn.Sequential(nn.Linear(dim, dim), nn.GELU(), nn.Linear(dim, dim))
         self.embed = nn.Embedding(vocab, dim)
         self.blocks = nn.ModuleList(Block(dim, heads) for _ in range(layers))
         self.norm = nn.RMSNorm(dim)
@@ -60,24 +70,45 @@ class Jaris(nn.Module):
             nn.init.zeros_(b.mix.weight)
             nn.init.zeros_(b.down.weight)
 
-    def forward(self, ids, past=None):
-        """ids [B,T] -> scores du jeton suivant [B,T,vocab], et la mémoire pour continuer à écrire."""
+    def forward(self, ids, past=None, state=False):
+        """ids [B,T] -> scores du jeton suivant [B,T,vocab], et la mémoire pour continuer à écrire.
+
+        Avec state=True, renvoie aussi l'état interne à chaque jeton (pour la tête du world model).
+        """
         start = past[0][0].shape[2] if past else 0
         turn = self.turn[:, start:start + ids.shape[1]]
         x, memory = self.embed(ids), []
         for i, block in enumerate(self.blocks):
             x, kv = block(x, turn, past[i] if past else None)
             memory.append(kv)
-        return self.norm(x) @ self.embed.weight.T, memory
+        x = self.norm(x)
+        scores = x @ self.embed.weight.T
+        return (scores, memory, x) if state else (scores, memory)
+
+    def foresight(self, x):
+        """L'erreur du world model : depuis l'état au jeton t, deviner l'état au jeton t + horizon.
+
+        0 = il devine parfaitement la direction de son état futur, 1 = il ne devine rien.
+        """
+        k = self.config["horizon"]
+        guess, future = self.world(x[:, :-k]), x[:, k:].detach()
+        return 1 - F.cosine_similarity(guess.float(), future.float(), dim=-1).mean()
 
     @torch.no_grad()
-    def write(self, ids, stop, temperature=0.):
-        """Écrit la suite de `ids`, un jeton à la fois, jusqu'à `stop` ou la fin du contexte."""
+    def write(self, ids, stop, temperature=0., top=40):
+        """Écrit la suite de `ids`, un jeton à la fois, jusqu'à `stop` ou la fin du contexte.
+
+        temperature = 0 : toujours le jeton le plus probable. Sinon, tirage au sort parmi les `top` meilleurs.
+        """
         x, past = torch.tensor([ids], device=self.embed.weight.device), None
         for _ in range(self.config["context"] - len(ids)):
             scores, past = self(x, past)
-            scores = scores[0, -1]
-            nxt = int(torch.multinomial((scores / temperature).softmax(-1), 1)) if temperature else int(scores.argmax())
+            scores = scores[0, -1].float()
+            if temperature:
+                best = scores.topk(min(top, len(scores)))
+                nxt = int(best.indices[torch.multinomial((best.values / temperature).softmax(-1), 1)])
+            else:
+                nxt = int(scores.argmax())
             if nxt == stop:
                 return
             yield nxt
@@ -85,7 +116,9 @@ class Jaris(nn.Module):
 
 
 def load(path, device="cpu"):
+    """Charge un modèle sauvegardé, et choisit son tokenizer."""
     ck = torch.load(path, map_location=device, weights_only=True)
+    tok.use(ck.get("tokenizer"))
     model = Jaris(**ck["config"]).to(device)
     model.load_state_dict(ck["model"])
     return model.eval(), ck

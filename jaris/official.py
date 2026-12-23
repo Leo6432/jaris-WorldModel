@@ -70,9 +70,9 @@ def answer(job):
     limit = min(int(opts.get("max_gen_toks", 256)), MODEL.config["context"] // 4)
     hot = float(opts.get("temperature") or 0) if opts.get("do_sample") else 0.
     torch.manual_seed(i)                              # chaque essai d'une même question tire au sort différemment
-    text = ""
+    text, writer = "", tok.Writer()
     for n, t in enumerate(MODEL.write(prompt(context, limit), stop=tok.END, temperature=hot)):
-        text += tok.piece(t)
+        text += writer.feed(t)
         if n + 1 >= limit or any(u in text for u in until):
             break
     for u in until:

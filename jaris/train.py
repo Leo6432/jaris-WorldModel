@@ -1,25 +1,35 @@
-"""Entraîne Jaris à partir de zéro.
+"""Entraîne Jaris à partir de zéro : ses poids sont tirés au hasard au départ.
 
-    python -m jaris.train --minutes 50                  sur un processeur
-    python -m jaris.train --taille petit --minutes 180  avec une carte graphique
+Depuis la version 2 : sur un vrai corpus (conversations, textes, mini-Python), de préférence avec une carte graphique.
+
+    python -m jaris.corpus --taille moyen
+    python -m jaris.train --donnees data/corpus --heures 12
+    python -m jaris.train --reprendre models/v2.pt            continuer après une coupure
+
+Version 1 : sur le mini-Python seul, sur un processeur.
+
+    python -m jaris.train --minutes 50
 
 Chaque entraînement crée une nouvelle version : models/v1.pt, puis v2.pt, …
-
-Le modèle démarre avec des poids tirés au hasard. Il apprend en devinant la suite de
-millions d'exemples fabriqués par jaris/data.py.
 """
 import argparse
+import contextlib
+import json
 import math
 import random
 import time
 from pathlib import Path
 
+import numpy as np
 import torch
 import torch.nn.functional as F
 
 from . import data, tokenizer as tok
 from .model import SIZES, Jaris, load
+from .pc import advise
 from .versions import following
+
+RATES = {"mini": 2e-3, "petit": 1e-3, "moyen": 8e-4, "grand": 6e-4, "tres_grand": 4e-4}      # vitesse d'apprentissage
 
 
 def collate(group, device):
@@ -84,17 +94,158 @@ def score(model, samples, device="cpu", budget=12000):
     return {k: dict(exemples=n, exact=round(e / n, 4), jetons=round(a / b, 4)) for k, (n, e, a, b) in out.items()}
 
 
+class Corpus:
+    """Le corpus en jetons, lu directement sur le disque (il n'a pas besoin de tenir en mémoire)."""
+
+    def __init__(self, folder, context, device):
+        self.parts = {k: np.memmap(Path(folder) / f"{k}.bin", np.uint16, "r") for k in ("train", "val")}
+        self.context, self.device = context, device
+
+    def batch(self, n, rng, part="train"):
+        d = self.parts[part]
+        starts = rng.integers(0, len(d) - self.context - 1, n)
+        x = torch.from_numpy(np.stack([d[i:i + self.context + 1] for i in starts]).astype(np.int64))
+        return x[:, :-1].to(self.device, non_blocking=True), x[:, 1:].to(self.device, non_blocking=True)
+
+
+def duration(minutes):
+    return f"{minutes / 60:.1f} h" if minutes > 90 else f"{minutes:.0f} min"
+
+
+def speak(model, text, limit=60):
+    """Un petit essai de conversation, pour voir où en est le modèle."""
+    ids = model.write(tok.dialog(text), stop=tok.END, temperature=.7)
+    return tok.decode([i for _, i in zip(range(limit), ids)]).replace("\n", " ")
+
+
+def train_corpus(a):
+    """Depuis la version 2 : apprendre à deviner la suite d'un vrai corpus, plus l'état futur (world model)."""
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    if a.reprendre:
+        model, ck = load(a.reprendre, device)
+        rest = torch.load(Path(a.reprendre).with_suffix(".suite.pt"), map_location=device, weights_only=True)
+        a.out, a.donnees, size, done0 = a.reprendre, a.donnees or rest["donnees"], ck["taille"], rest
+        total = (a.heures * 60 if a.heures else a.minutes) or rest["prevu"]
+    else:
+        tok.use((Path(a.donnees) / "tokenizer.json").read_text(encoding="utf-8"))
+        size = a.taille or advise()[0]
+        dim, layers, heads, context = SIZES[size]
+        model, done0 = Jaris(tok.VOCAB, dim, layers, heads, context, horizon=a.horizon).to(device), None
+        total = a.heures * 60 if a.heures else a.minutes or 45
+    model.train()
+    context = model.config["context"]
+    corpus = Corpus(a.donnees, context, device)
+    info = json.loads((Path(a.donnees) / "info.json").read_text(encoding="utf-8"))
+    seqs = a.sequences or (done0 or {}).get("sequences") or advise(size)[1]
+    params = sum(p.numel() for p in model.parameters())
+    print(f"Jaris « {size} » : {params / 1e6:.1f} millions de paramètres, sur {device}. Corpus : {info['jetons'] / 1e6:.0f} "
+          f"millions de jetons. Durée prévue : {duration(total)}. Fichier : {a.out}", flush=True)
+
+    fast = device == "cuda"
+    half = torch.bfloat16 if fast and torch.cuda.is_bf16_supported() else torch.float16
+    cast = (lambda: torch.autocast("cuda", dtype=half)) if fast else contextlib.nullcontext
+    scaler = torch.amp.GradScaler(enabled=fast and half == torch.float16)
+    if fast:
+        torch.backends.cuda.matmul.allow_tf32 = torch.backends.cudnn.allow_tf32 = True
+    opt = torch.optim.AdamW([dict(params=[p for p in model.parameters() if p.ndim > 1], weight_decay=.1),
+                             dict(params=[p for p in model.parameters() if p.ndim <= 1], weight_decay=0)],
+                            lr=RATES[size], betas=(.9, .95), fused=fast)
+    before = dict(minutes=0, jetons=0, etapes=0)
+    if done0:
+        opt.load_state_dict(done0["opt"])
+        before = {k: done0[k] for k in before}
+    rng, test = np.random.default_rng(a.seed + before["etapes"]), data.held_out()
+    start = last = saved = time.time()
+    step, seen, log = before["etapes"], before["jetons"], []
+
+    @torch.no_grad()
+    def check():
+        """Erreur sur des textes jamais vus, contrôle maison, et un essai de conversation."""
+        model.eval()
+        fixed = np.random.default_rng(0)
+        with cast():
+            loss = sum(F.cross_entropy(model(x)[0].flatten(0, 1).float(), y.flatten()).item()
+                       for x, y in (corpus.batch(min(seqs, 8), fixed, "val") for _ in range(12))) / 12
+            note = score(model, test, device)
+        said = speak(model, "Bonjour ! Comment vas-tu ?")
+        model.train()
+        return dict(erreur_textes_jamais_vus=round(loss, 4), **note), said
+
+    def save():
+        minutes = round(before["minutes"] + (time.time() - start) / 60, 1)
+        note, said = check()
+        print(f"      contrôle : erreur {note['erreur_textes_jamais_vus']:.3f} | " + "  ".join(
+            f"{k} {v['exact']:.0%}" for k, v in note.items() if isinstance(v, dict)) + f"\n      « Bonjour ! Comment vas-tu ? » -> {said}", flush=True)
+        torch.save(dict(model=model.state_dict(), config=model.config, tokenizer=tok.NOW.spec, taille=size, note=note,
+                        minutes=minutes, jetons=seen, exemples=None, corpus=info), a.out)
+        torch.save(dict(opt=opt.state_dict(), minutes=minutes, jetons=seen, etapes=step, sequences=seqs, prevu=total,
+                        donnees=str(a.donnees)), Path(a.out).with_suffix(".suite.pt"))
+
+    try:
+        while (done := (before["minutes"] + (time.time() - start) / 60) / total) < 1:
+            for g in opt.param_groups:
+                g["lr"] = RATES[size] * min(1, (step + 1) / 400) * (.05 + .95 * .5 * (1 + math.cos(math.pi * done)))
+            try:
+                x, y = corpus.batch(seqs, rng)
+                with cast():
+                    scores, _, state = model(x, state=True)
+                    words = F.cross_entropy(scores.flatten(0, 1).float(), y.flatten())
+                    world = model.foresight(state) if model.config["horizon"] else words.new_zeros(())
+                    loss = words + a.monde * world
+                opt.zero_grad(set_to_none=True)
+                scaler.scale(loss).backward()
+                scaler.unscale_(opt)
+                torch.nn.utils.clip_grad_norm_(model.parameters(), 1.)
+                scaler.step(opt)
+                scaler.update()
+            except torch.cuda.OutOfMemoryError:              # la carte graphique est pleine : on réduit et on continue
+                if seqs == 1:
+                    raise
+                seqs = max(1, seqs // 2)
+                opt.zero_grad(set_to_none=True)
+                torch.cuda.empty_cache()
+                print(f"      mémoire de la carte graphique pleine : je passe à {seqs} séquences par étape", flush=True)
+                continue
+            step, seen = step + 1, seen + x.numel()
+            log.append((words.item(), world.item(), x.numel()))
+            if step % a.journal == 0:
+                now = time.time()
+                left = total * (1 - done)
+                print(f"{before['minutes'] + (now - start) / 60:7.1f} min  étape {step:6d}  erreur {sum(l[0] for l in log) / len(log):.3f}  "
+                      f"monde {sum(l[1] for l in log) / len(log):.3f}  {sum(l[2] for l in log) / (now - last):,.0f} jetons/s  "
+                      f"reste {duration(left)}", flush=True)
+                log, last = [], now
+            if time.time() - saved > a.sauver * 60:
+                save()
+                saved = time.time()
+    except KeyboardInterrupt:
+        print("Arrêt demandé : je sauvegarde. Pour continuer plus tard : python -m jaris.train --reprendre", a.out, flush=True)
+    save()
+    print(f"Sauvegardé dans {a.out} : {step} étapes, {seen / 1e6:.1f} millions de jetons lus.", flush=True)
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--taille", choices=SIZES, default="mini")
-    ap.add_argument("--minutes", type=float, default=45)
-    ap.add_argument("--lot", type=int, default=5000, help="jetons par étape")
-    ap.add_argument("--lr", type=float, default=2e-3)
+    ap.add_argument("--donnees", help="dossier du corpus (python -m jaris.corpus). Sans lui : version 1, mini-Python seul")
+    ap.add_argument("--taille", choices=SIZES, help="par défaut : choisie d'après ta carte graphique")
+    ap.add_argument("--heures", type=float)
+    ap.add_argument("--minutes", type=float)
+    ap.add_argument("--sequences", type=int, help="textes lus à chaque étape (par défaut : d'après ta carte graphique)")
+    ap.add_argument("--horizon", type=int, default=8, help="world model : à combien de jetons d'avance il doit deviner son état")
+    ap.add_argument("--monde", type=float, default=.2, help="importance de la tête world model dans l'apprentissage")
+    ap.add_argument("--sauver", type=float, default=15, help="sauvegarde toutes les … minutes")
+    ap.add_argument("--journal", type=int, default=50, help="une ligne de journal toutes les … étapes")
+    ap.add_argument("--lot", type=int, default=5000, help="version 1 : jetons par étape")
+    ap.add_argument("--lr", type=float, default=2e-3, help="version 1 : vitesse d'apprentissage")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--out", help="fichier du modèle (par défaut : la version suivante, models/v2.pt par exemple)")
     ap.add_argument("--reprendre", help="continuer l'entraînement d'un modèle déjà sauvegardé")
     a = ap.parse_args()
     a.out = a.out or str(following())
+    Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+    if a.donnees or (a.reprendre and Path(a.reprendre).with_suffix(".suite.pt").exists()):
+        return train_corpus(a)
+    a.taille, a.minutes = a.taille or "mini", a.minutes or (a.heures or .75) * 60
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     torch.manual_seed(a.seed)
@@ -114,7 +265,6 @@ def main():
     opt = torch.optim.AdamW([dict(params=[p for p in model.parameters() if p.ndim > 1], weight_decay=.05),
                              dict(params=[p for p in model.parameters() if p.ndim <= 1], weight_decay=0)],
                             lr=a.lr, betas=(.9, .95))
-    Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     start = last = time.time()
     step = seen = 0
     log = []

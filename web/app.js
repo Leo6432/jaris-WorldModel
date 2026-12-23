@@ -19,7 +19,8 @@ async function ask(text) {
   chat.msgs.push(mine, m); add(mine); add(m);
   busy = new AbortController(); buttons(); showList(); follow = true; scroll();
   try {
-    const r = await fetch('/api/chat', { method: 'POST', body: JSON.stringify({ message: mine.text }), signal: busy.signal });
+    const messages = chat.msgs.slice(0, -1).map(x => ({ role: x.role === 'user' ? 'toi' : 'jaris', text: x.text || '…' }));
+    const r = await fetch('/api/chat', { method: 'POST', body: JSON.stringify({ messages }), signal: busy.signal });
     const read = r.body.pipeThrough(new TextDecoderStream()).getReader(); let rest = '';
     for (;;) {
       const { done, value } = await read.read(); if (done) break;
@@ -110,7 +111,9 @@ $('form').onsubmit = e => { e.preventDefault(); if (busy) return busy.abort(); c
 (async function state() {
   try {
     const s = await (await fetch('/api/etat')).json();
-    $('state').textContent = `Jaris ${s.version}, créé de zéro : ${(s.parametres / 1e6).toFixed(1).replace('.', ',')} millions de paramètres, ${String(s.minutes).replace('.', ',')} min d’entraînement sur ${s.exemples.toLocaleString('fr-FR')} exemples.`;
+    const seen = s.jetons ? `${(s.jetons / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 0 })} millions de jetons lus` : `${s.exemples.toLocaleString('fr-FR')} exemples`;
+    $('state').textContent = `Jaris ${s.version}, créé de zéro : ${(s.parametres / 1e6).toFixed(1).replace('.', ',')} millions de paramètres, ${String(s.minutes).replace('.', ',')} min d’entraînement, ${seen}.`;
+    $('memory').hidden = !!s.memoire;
   } catch { $('state').textContent = 'Jaris ne tourne plus : relance chat.py'; }
   setTimeout(state, 15000);
 })();

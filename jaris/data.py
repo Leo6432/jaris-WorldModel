@@ -292,8 +292,15 @@ def to_ids(s):
     start = len(ids)
     ids += tok.encode(s["answer"])
     if s["answer_code"]:
-        ids += [tok.CODE] + tok.encode_code(s["answer_code"]) + [tok.CODE_END]
+        ids += tok.block(s["answer_code"])
     return ids + [tok.END], start
+
+
+def to_text(s):
+    """Le même exemple, écrit en texte avec ses marques, pour le corpus de la version 2."""
+    code = f"\n```python\n{tok.numbered(s['code'])}\n```" if s["code"] else ""
+    answer = tok.plain(s["answer"]) + (f"\n```python\n{s['answer_code']}\n```" if s["answer_code"] else "")
+    return f"<toi>{tok.plain(s['question'])}{code}<jaris>{answer}<fin>"
 
 
 def held_out():

@@ -32,6 +32,8 @@ def export(path):
     """Écrit les poids d'une version pour le navigateur (versions/v1.bin), dans l'ordre lu par versions/jaris.js."""
     import torch
     ck = torch.load(path, map_location="cpu", weights_only=True)
+    if ck.get("tokenizer"):                          # la page ne sait faire tourner que le tokenizer de la version 1
+        return None
     w, names = ck["model"], ["embed.weight"]
     for i in range(ck["config"]["layers"]):
         names += [f"blocks.{i}.{n}.weight" for n in ("norm1", "norm2", "qkv", "mix", "up", "down")]
@@ -48,8 +50,11 @@ def main():
         exam = f.with_suffix(".officiel.json")                        # l'examen officiel, s'il a été passé
         versions.append(dict(json.loads(f.read_text(encoding="utf-8")), version=number(f), **notes.get(str(number(f)), {}),
                              examen=json.loads(exam.read_text(encoding="utf-8")) if exam.exists() else None))
-    versions[-1]["poids"] = export(MODELS / f"v{versions[-1]['version']}.pt")       # pour essayer Jaris dans la page
-    versions[-1]["poids_octets"] = (PAGE / versions[-1]["poids"]).stat().st_size
+    for v in reversed(versions):                    # pour essayer Jaris dans la page : la dernière version assez petite
+        model = MODELS / f"v{v['version']}.pt"
+        if model.exists() and (name := export(model)):
+            v["poids"], v["poids_octets"] = name, (PAGE / name).stat().st_size
+            break
     if not versions:
         raise SystemExit("Aucune version notée. Lance d'abord : python -m jaris.evaluate")
     data = json.dumps(versions, ensure_ascii=False).replace("</", "<\\/")

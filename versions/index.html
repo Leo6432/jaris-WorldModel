@@ -135,6 +135,7 @@ if (shown.rate) $('miss').innerHTML = example(shown.rate, false); else $('s-miss
 const IDEAS = ['Écris un programme qui affiche la table de 7', 'Écris le mot robot à l’envers', 'Que va afficher ce programme ?\nx = 4\nwhile x < 20:\n    x = x * 2\nprint(x)', 'Qui es-tu ?'];
 const state = { draft: '', talks: [] };            // gardé si la page est mise à jour pendant qu'on l'utilise
 let net = null, busy = false, stop = false;
+const play = V.findLast(v => v.poids);           // la version qui tourne dans la page
 const mb = n => (n / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
 function talk(t) {                                 // un échange : le message, la réponse, et ce que Jaris imagine
   const w = t.world, said = (t.text ?? '').split('\n```python\n');
@@ -152,12 +153,12 @@ function drawLog() {
 }
 async function wake() {                            // télécharge les poids du réseau, une seule fois
   if (net) return;
-  const r = await fetch(last.poids);
+  const r = await fetch(play.poids);
   if (!r.ok) throw new Error('poids introuvables');
-  const total = last.poids_octets, reader = r.body.getReader(), parts = []; let got = 0;
+  const total = play.poids_octets, reader = r.body.getReader(), parts = []; let got = 0;
   for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; $('labstate').textContent = `Jaris arrive : ${mb(got)} Mo sur ${mb(total)}`; }
   const all = new Uint8Array(got); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; }
-  net = new Jaris.Net(all.buffer, last.config);
+  net = new Jaris.Net(all.buffer, play.config);
   $('labstate').textContent = '';
 }
 async function send(text) {
@@ -185,7 +186,9 @@ $('msg').oninput = () => { state.draft = $('msg').value; };
 $('msg').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('ask').requestSubmit(); } };
 const boot = d => { state.draft = d.draft ?? ''; state.talks = (d.talks ?? []).map(t => ({ ...t, wait: '' })); $('msg').value = state.draft; drawLog(); };
 window.claude?.hot?.snapshot?.(() => state);
-if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data ?? {});
+if (!play) document.querySelector('.lab').remove();
+else if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data ?? {});
+if (play && play !== last) $('labstate').textContent = `Ici, tu parles à la version ${play.version} : les suivantes sont trop grosses pour tourner dans une page.`;
 
 $('figures').innerHTML = [
   ...(ex ? [['Examen officiel', `${pts(ex.modele_seul.points)} / ${ex.modele_seul.sur}`]] : []),

@@ -4,3 +4,4 @@ venv/
 .venv/
 data/
 versions/*.bin
+models/*.pt\n!models/v1.pt\n

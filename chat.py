@@ -9,6 +9,7 @@ ligne par ligne ce qu'il va faire, puis le vrai Python le lance pour vérifier.
 import argparse
 import ast
 import json
+import re
 import subprocess
 import sys
 import threading
@@ -16,6 +17,8 @@ import webbrowser
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+import torch
 
 from jaris import tokenizer as tok
 from jaris.model import load
@@ -78,34 +81,44 @@ def really_run(code):
 
 class Brain:
     def __init__(self, path):
-        self.model, self.info = load(path)
+        self.model, self.info = load(path, "cuda" if torch.cuda.is_available() else "cpu")
         self.name = Path(path).stem
+        self.memory = tok.NOW.words                 # depuis la version 2, Jaris se souvient de la conversation
         self.lock = threading.Lock()
         self.size = sum(p.numel() for p in self.model.parameters())
 
-    def write(self, ids):
+    def write(self, ids, temperature=0.):
         """Les morceaux de texte que le modèle écrit après `ids`."""
+        writer = tok.Writer()
         with self.lock:
-            for i in self.model.write(ids, stop=tok.END):
-                yield i
+            for i in self.model.write(ids, stop=tok.END, temperature=temperature):
+                if text := writer.feed(i):
+                    yield text
 
-    def reply(self, text):
-        """Répond à un message. Renvoie des événements (sorte, contenu) au fur et à mesure."""
-        question, code = find_code(text)
+    def reply(self, turns):
+        """Répond à une conversation [("toi", texte), ("jaris", texte), …]. Renvoie des événements (sorte, contenu)."""
+        question, code = find_code(turns[-1][1])
         if code is None:
-            ids = tok.dialog(question)
-            if len(ids) > self.model.config["context"] - 40:
+            context = self.model.config["context"]
+            ids = tok.talk(turns, max(context // 2, context - 300)) if self.memory else tok.dialog(question)   # place pour répondre
+            if len(ids) > context - 40:
                 yield "note", "Ton message est trop long pour moi."
                 return
-            out = []
-            for i in self.write(ids):
-                out.append(i)
-                yield "texte", tok.piece(i)
-            if tok.CODE not in out:
+            said = ""
+            for text in self.write(ids, .7 if self.memory else 0.):
+                said += text
+                yield "texte", text
+            found = re.search(r"```python\n(.*?)(?:\n```|$)", said, re.S)
+            if not found:
                 return
-            body = out[out.index(tok.CODE) + 1:]
-            code = tok.decode(body[:body.index(tok.CODE_END)] if tok.CODE_END in body else body)
-            question = ""
+            code, question = found.group(1), ""
+            if self.memory:                         # une vraie réponse peut contenir n'importe quel Python :
+                try:                                # Jaris n'imagine que ce qui tient dans son mini-Python
+                    if not harmless(canon(code)):
+                        return
+                    trace(canon(code))
+                except Unknown:
+                    return
         yield from self.imagine(code, question)
 
     def imagine(self, code, question=""):
@@ -126,9 +139,9 @@ class Brain:
             return
         yield "monde", code
         thought = ""
-        for i in self.write(ids):
-            thought += tok.piece(i)
-            yield "trace", tok.piece(i)
+        for text in self.write(ids):
+            thought += text
+            yield "trace", text
         steps, _, guess = thought.partition("\nSortie :\n")
         real, error = really_run(code)
         verdict = "erreur" if error else "juste" if guess == real else "surprise"
@@ -167,7 +180,8 @@ def make_handler(brain, port):
             if not self.allowed():
                 return
             if self.path == "/api/etat":
-                return self.send(200, dict(version=brain.name, parametres=brain.size, exemples=brain.info.get("exemples"),
+                return self.send(200, dict(version=brain.name, parametres=brain.size, memoire=brain.memory,
+                                           jetons=brain.info.get("jetons"), exemples=brain.info.get("exemples"),
                                            minutes=brain.info.get("minutes"), note=brain.info.get("note")))
             f = (WEB / (self.path.split("?")[0].lstrip("/") or "index.html")).resolve()
             if f.is_relative_to(WEB.resolve()) and f.is_file() and f.suffix in TYPES:
@@ -177,9 +191,11 @@ def make_handler(brain, port):
         def do_POST(self):
             if not self.allowed():
                 return
-            try:
-                text = str(json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))["message"])
-            except (ValueError, KeyError, TypeError):
+            try:                                    # {"message": "…"} ou {"messages": [{"role": "toi", "text": "…"}, …]}
+                q = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
+                turns = [(str(m["role"]), str(m["text"])) for m in q["messages"]] if "messages" in q else [("toi", str(q["message"]))]
+                assert turns and turns[-1][0] == "toi" and all(who in ("toi", "jaris") for who, _ in turns)
+            except (ValueError, KeyError, TypeError, AssertionError):
                 return self.send(400, dict(erreur="message manquant"))
             if self.path != "/api/chat":
                 return self.send(404, dict(erreur="introuvable"))
@@ -187,7 +203,7 @@ def make_handler(brain, port):
             self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
-            events = brain.reply(text)
+            events = brain.reply(turns)
             try:                                    # une ligne JSON par événement
                 for event in events:
                     self.wfile.write(json.dumps(event, ensure_ascii=False).encode() + b"\n")

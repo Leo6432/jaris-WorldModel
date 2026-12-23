@@ -92,7 +92,7 @@ def test_same_network_as_pytorch(tmp_path, monkeypatch):
     brain = chat.Brain(latest())
     monkeypatch.setattr(chat, "MEMORY", tmp_path / "data" / "experiences.jsonl")
     for m, js in zip(messages, got["replies"]):
-        py = [list(e) for e in brain.reply(m)]
+        py = [list(e) for e in brain.reply([("toi", m)])]
         assert [e for e in js if e[0] != "verdict"] == [e for e in py if e[0] != "verdict"], m
         if py[-1][0] == "verdict":
             for key in ("verdict", "imagine", "reel", "vraie_trace"):

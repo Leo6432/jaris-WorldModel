@@ -170,3 +170,7 @@ def test_chat_server(server):
     events = [json.loads(l) for l in call(server, "POST", "/api/chat", dict(message="```python\nimport os\n```"))[1].splitlines()]
     assert [e[0] for e in events] == ["note"]
     assert {json.loads(l)[0] for l in call(server, "POST", "/api/chat", dict(message="Salut"))[1].splitlines()} <= {"texte", "note"}
+    talk = dict(messages=[dict(role="toi", text="Salut"), dict(role="jaris", text="Bonjour"), dict(role="toi", text="Ça va ?")])
+    assert call(server, "POST", "/api/chat", talk)[0] == 200
+    assert call(server, "POST", "/api/chat", dict(messages=[dict(role="jaris", text="Bonjour")]))[0] == 400
+    assert json.loads(call(server, "GET", "/api/etat")[1])["memoire"] is False
