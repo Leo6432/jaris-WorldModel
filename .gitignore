@@ -2,6 +2,4 @@ __pycache__/
 .pytest_cache/
 venv/
 .venv/
-runs/
-*.pt
-!models/*.pt
+data/
