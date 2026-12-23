@@ -10,6 +10,7 @@ seulement le mot suivant, mais aussi à anticiper où va la suite.
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from torch.utils.checkpoint import checkpoint
 
 from . import tokenizer as tok
 
@@ -55,6 +56,7 @@ class Jaris(nn.Module):
     def __init__(self, vocab, dim, layers, heads, context, horizon=0):
         super().__init__()
         self.config = dict(vocab=vocab, dim=dim, layers=layers, heads=heads, context=context, horizon=horizon)
+        self.thrifty = False                          # True : entraîner avec moins de mémoire, un peu plus lentement
         if horizon:                                   # la tête du world model : état actuel -> état futur
             self.world = nn.Sequential(nn.Linear(dim, dim), nn.GELU(), nn.Linear(dim, dim))
         self.embed = nn.Embedding(vocab, dim)
@@ -79,6 +81,10 @@ class Jaris(nn.Module):
         turn = self.turn[:, start:start + ids.shape[1]]
         x, memory = self.embed(ids), []
         for i, block in enumerate(self.blocks):
+            if self.thrifty and self.training and past is None:
+                # Économe : on ne garde pas les calculs de cette couche, on les refera au moment de la corriger.
+                x = checkpoint(lambda x, block=block: block(x, turn)[0], x, use_reentrant=False)
+                continue
             x, kv = block(x, turn, past[i] if past else None)
             memory.append(kv)
         x = self.norm(x)

@@ -54,5 +54,15 @@
    "15": 4.0301,
    "16": 4.0365
   }
+ },
+ "optimiseur_leger": {
+  "quoi": "Un PC seul entraîne le même petit modèle de zéro pendant 2000 étapes. Erreur à la fin sur des textes jamais vus.",
+  "limites": "Un seul réglage essayé pour AdamW, un seul tirage, modèle minuscule : à confirmer sur un vrai modèle.",
+  "erreur": {
+   "AdamW, vitesse 0,002": 4.4204,
+   "Adafactor, vitesse 0,03": 3.9204,
+   "Adafactor, vitesse 0,01": 4.5102,
+   "Adafactor, vitesse 0,003": 5.381
+  }
  }
 }

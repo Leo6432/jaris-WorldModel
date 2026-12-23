@@ -147,6 +147,22 @@ Ce que les essais ont montré, sur un modèle de 2 millions de paramètres déj�
   travail était perdu.
 - Ce sont de faux PC, un modèle minuscule et un seul tirage par essai : une tendance, pas une garantie.
 
+### Quelle taille ta carte peut-elle entraîner ?
+
+```bash
+python -m jaris.mesure
+```
+
+Ce test de quelques minutes essaie des modèles de 110 millions à 1 milliard de paramètres, avec
+trois façons d'entraîner, et s'arrête dès que la carte est pleine. Il n'a encore jamais tourné sur
+une vraie carte graphique : son résultat est justement ce qu'on cherche.
+
+| Façon | Ce qu'elle change |
+|---|---|
+| classique | comme la version 2 |
+| econome | refait les calculs intermédiaires au lieu de les garder en mémoire (un peu plus lent) |
+| leger | économe, avec en plus l'optimiseur Adafactor, qui prend deux fois moins de place |
+
 ## Les fichiers
 
 | Fichier | Rôle |
@@ -160,6 +176,7 @@ Ce que les essais ont montré, sur un modèle de 2 millions de paramètres déj�
 | `jaris/evaluate.py`, `jaris/controle.json` | la note, sur 600 exemples jamais vus |
 | `jaris/official.py` | l'examen officiel (lm-evaluation-harness) |
 | `jaris/commun.py`, `jaris/examen.py` | l'entraînement à plusieurs (cœur seulement) et l'examen à 4 niveaux |
+| `jaris/mesure.py` | mesure le plus gros modèle que ta carte graphique peut entraîner |
 | `jaris/versions.py`, `versions/` | le carnet des versions, avec Jaris qui tourne dans la page (`versions/jaris.js`) |
 | `models/` | les versions entraînées et leurs notes |
 | `chat.py`, `web/` | la page de discussion |
