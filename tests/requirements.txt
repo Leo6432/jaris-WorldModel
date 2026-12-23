@@ -1,2 +1,5 @@
 pytest
 lm-eval
+langdetect
+immutabledict
+rouge_score
