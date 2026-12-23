@@ -20,7 +20,7 @@ p{margin:0 auto 12px}.lead{max-width:1100px}.lead span{display:block;max-width:6
 .brand{font-weight:500;margin-bottom:0}
 .hero{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:22px}
 .card{background:#241420;color:#fbe9df;border-radius:16px;padding:14px 18px 16px}
-.card.light{background:var(--bg);color:var(--ink)}
+.card.light{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
 .card h3{font-size:15px;font-weight:500;opacity:.8;margin-bottom:8px}
 pre{margin:0;font:14px/1.6 ui-monospace,Consolas,Menlo,monospace;overflow-x:auto;white-space:pre}
 pre b{font-weight:400;opacity:.5;user-select:none}
@@ -31,32 +31,43 @@ mark{background:var(--mark);color:inherit;border-radius:4px;padding:0 3px}
 .figures div{border-top:3px solid var(--on);padding-top:10px}
 .figures dt{font-size:15px}.figures dd{margin:0;font:700 clamp(26px,4vw,42px)/1.1 Rubik,system-ui,sans-serif;font-variant-numeric:tabular-nums}
 .bars{display:grid;gap:14px}
-.bar{display:grid;grid-template-columns:minmax(0,19rem) minmax(0,1fr) 4.2rem;gap:6px 14px;align-items:center}
+.bar{display:grid;grid-template-columns:minmax(0,19rem) minmax(0,1fr) minmax(4.2rem,max-content);gap:6px 14px;align-items:center}
 .bar small{display:block;color:var(--dim);font-size:14px}
 .bar i{display:block;height:22px;border-radius:6px;background:var(--panel)}.bar i u{display:block;height:100%;border-radius:6px;background:var(--ink);min-width:3px}
 .bar.main i u{background:var(--coral)}
-.bar strong{font-size:22px;text-align:right;font-variant-numeric:tabular-nums}
+.bar strong{font-size:22px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar i{position:relative}.bar i s{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--bad)}
+.later{color:var(--dim);font-size:15px}
+table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:6px 10px 6px 0;border-bottom:1px solid var(--line)}th{font-weight:500;color:var(--dim)}td+td,th+th{text-align:right}
+details{margin-top:18px}summary{cursor:pointer;font-weight:500;min-height:44px;display:flex;align-items:center}.scroll{overflow-x:auto}
+.legend{color:var(--dim);font-size:15px;margin-top:14px}.legend s{display:inline-block;width:2px;height:14px;background:var(--bad);vertical-align:-2px;margin-right:6px}
 .alt{background:var(--panel)}.alt .bar i{background:var(--bg)}
 .version{border-top:2px solid var(--ink);padding:16px 0 20px;display:grid;grid-template-columns:minmax(0,11rem) minmax(0,1fr);gap:8px 24px}
 .version .n{font:700 34px/1 Rubik,system-ui,sans-serif}.version .when{color:var(--dim);font-size:15px}
 ul{margin:8px 0 0;padding-left:22px}li{margin-bottom:4px;max-width:70ch}
 footer{color:var(--dim);font-size:15px}
-@media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}.figures{grid-template-columns:repeat(2,minmax(0,1fr))}.bar{grid-template-columns:minmax(0,1fr) 4.2rem}.bar div{grid-column:1/-1}.version{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}.figures{grid-template-columns:repeat(2,minmax(0,1fr))}.bar{grid-template-columns:minmax(0,1fr) minmax(4.2rem,max-content)}.bar div{grid-column:1/-1}.version{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
 <header class="band top">
   <p class="brand">Jaris, carnet des versions</p>
   <h1 id="finding">Jaris</h1>
-  <p class="lead"><span>Jaris est un petit world model créé de zéro : il imagine, ligne par ligne, ce qu'un programme Python va faire. Chaque version passe le même contrôle, sur des exemples qu'elle n'a jamais vus pendant son entraînement.</span></p>
+  <p class="lead" id="verdict" style="font-weight:500"></p>
+  <p class="lead"><span>Jaris est un petit modèle créé de zéro, qui doit devenir un assistant : parler, chercher, coder. Chaque version passe le même examen officiel et le même contrôle maison. Voici ce qu'il sait déjà faire : imaginer, ligne par ligne, ce qu'un petit programme va afficher.</span></p>
   <div class="hero" id="hero"></div>
   <dl class="figures" id="figures"></dl>
 </header>
-<section class="band"><h2 id="t-notes">Les notes</h2><div class="bars" id="bars"></div></section>
-<section class="band alt" id="s-miss"><h2>Là où il se trompe encore</h2><div class="hero" id="miss"></div></section>
-<section class="band"><h2>Toutes les versions</h2><div id="all"></div></section>
-<section class="band alt" id="s-next"><h2>Idées pour la version suivante</h2><ul id="next"></ul></section>
-<footer class="band"><p>Comment lire les notes : <span id="total">600</span> exemples sont mis de côté et ne servent jamais à l'entraînement. Une réponse compte seulement si elle est identique au caractère près. Pour « le bon résultat », Jaris écrit tout seul ce qu'il imagine, puis le vrai Python lance le programme et on compare.</p></footer>
+<section class="band" id="s-exam"><h2 id="t-exam">L'examen officiel</h2>
+  <p class="lead"><span>Ce sont les vrais tests de lm-evaluation-harness, avec leurs questions et leur notation. Le modèle seul peut gagner 65 points. Les 35 autres demandent un agent complet, avec ses outils et Internet : ils ne sont pas encore testés.</span></p>
+  <div class="bars" id="exam"></div><p class="legend" id="chance"></p>
+  <details><summary>Le détail de chaque test</summary><div class="scroll"><table id="tests"></table></div></details>
+  <div class="hero" id="exq" style="margin-top:18px"></div></section>
+<section class="band alt"><h2 id="t-notes">Le contrôle maison</h2><p class="lead"><span>600 exemples dans son mini-Python, jamais vus pendant l'entraînement. Il mesure ce que cette version a vraiment appris.</span></p><div class="bars" id="bars"></div></section>
+<section class="band" id="s-miss"><h2>Là où il se trompe encore</h2><div class="hero" id="miss"></div></section>
+<section class="band alt"><h2>Toutes les versions</h2><div id="all"></div></section>
+<section class="band" id="s-next"><h2>Idées pour la version suivante</h2><ul id="next"></ul></section>
+<footer class="band"><p>Examen officiel : les points d'une capacité sont la moyenne de ses tests, multipliée par son poids. Le protocole est le même pour toutes les versions. Contrôle maison : <span id="total">600</span> exemples sont mis de côté et ne servent jamais à l'entraînement. Une réponse compte seulement si elle est identique au caractère près. Pour « le bon résultat », Jaris écrit tout seul ce qu'il imagine, puis le vrai Python lance le programme et on compare.</p></footer>
 <script>
 {
 const V = "__VERSIONS__";
@@ -69,8 +80,25 @@ const cut = s => { s = s.replaceAll('\n', ' · '); return s.length > 70 ? s.slic
 const main = v => v.note.monde.sortie_exacte_en_ecrivant_seul;
 const last = V.at(-1), n = last.note;
 
-$('finding').textContent = `Version ${last.version} : Jaris imagine le bon résultat pour ${pct(main(last))} des programmes qu'il n'a jamais vus`;
-$('t-notes').textContent = `Les notes de la version ${last.version}`;
+const pts = x => Number(x).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+const ex = last.examen;
+$('finding').textContent = ex ? `Version ${last.version} : ${pts(ex.modele_seul.points)} points sur ${ex.modele_seul.sur} à l'examen officiel`
+  : `Version ${last.version} : Jaris imagine le bon résultat pour ${pct(main(last))} des programmes qu'il n'a jamais vus`;
+$('t-notes').textContent = `Le contrôle maison de la version ${last.version}`;
+if (ex) {
+  const above = ex.modele_seul.points - ex.modele_seul.hasard;
+  $('verdict').textContent = above < 1.5 ? `C'est le niveau du hasard (${pts(ex.modele_seul.hasard)} points) : cette version ne sait encore répondre à aucune vraie question de l'examen.`
+    : `C'est ${pts(above)} points de plus qu'en répondant au hasard (${pts(ex.modele_seul.hasard)} points).`;
+  $('t-exam').textContent = `L'examen officiel de la version ${last.version}`;
+  $('exam').innerHTML = ex.capacites.map(c => `<div class="bar ${c.points === undefined ? '' : 'main'}"><div>${esc(c.nom)}<small>${esc(c.plus_tard ?? `${c.poids} points`)}</small></div>`
+    + (c.points === undefined ? `<span class="later">${c.plus_tard ? 'pas encore testé' : 'test incomplet'}</span><strong>– / ${c.poids}</strong>`
+      : `<i>${c.points > 0 ? `<u style="width:${(100 * c.points / c.poids).toFixed(1)}%"></u>` : ''}${c.hasard > 0 ? `<s style="left:${(100 * c.hasard / c.poids).toFixed(1)}%"></s>` : ''}</i><strong>${pts(c.points)} / ${c.poids}</strong>`) + '</div>').join('');
+  $('chance').innerHTML = `<s></s>Le trait rouge montre ce qu'on obtient en répondant au hasard aux QCM : ${pts(ex.modele_seul.hasard)} points en tout.`;
+  const rows = Object.entries(ex.tests).filter(([, t]) => t.principale);
+  $('tests').innerHTML = '<tr><th>Test</th><th>Questions</th><th>Note</th><th>Hasard</th></tr>' + rows.map(([k, t]) => `<tr><td>${esc(k)}</td><td>${num(t.questions)}</td><td>${pct(t.notes[t.principale])}</td><td>${t.hasard ? pct(t.hasard) : '–'}</td></tr>`).join('');
+  const q = ex.tests.french_bench_trivia ?? rows.find(([, t]) => t.exemple.reponse)?.[1];
+  if (q?.exemple) $('exq').innerHTML = `<div class="card"><h3>Une vraie question de l'examen</h3><pre style="white-space:pre-wrap">${esc(q.exemple.question.trim())}</pre></div><div class="card light"><h3>La réponse de Jaris</h3><pre style="white-space:pre-wrap">${esc(q.exemple.reponse.trim() || '(rien)')}</pre></div>`;
+} else { $('s-exam').remove(); $('verdict').remove(); }
 
 function example(x, good) {                      // un vrai exemple : le programme, puis ce que Jaris a imaginé
   const wrong = x.imagine.findIndex((l, i) => l !== x.vrai[i]);
@@ -86,15 +114,16 @@ else $('hero').remove();
 if (shown.reussi && shown.rate) $('miss').innerHTML = example(shown.rate, false); else $('s-miss').remove();
 
 $('figures').innerHTML = [
-  ['Bon résultat imaginé', pct(main(last))],
+  ...(ex ? [['Examen officiel', `${pts(ex.modele_seul.points)} / ${ex.modele_seul.sur}`]] : []),
+  ['Contrôle maison', pct(main(last))],
   ['Paramètres', (last.parametres / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' M'],
   ['Entraînement', Math.round(last.minutes) + ' min'],
-  ['Exemples vus', num(last.exemples)],
+  ...(ex ? [] : [['Exemples vus', num(last.exemples)]]),
 ].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
 
 const bar = (label, sub, x, cls = '') => `<div class="bar ${cls}"><div>${label}<small>${sub}</small></div><i>${x > 0 ? `<u style="width:${(100 * x).toFixed(1)}%"></u>` : ''}</i><strong>${pct(x)}</strong></div>`;
 $('bars').innerHTML = [
-  ['Imagine le bon résultat', `${num(n.monde.programmes_lances)} programmes lancés pour de vrai`, main(last), 'main'],
+  ['Imagine le bon résultat', `${num(n.monde.programmes_lances)} programmes lancés pour de vrai`, main(last)],
   ['Imagine chaque ligne sans une seule erreur', `${num(n.monde.exemples)} programmes`, n.monde.exact],
   ['Écrit exactement le programme demandé', `${num(n.code.exemples)} demandes`, n.code.exact],
   ['Répond la bonne phrase en français', `${num(n.parle.exemples)} messages`, n.parle.exact],
@@ -103,7 +132,8 @@ $('bars').innerHTML = [
 
 $('all').innerHTML = [...V].reverse().map(v => `<div class="version"><div><div class="n">v${esc(v.version)}</div><div class="when">${esc(day(v.date))}</div></div><div>`
   + `<h3>${esc(v.titre ?? 'Sans titre')}</h3>`
-  + bar('Bon résultat imaginé', `${(v.parametres / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} M de paramètres, ${Math.round(v.minutes)} min d'entraînement`, main(v), v === last ? 'main' : '')
+  + (v.examen ? `<div class="bar ${v === last ? 'main' : ''}"><div>Examen officiel<small>modèle seul, sur ${v.examen.modele_seul.sur} points</small></div><i><u style="width:${(100 * v.examen.modele_seul.points / v.examen.modele_seul.sur).toFixed(1)}%"></u></i><strong>${pts(v.examen.modele_seul.points)}</strong></div>` : '')
+  + bar('Contrôle maison', `${(v.parametres / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} M de paramètres, ${Math.round(v.minutes)} min d'entraînement`, main(v))
   + `<ul>${(v.nouveau ?? []).map(t => `<li>${esc(t)}</li>`).join('')}</ul></div></div>`).join('');
 
 $('total').textContent = num(Object.values(n).reduce((a, k) => a + k.exemples, 0));
