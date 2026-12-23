@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Le rêve de Jaris</title>
+<meta name="claude:search" content="Un mini-jeu de plateforme jouable, entièrement imaginé image par image par un petit réseau de neurones (un world model). On déplace un personnage au clavier ou au doigt, on ramasse des pièces, on évite des slimes, et on dessine des blocs, des pièces ou des slimes directement dans le rêve. Console rose corail, pixels façon jeu rétro. Dans l'esprit de GameNGen ou Genie, en miniature.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@600&family=Rubik:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f2656f,#7d2436);--case:light-dark(#fff1e4,#33131f);--ink:light-dark(#2a0f1a,#ffe9dc);--on:light-dark(#2a0f1a,#ffe9dc);--key:light-dark(#2a0f1a,#ffe9dc);--keyink:light-dark(#fff1e4,#33131f);--soft:light-dark(#f9d9c8,#4d2030);--grass:#5ec46a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--on);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Pixelify Sans",Rubik,sans-serif;font-weight:600;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,5.5vw,52px)}h2{font-size:clamp(26px,3.4vw,34px)}
+p{margin:0;max-width:62ch}
+main{display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:clamp(20px,4vw,56px);max-width:1140px;margin:auto;padding:clamp(16px,3vw,40px) max(16px,4vw)}
+.side{display:grid;gap:20px;align-content:center}
+.case{background:var(--case);color:var(--ink);border-radius:28px 28px 72px 28px;padding:clamp(12px,2.4vw,22px);box-shadow:0 10px 0 #0003}
+.screen{position:relative;border-radius:12px;overflow:hidden;background:#1b1f3b;aspect-ratio:1}
+canvas{display:block;width:100%;image-rendering:pixelated}
+#game{height:100%;touch-action:none;cursor:crosshair}
+#msg{position:absolute;inset:auto 0 0;padding:8px 12px;background:#10101ccc;color:#ffe9dc;font-size:15px;text-align:center;pointer-events:none}
+#msg:empty{display:none}
+button{font:500 16px/1 Rubik,system-ui,sans-serif;color:inherit;border:0;min-height:44px;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--grass);outline-offset:2px}
+.pad{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:16px}
+.pad div{display:flex;gap:8px}
+.pad button{background:var(--key);color:var(--keyink);width:64px;height:60px;border-radius:14px;display:grid;place-items:center;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.pad #jump{width:auto;padding:0 26px;border-radius:30px;background:#e84a5f;color:#fff;font-weight:600}
+.pad button.on{transform:translateY(3px);opacity:.8}
+.pad svg{width:24px;fill:currentColor}
+.tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
+.tools button{background:var(--case);color:var(--ink);border-radius:14px;padding:10px 4px 9px;display:grid;justify-items:center;gap:7px}
+.tools canvas{width:32px;height:32px}
+.tools button[aria-pressed=true]{background:var(--ink);color:var(--case)}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.row button{background:none;box-shadow:inset 0 0 0 2px var(--on);border-radius:22px;padding:0 18px}
+.under{background:var(--case);color:var(--ink)}
+.under>div{max-width:1140px;margin:auto;padding:clamp(28px,4vw,56px) max(16px,4vw);display:grid;gap:22px}
+.flow{display:grid;grid-template-columns:3.3fr 1fr 1.4fr 1.4fr;gap:clamp(10px,2vw,24px);align-items:start}
+.flow figure{margin:0;display:grid;gap:8px}.flow canvas{border-radius:6px;background:#1b1f3b}
+.flow figcaption{font-size:15px;line-height:1.35}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#touch{aspect-ratio:1;border-radius:6px;background:var(--soft);display:grid;place-items:center;font:600 clamp(20px,3.4vw,38px)/1 "Pixelify Sans",Rubik,sans-serif}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(14px,3vw,36px);border-top:3px solid var(--ink);padding-top:20px}
+.facts b{display:block;font:600 clamp(30px,5vw,48px)/1 "Pixelify Sans",Rubik,sans-serif;margin-bottom:6px;font-variant-numeric:tabular-nums}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr);gap:18px}.side{display:contents}.intro{order:-1}h1+p{margin-top:8px}}
+@media(max-width:560px){.flow{grid-template-columns:repeat(3,minmax(0,1fr))}.flow figure:first-child{grid-column:1/-1}.flow figcaption{font-size:14px}.facts{grid-template-columns:minmax(0,1fr)}.row button{flex:1 1 auto;padding:0 12px}}
+@media(pointer:coarse){.kbd{display:none}}
+</style>
+</head>
+<body>
+<main>
+  <section class="case" aria-label="Le jeu rêvé">
+    <div class="screen"><canvas id="game" width="64" height="64" aria-label="Écran du jeu imaginé par le réseau"></canvas><div id="msg" role="status">Le rêve se charge…</div></div>
+    <div class="pad">
+      <div>
+        <button id="left" aria-label="Gauche"><svg viewBox="0 0 24 24"><path d="M16 3v18L5 12z"/></svg></button>
+        <button id="right" aria-label="Droite"><svg viewBox="0 0 24 24"><path d="M8 3v18l11-9z"/></svg></button>
+      </div>
+      <button id="jump">Sauter</button>
+    </div>
+  </section>
+  <div class="side">
+    <div class="intro">
+      <h1>Le rêve de Jaris</h1>
+      <p>Aucun jeu ne tourne ici. Un petit réseau de neurones invente chaque image à partir des trois précédentes et de ta touche.</p>
+    </div>
+    <div>
+      <h2>Dessine dans son rêve</h2>
+      <p style="margin-top:6px">Choisis un pinceau et touche l'écran : le réseau doit se débrouiller avec ce que tu ajoutes.</p>
+      <div class="tools" id="tools"></div>
+    </div>
+    <div class="row">
+      <button id="next">Autre niveau</button>
+      <button id="again">Recommencer</button>
+      <button id="pause" aria-pressed="false">Pause</button>
+    </div>
+    <p class="kbd">Clavier : flèches ou Q et D pour bouger, espace pour sauter.</p>
+  </div>
+</main>
+<section class="under"><div>
+  <h2>Ce qui se passe à chaque image</h2>
+  <div class="flow">
+    <figure><div class="three"><canvas id="p0" width="64" height="64"></canvas><canvas id="p1" width="64" height="64"></canvas><canvas id="p2" width="64" height="64"></canvas></div><figcaption>Il regarde les 3 dernières images</figcaption></figure>
+    <figure><div id="touch">–</div><figcaption>et ta touche</figcaption></figure>
+    <figure><canvas id="die" width="16" height="16"></canvas><figcaption>À la dernière pièce prise, il hésitait entre ces cases pour la suivante</figcaption></figure>
+    <figure><canvas id="nxt" width="64" height="64"></canvas><figcaption>puis il peint l'image suivante</figcaption></figure>
+  </div>
+  <!--FACTS-->
+</div></section>
+<script src="engine.js"></script>
+<script src="model.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id), W = 64;
+const [SKY, DIRT, GRASS, SHIRT, SKIN, EYE, COIN, SLIME] = [0, 1, 2, 3, 4, 5, 6, 7];
+const SPRITES = {
+  coin: ['.66.', '6666', '6666', '.66.'],
+  slime: ['.77.', '7757', '7777', '7777'],
+};
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const pens = {};
+function show(id, img) {                         // numéros de couleur -> canvas
+  const p = pens[id] ??= (() => { const c = $(id).getContext('2d'); return { c, d: c.createImageData(W, W) }; })();
+  for (let i = 0; i < W * W; i++) { const [r, g, b] = JARIS.palette[img[i]]; p.d.data.set([r, g, b, 255], i * 4); }
+  p.c.putImageData(p.d, 0, 0);
+}
+const say = t => { if ($('msg').textContent !== t) $('msg').textContent = t; };
+
+// --- touches ---
+const held = { left: false, right: false, jump: false };
+let demo = !calm, tap = false, paused = false, tool = 'bloc', level = 0, engine;
+const KEYS = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'jump', KeyW: 'jump', Space: 'jump' };
+function press(k, on) {
+  held[k] = on; $(k).classList.toggle('on', on);
+  if (on) { demo = false; if (k === 'jump') tap = true; if (paused) setPause(false); say(''); }
+}
+addEventListener('keydown', e => {
+  const k = KEYS[e.code]; if (!k || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.code === 'Space' && e.target.closest('button')) return;
+  e.preventDefault(); if (!e.repeat) press(k, true);
+});
+addEventListener('keyup', e => { const k = KEYS[e.code]; if (k) press(k, false); });
+addEventListener('blur', () => ['left', 'right', 'jump'].forEach(k => press(k, false)));
+for (const k of ['left', 'right', 'jump']) {
+  const b = $(k);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); press(k, true); });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, () => press(k, false));
+  b.addEventListener('contextmenu', e => e.preventDefault());
+}
+
+// --- pilote automatique tant que personne ne joue ---
+let auto = 0;
+function demoAction(img) {
+  let px = 0, cx = 0, n = 0, m = 0;
+  for (let i = 256; i < 4096; i++) { if (img[i] === SKIN) { px += i % W; n++; } if (img[i] === COIN) { cx += i % W; m++; } }
+  if (Math.random() < .12) auto = Math.floor(Math.random() * 3);
+  const d = Math.random() < .5 && n && m ? (cx / m > px / n ? 2 : 1) : auto;
+  return d + (Math.random() < .3 ? 3 : 0);
+}
+
+// --- dessiner dans le rêve : on modifie les 3 images que le réseau regarde ---
+function regrass(im, r, c) {
+  if (r < 1 || r > 15) return;
+  const at = (r * 4) * W + c * 4, solid = v => v === DIRT || v === GRASS;
+  if (!solid(im[at + W])) return;
+  const under = r > 1 && solid(im[at - W]);
+  for (let x = 0; x < 4; x++) im[at + x] = under ? DIRT : GRASS;
+}
+function wipe(im, y, x, colors) {                // efface l'objet entier touché
+  const stack = [];
+  for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) stack.push([y + dy, x + dx]);
+  const start = stack.filter(([a, b]) => a >= 4 && a < W && b >= 0 && b < W && im[a * W + b] === colors[0]);
+  if (!start.length) return false;
+  const todo = [start[0]];
+  while (todo.length) {
+    const [a, b] = todo.pop();
+    if (a < 4 || a >= W || b < 0 || b >= W || !colors.includes(im[a * W + b])) continue;
+    im[a * W + b] = SKY; todo.push([a + 1, b], [a - 1, b], [a, b + 1], [a, b - 1]);
+  }
+  return true;
+}
+function draw(e) {
+  if (!engine) return;
+  const box = $('game').getBoundingClientRect();
+  const x = Math.floor((e.clientX - box.left) / box.width * W), y = Math.floor((e.clientY - box.top) / box.height * W);
+  const c = x >> 2, r = y >> 2;
+  if (r < 1 || r > 15 || c < 0 || c > 15) return;
+  const now = engine.frame, spot = Array.from({ length: 16 }, (_, i) => (r * 4 + (i >> 2)) * W + c * 4 + (i & 3));
+  if (spot.some(i => now[i] === SHIRT || now[i] === SKIN)) return;           // pas sur le joueur
+  if (tool === 'bloc' && now[spot[5]] === DIRT) return;
+  for (let k = 0; k < 3; k++) {
+    const im = engine.past.subarray(k * 4096, k * 4096 + 4096);
+    if (tool === 'gomme') {
+      if (wipe(im, y, x, [SLIME, EYE]) || wipe(im, y, x, [COIN])) continue;
+      if (r === 15) continue;
+      for (const i of spot) im[i] = SKY;
+    } else if (tool === 'bloc') for (const i of spot) im[i] = DIRT;
+    else SPRITES[tool].forEach((l, a) => [...l].forEach((v, b) => { im[spot[a * 4 + b]] = v === '.' ? SKY : +v; }));
+    regrass(im, r, c); regrass(im, r + 1, c);
+  }
+  show('game', now);
+}
+let drawing = false;
+$('game').addEventListener('pointerdown', e => { drawing = true; $('game').setPointerCapture(e.pointerId); draw(e); });
+$('game').addEventListener('pointermove', e => { if (drawing && (tool === 'bloc' || tool === 'gomme')) draw(e); });
+for (const ev of ['pointerup', 'pointercancel']) $('game').addEventListener(ev, () => drawing = false);
+
+const TOOLS = [['bloc', 'Bloc', ['2222', '1111', '1111', '1111']], ['coin', 'Pièce', SPRITES.coin], ['slime', 'Slime', SPRITES.slime], ['gomme', 'Gomme', ['..44', '.444', '333.', '33..']]];
+$('tools').innerHTML = TOOLS.map(([id, name]) => `<button id="t-${id}" aria-pressed="${id === tool}"><canvas width="4" height="4"></canvas>${name}</button>`).join('');
+for (const [id] of TOOLS) $('t-' + id).onclick = () => { tool = id; for (const [o] of TOOLS) $('t-' + o).setAttribute('aria-pressed', o === id); };
+
+// --- boucle ---
+function setPause(p) { paused = p; $('pause').textContent = p ? 'Reprendre' : 'Pause'; $('pause').setAttribute('aria-pressed', p); }
+function open(n) {
+  level = (n + JARIS.levels.length) % JARIS.levels.length;
+  engine.start(JarisEngine.bytes(JARIS.levels[level])); show('game', engine.frame); strip(0);
+}
+function strip(action) {
+  for (let k = 0; k < 3; k++) show('p' + k, engine.past.subarray(k * 4096, k * 4096 + 4096));
+  $('touch').textContent = (['', '←', '→'][action % 3] + (action > 2 ? '↑' : '')) || '–';
+}
+const score = im => { let s = 0; for (let k = 0; k < 8; k++) s += im[W + 16 + 4 * k] === COIN; return s; };
+function heat(prob) {
+  const c = $('die').getContext('2d'), d = c.createImageData(16, 16); let top = 0;
+  for (const p of prob) top = Math.max(top, p);
+  for (let i = 0; i < 256; i++) { const a = Math.sqrt(prob[i] / top); d.data.set([27 + 228 * a, 31 + 174 * a, 59 + 5 * a, 255], i * 4); }
+  c.putImageData(d, 0, 0);
+}
+function tick() {
+  const was = score(engine.frame);
+  const a = demo ? demoAction(engine.frame) : (held.left === held.right ? 0 : held.left ? 1 : 2) + (held.jump || tap ? 3 : 0);
+  tap = false; strip(a);
+  const img = engine.step(a);
+  show('game', img); show('nxt', img);
+  const now = score(img); if (now && now !== was) heat(engine.prob);
+}
+const STEP = 1000 / 14; let due = 0;
+function loop(t) {
+  requestAnimationFrame(loop);
+  if (paused || document.hidden || (calm && demo) || t < due) return;
+  due = Math.max(due + STEP, t - STEP); tick();
+}
+$('next').onclick = () => open(level + 1);
+$('again').onclick = () => open(level);
+$('pause').onclick = () => setPause(!paused);
+
+(async () => {
+  try {
+    TOOLS.forEach(([id, , art]) => { const c = $('t-' + id).firstChild.getContext('2d'); art.forEach((l, y) => [...l].forEach((v, x) => { if (v !== '.') { c.fillStyle = `rgb(${JARIS.palette[+v]})`; c.fillRect(x, y, 1, 1); } })); });
+    engine = await JarisEngine.load(JARIS);
+    open(0); say(calm ? 'Appuie sur une touche pour jouer' : 'Démo : appuie sur une touche pour jouer');
+    requestAnimationFrame(loop);
+  } catch (err) { say('Le rêve ne démarre pas dans ce navigateur (' + err.message + ').'); }
+})();
+}
+</script>
+</body>
+</html>
