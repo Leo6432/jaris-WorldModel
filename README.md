@@ -116,6 +116,10 @@ python -m jaris.train --minutes 50
 python studio.py --grand
 ```
 
+Le modèle, ses textes et ses réglages sont rangés dans un dossier fixe du PC, `JarisModele` dans le
+dossier personnel (ou celui que donne la variable `JARIS_MODELE`), et non dans le dossier du
+programme : télécharger une nouvelle version du programme ne les perd pas.
+
 La page pilote l'entraînement du grand Jaris (990 millions de paramètres). Il avance par séances :
 on choisit une durée, on arrête et on reprend quand on veut, et le plan complet se compte en jetons
 lus (environ 20 milliards, soit des mois de calcul sur un seul PC). Sans la page :
@@ -148,7 +152,9 @@ Ce qui a été vérifié, et ce qui ne l'a pas été :
 | 990 millions tiennent dans 8 Go | mesuré sur une RTX 3070 : 4,3 Go, 1 762 jetons par seconde |
 | la demi-précision apprend aussi bien | petit modèle, 2 000 étapes : erreur 4,41 contre 4,42 en précision normale |
 | arrêt, reprise, textes au fil de l'eau | petit modèle sur processeur, avec les vrais textes |
-| **pas encore vérifié** | un vrai entraînement de 990 millions sur une carte graphique, même court |
+| la vitesse sur une RTX 3070 | 3 217 jetons par seconde avec le réglage le plus rapide (5,9 Go), 2 974 avec le réglage retenu (4,6 Go) |
+| la chaleur sur cette carte | 47 °C avant le test de vitesse, 50 °C après cinq minutes |
+| **pas encore vérifié** | un vrai entraînement de 990 millions mené plus de vingt minutes : le premier s'est arrêté sur une erreur de mémoire de la carte |
 
 ## L'entraînement à plusieurs (en construction)
 

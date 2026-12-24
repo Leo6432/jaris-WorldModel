@@ -18,7 +18,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from jaris.versions import following, latest
+from jaris.versions import GRAND, following, latest
 
 ROOT = Path(__file__).parent
 WEB, MODELS, CORPUS = ROOT / "web", ROOT / "models", ROOT / "data" / "corpus"
@@ -42,6 +42,10 @@ class Studio:
     def __init__(self, grand=False):
         self.jobs, self.lock, self._pc, self.grand = {}, threading.Lock(), None, grand
 
+    def home(self):
+        """Le dossier des modèles : celui du programme pour les versions 1 et 2, un dossier fixe du PC pour le grand modèle."""
+        return GRAND if self.grand else MODELS
+
     def alive(self, name):
         job = self.jobs.get(name)
         return job is not None and job.poll() is None
@@ -62,7 +66,7 @@ class Studio:
             ok = torch.cuda.is_available()
             self._pc = dict(carte=torch.cuda.get_device_name(0) if ok else None, memoire=round(memory()), taille=advise()[0],
                             nvidia_sans_pytorch=not ok and bool(shutil.which("nvidia-smi")))
-        return dict(self._pc, disque=round(shutil.disk_usage(ROOT).free / 2 ** 30))
+        return dict(self._pc, disque=round(shutil.disk_usage(self.home() if self.home().exists() else ROOT).free / 2 ** 30))
 
     def corpus(self):
         if self.grand:                                        # ses textes arrivent d'Internet pendant l'entraînement
@@ -83,17 +87,17 @@ class Studio:
         boards = sorted((p for p in MODELS.glob("v*.suivi.json") if p.name.split(".")[0][1:].isdigit()),
                         key=lambda p: int(p.name.split(".")[0][1:]))
         if self.grand:
-            boards = [p for p in [MODELS / "commun.suivi.json"] if p.exists()]
+            boards = [p for p in [GRAND / "commun.suivi.json"] if p.exists()]
         try:
             run = json.loads(boards[-1].read_text(encoding="utf-8"))
         except (IndexError, ValueError):                      # pas encore de suivi : rien de lancé, ou démarrage
-            return dict(etat="erreur" if crashed else "aucun", demarre=alive, journal=tail(MODELS / "journal.log", 14) if crashed else "")
+            return dict(etat="erreur" if crashed else "aucun", demarre=alive, journal=tail(self.home() / "journal.log", 14) if crashed else "")
         run["version"] = boards[-1].name.split(".")[0]
-        run["reprenable"] = (MODELS / f"{run['version']}.suite.pt").exists()
+        run["reprenable"] = (self.home() / f"{run['version']}.suite.pt").exists()
         history = run["historique"]
         run["historique"] = history[-600:] if not self.grand else history[::max(1, len(history) // 600)]      # grand modèle : toute la courbe
         if crashed:
-            run["etat"], run["journal"] = "erreur", tail(MODELS / "journal.log", 14)
+            run["etat"], run["journal"] = "erreur", tail(self.home() / "journal.log", 14)
         elif not alive and run["etat"] in ("en cours", "sauvegarde", "textes"):      # le programme a été coupé sans prévenir
             run["etat"] = "arrêté" if run["reprenable"] else "aucun"
         elif run["etat"] == "textes":                         # grand modèle : il va chercher ses premiers textes
@@ -104,7 +108,7 @@ class Studio:
 
     def state(self):
         return dict(pc=self.pc(), corpus=self.corpus(), entrainement=self.run(), discussion=self.alive("chat"), maintenant=time.time(),
-                    grand=self.grand)
+                    grand=self.grand, dossier=str(GRAND) if self.grand else "")
 
     def make_corpus(self, size):
         if size in SIZES:
@@ -115,7 +119,7 @@ class Studio:
         run = self.run()
         if self.grand:                                        # il reprend tout seul là où il s'était arrêté
             return self.launch("train", ["-m", "jaris.grand", "--heures", str(hours), "--puissance", str(power),
-                                         "--out", str(MODELS / "commun.pt")], MODELS / "journal.log")
+                                         "--out", str(GRAND / "commun.pt")], GRAND / "journal.log")
         if run.get("reprenable") and run["etat"] in ("arrêté", "erreur", "fini"):
             minutes = max(hours * 60, run["minutes"] + 1) if run["etat"] != "fini" else run["minutes"] + hours * 60
             args = ["-m", "jaris.train", "--reprendre", str(MODELS / f"{run['version']}.pt"), "--minutes", str(round(minutes, 1))]
@@ -128,10 +132,10 @@ class Studio:
     def stop(self):
         run = self.run()
         if self.alive("train") and run.get("version"):
-            (MODELS / f"{run['version']}.stop").touch()              # l'entraînement le voit, sauvegarde et s'arrête
+            (self.home() / f"{run['version']}.stop").touch()         # l'entraînement le voit, sauvegarde et s'arrête
 
     def talk(self, port):
-        model = MODELS / "commun.pt" if self.grand else latest()
+        model = GRAND / "commun.pt" if self.grand else latest()
         if model and model.exists() and not self.alive("chat") and not self.alive("train"):
             self.launch("chat", ["chat.py", "--sans-navigateur", "--port", str(port), "--modele", str(model)], ROOT / "data" / "discussion.log")
 

@@ -50,7 +50,7 @@ dl div{display:grid;grid-template-columns:minmax(8.5em,auto) minmax(0,1fr);gap:1
 dl div:last-child{border-bottom:1px solid var(--line)}
 dt{color:var(--dim)}dd{margin:0;font-weight:500;text-align:right;font-variant-numeric:tabular-nums}
 .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;counter-reset:step;list-style:none;margin:0;padding:0}
-.steps li{background:var(--panel);border-radius:18px;padding:16px 18px;counter-increment:step}
+.steps li{background:var(--panel);border-radius:18px;padding:16px 18px;counter-increment:step;overflow-wrap:anywhere}
 .steps li::before{content:counter(step);font:800 22px/1 Unbounded,Rubik,sans-serif;display:block;margin-bottom:10px}
 .steps strong{display:block;font-weight:700}
 .steps .ok{color:var(--leaf);font-weight:500}.steps .ko{color:var(--bad);font-weight:500}
@@ -283,7 +283,8 @@ function draw() {
     G ? ['Les textes', (R.textes?.souci ? '<span class="ko">Connexion perdue pour l’instant.</span> ' : '') + `Ils arrivent d’Internet pendant l’entraînement : pages web triées, Wikipédia, code Python, conversations et mini-Python. Il te reste ${pc.disque} Go de libre sur le disque.`]
     : ['Le corpus', C.pret ? `<span class="ok">Prêt.</span> ${millions(C.info.jetons)} de jetons, dont ${millions(C.info.sources.conversations?.jetons ?? 0)} de conversations.`
       : C.en_cours ? 'En préparation…' : `Pas encore téléchargé. Il te reste ${pc.disque} Go de libre sur le disque.`],
-    ['L’entraînement', live ? 'En cours. Tu peux fermer cette page : il continue tant que le programme tourne.' : run === 'fini' ? '<span class="ok">Terminé.</span>' : run === 'arrêté' ? 'En pause, sauvegardé.' : 'Pas encore démarré.'],
+    ['L’entraînement', (live ? 'En cours. Tu peux fermer cette page : il continue tant que le programme tourne.' : run === 'fini' ? '<span class="ok">Terminé.</span>' : run === 'arrêté' ? 'En pause, sauvegardé.' : 'Pas encore démarré.')
+      + (G && S.dossier ? ` Le modèle est rangé dans ${esc(S.dossier)} : une nouvelle version du programme ne le touche pas.` : '')],
   ].map(([k, v]) => `<li><strong>${k}</strong>${v}</li>`).join('');
 }
 

@@ -88,7 +88,7 @@ def test_only_the_page_can_drive(desk):
     try:
         assert "Entraînement de Jaris" in call("GET", "/")[1]
         state = json.loads(call("GET", "/api/etat")[1])
-        assert set(state) == {"pc", "corpus", "entrainement", "discussion", "maintenant", "grand"} and not state["grand"]
+        assert set(state) == {"pc", "corpus", "entrainement", "discussion", "maintenant", "grand", "dossier"} and not state["grand"]
         assert call("POST", "/api/arreter", {}, Origin="https://site-louche.example")[0] == 403
         assert call("GET", "/api/etat", Host="site-louche.example")[0] == 403
         assert call("GET", "/../studio.py")[0] == 404 and call("POST", "/api/autre", {})[0] == 404
@@ -101,6 +101,8 @@ def test_only_the_page_can_drive(desk):
 
 def test_the_large_model_is_driven_by_sessions(desk, monkeypatch):
     desk.grand, started = True, []
+    monkeypatch.setattr(studio, "GRAND", studio.MODELS)                           # son dossier fixe, ici dans le dossier d'essai
+    assert desk.home() == studio.GRAND and desk.state()["dossier"] == str(studio.GRAND)
     monkeypatch.setattr(desk, "launch", lambda name, args, log: started.append((name, args)))
     assert desk.corpus()["pret"] and desk.state()["grand"] and desk.run()["etat"] == "aucun"       # pas de corpus à préparer
     desk.start(12)

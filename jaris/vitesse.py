@@ -21,11 +21,23 @@ import torch
 
 from . import tokenizer as tok
 from .grand import WORDS, Engine, temperature, top_rate
+from .versions import GRAND
 from .mesure import GB, ram
 from .model import SIZES, Jaris
 
 PER_UPDATE = 32_768             # jetons lus entre deux corrections des poids : on le garde, quel que soit le réglage
 SHARES = (1., .75, .5, .25, 0.)   # part des couches dont on garde les calculs, de la plus gourmande à la plus économe
+NEAR = .9                       # un réglage « presque aussi rapide » : au moins cette part de la meilleure vitesse
+
+
+def choose(found):
+    """Parmi les réglages presque aussi rapides que le meilleur, celui qui prend le moins de mémoire.
+
+    Le plus rapide remplit souvent la carte à ras bord : le moindre programme qui prend un peu de mémoire le ferait
+    déborder. Quelques pour cent de vitesse en moins valent bien cette marge, sur des semaines d'entraînement.
+    """
+    top = max(r["vitesse"] for r in found)
+    return min((r for r in found if r["vitesse"] >= NEAR * top), key=lambda r: (r["memoire"], -r["vitesse"]))
 
 
 def spaced(n):
@@ -90,7 +102,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--taille", choices=SIZES, default="milliard")
     ap.add_argument("--methode", default="deporte")
-    ap.add_argument("--out", default="models/vitesse.json")
+    ap.add_argument("--out", default=str(GRAND / "vitesse.json"))
     ap.add_argument("--essai", action="store_true", help="vérifie le test lui-même, avec un tout petit modèle, sans carte graphique")
     a = ap.parse_args()
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -127,7 +139,7 @@ def main():
         r["vitesse"] = round(r["vitesse"])
     found.sort(key=lambda r: -r["vitesse"])
     usual = next((r for r in found if r["sequences"] == 2), found[-1])
-    best = found[0]
+    best = choose(found)
 
     print(f"\nCorrection des poids dans la RAM : {correction:.1f} s" + (f" ({pinned:.1f} s avec la zone réservée)" if pinned else ""))
     print("\nClassement (jetons par seconde, corrections des poids comprises)")
@@ -136,7 +148,11 @@ def main():
         print(f"   {spaced(r['vitesse']):>6} jetons/s   {r['sequences']} texte(s) par calcul, {r['libres']:2d} couche(s) gardée(s), "
               f"{r['groupe']:2d} calculs par correction, {r['memoire']:.1f} Go   ({days:.0f} jours pour 20 milliards de jetons)", flush=True)
 
-    # le gagnant, pour de bon : de vraies corrections des poids, à son rythme
+    if best is not found[0]:
+        print(f"\nJe retiens le réglage à {spaced(best['vitesse'])} jetons/s : presque aussi rapide que le premier, et il laisse "
+              f"{found[0]['memoire'] - best['memoire']:.1f} Go de marge en plus dans la carte.")
+
+    # le réglage retenu, pour de bon : de vraies corrections des poids, à son rythme
     config = engine.model.config
     engine.model.kept = best["libres"]
     clean()
@@ -148,8 +164,7 @@ def main():
         if not all(l[0] == l[0] for l in log):
             raise RuntimeError("le calcul a donné des nombres invalides avec le meilleur réglage")
     real, hot = round(seen / (time.time() - began)), temperature() if device == "cuda" else None
-    print(f"\nVérifié sur {updates} corrections complètes : {spaced(real)} jetons par seconde avec le meilleur réglage"
-          + (f" (au lieu de {spaced(usual['vitesse'])} avec le réglage habituel)" if usual is not best else " (c'est le réglage habituel)")
+    print(f"\nVérifié sur {updates} corrections complètes : {spaced(real)} jetons par seconde avec le réglage retenu"
           + (f". Carte à {hot} °C à la fin du test." if hot else "."))
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)

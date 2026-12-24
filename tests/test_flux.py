@@ -49,6 +49,8 @@ ROOM = {s: 3_000 for s in flux.PARTS}
 def small(monkeypatch):
     """De petites réserves vite pleines, pour que les essais ne passent pas leur temps à aller chercher des textes."""
     monkeypatch.setattr(flux, "WORLD_ROWS", 40)
+    yield
+    tok.use(None)                                            # même si un essai échoue, les suivants retrouvent le tokenizer de départ
 
 
 @pytest.fixture
@@ -217,3 +219,48 @@ def test_a_card_crash_is_not_mistaken_for_a_full_card():
     assert grand.broken(RuntimeError("CUDA error: an illegal memory access was encountered"))
     assert not grand.broken(torch.cuda.OutOfMemoryError("CUDA out of memory")) and not grand.broken(ConnectionError("pas d'Internet"))
     assert grand.temperature() is None or 0 < grand.temperature() < 130
+
+
+def test_a_full_card_makes_training_lighter_instead_of_stopping_it(tmp_path, monkeypatch):
+    monkeypatch.setattr(flux, "ROOM", ROOM)
+    real, calls = grand.Engine.step, []
+
+    def step(self, batch, group, speed, world=.2, calm=None):
+        calls.append((self.model.kept, group))
+        if len(calls) <= 3:                                  # trois fois de suite, la carte est pleine
+            raise torch.cuda.OutOfMemoryError("CUDA out of memory")
+        return real(self, batch, group, speed, world, calm)
+
+    monkeypatch.setattr(grand.Engine, "step", step)
+    monkeypatch.setattr(grand.Engine, "forget", lambda self: None)
+    monkeypatch.setattr(torch.cuda, "empty_cache", lambda: None)
+    batch = grand.Flux.batch
+
+    def no_room_for_checks(self, n, rng, part="train"):      # et au moment du contrôle, la carte est encore pleine
+        if part != "train":
+            raise torch.cuda.OutOfMemoryError("CUDA out of memory")
+        return batch(self, n, rng, part)
+
+    monkeypatch.setattr(grand.Flux, "batch", no_room_for_checks)
+    grand.train(options(tmp_path, jetons=600, libres=4, sequences=2, groupe=2), net=FakeNet())
+    # d'abord moins de couches gardées (4, 2, 1, 0), puis moins de textes à la fois ; jamais d'arrêt
+    assert [c[0] for c in calls[:4]] == [4, 2, 1, 0] and calls[3][1] == 2
+    board = json.loads((tmp_path / "commun.suivi.json").read_text(encoding="utf-8"))
+    assert board["etat"] == "fini" and board["controles"] == [] and (tmp_path / "commun.pt").exists()      # sauvegardé, même sans contrôle
+    tok.use(None)
+
+
+def test_the_speed_test_prefers_a_fast_setting_with_memory_to_spare():
+    from jaris import vitesse
+    found = [dict(vitesse=3233, memoire=5.9, sequences=1), dict(vitesse=3009, memoire=5.7, sequences=3),
+             dict(vitesse=2975, memoire=5.9, sequences=2), dict(vitesse=2974, memoire=4.6, sequences=4)]
+    assert vitesse.choose(found)["sequences"] == 4                                # 8 % moins vite, mais 1,3 Go de marge
+    found[-1]["vitesse"] = 2500
+    assert vitesse.choose(found)["sequences"] == 3                                # trop lent : on prend le suivant
+    assert vitesse.choose(found[:1])["sequences"] == 1
+
+
+def test_the_large_model_lives_outside_the_program_folder():
+    from jaris import versions, vitesse
+    assert versions.GRAND.is_absolute() and versions.ROOT not in versions.GRAND.parents
+    assert grand.GRAND is versions.GRAND and vitesse.GRAND is versions.GRAND

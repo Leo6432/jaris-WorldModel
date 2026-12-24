@@ -6,10 +6,13 @@ Chaque version est un fichier models/v1.pt, v2.pt, … avec à côté son contr�
 par jaris.evaluate) et son examen officiel (v1.officiel.json, écrit par jaris.official). Ce qui a changé d'une version à l'autre s'écrit à la main dans versions/notes.json.
 """
 import json
+import os
 from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
 MODELS, PAGE = ROOT / "models", ROOT / "versions"
+# Le grand modèle vit hors du dossier du programme : télécharger une nouvelle version du programme ne le perd pas.
+GRAND = Path(os.environ.get("JARIS_MODELE") or Path.home() / "JarisModele")
 
 
 def number(path):

@@ -29,6 +29,7 @@ from .flux import Flux
 from .mesure import GB, METHODS, ram
 from .model import SIZES, Jaris
 from .train import duration, speak
+from .versions import GRAND
 
 WORDS = Path(__file__).with_name("vocabulaire.json")      # le tokenizer du grand modèle, le même pour tout le monde
 PER_PARAMETER = 20                                         # jetons à lire par paramètre pour un entraînement correct
@@ -313,9 +314,15 @@ def train(a, net=None):
         return note
 
     def save():
-        loss, said = check()
-        print(f"      contrôle : erreur {loss:.3f} sur des textes jamais lus\n      « Bonjour ! Comment vas-tu ? » -> {said}", flush=True)
-        seen_by["controles"].append(dict(minutes=round(minutes(), 1), jetons=tokens, erreur=loss, essai=said))
+        try:
+            loss, said = check()
+            print(f"      contrôle : erreur {loss:.3f} sur des textes jamais lus\n      « Bonjour ! Comment vas-tu ? » -> {said}", flush=True)
+            seen_by["controles"].append(dict(minutes=round(minutes(), 1), jetons=tokens, erreur=loss, essai=said))
+        except torch.cuda.OutOfMemoryError:                 # le contrôle peut attendre, la sauvegarde non
+            torch.cuda.empty_cache()
+            model.train()
+            loss = None
+            print("      contrôle remis à plus tard : pas assez de mémoire libre dans la carte graphique", flush=True)
         weights, more = engine.weights(), engine.memory()
         save_file(dict(model=weights, config=config, tokenizer=tok.NOW.spec, taille=size, minutes=round(minutes(), 1), jetons=tokens,
                        note=dict(erreur_textes_jamais_vus=loss), exemples=None, corpus=dict(flux=dict(flux.read))), out)
@@ -336,12 +343,16 @@ def train(a, net=None):
             try:
                 made = engine.step(lambda: flux.batch(seqs, rng), group, rate(top, tokens, planned), a.monde, calm)
             except torch.cuda.OutOfMemoryError:             # la carte graphique est pleine : on réduit et on continue
-                if seqs == 1:
-                    raise
-                seqs, group = max(1, seqs // 2), group * 2
                 engine.forget()
-                print(f"      mémoire de la carte graphique pleine : je passe à {seqs} séquence(s) par calcul", flush=True)
-                seen_by["sequences"] = seqs
+                if model.kept:                              # d'abord : garder moins de calculs en mémoire (un peu plus lent)
+                    model.kept //= 2
+                    print(f"      mémoire de la carte graphique pleine : je ne garde plus que {model.kept} couche(s) en mémoire", flush=True)
+                elif seqs > 1:                              # ensuite : lire moins de textes à la fois
+                    seqs, group = max(1, seqs // 2), group * 2
+                    print(f"      mémoire de la carte graphique pleine : je passe à {seqs} texte(s) par calcul", flush=True)
+                    seen_by["sequences"] = seqs
+                else:
+                    raise
                 continue
             log += made
             tokens += sum(m[2] for m in made)
@@ -415,11 +426,12 @@ def main():
     ap.add_argument("--controle", type=int, default=12, help="lots de textes jamais lus pour mesurer l'erreur")
     ap.add_argument("--journal", type=int, default=5, help="une ligne de journal toutes les … étapes")
     ap.add_argument("--seed", type=int, default=1)
-    ap.add_argument("--textes", default="data/flux", help="dossier où le flux garde ses textes")
+    ap.add_argument("--textes", help="dossier où le flux garde ses textes (par défaut : à côté du modèle)")
     ap.add_argument("--vocabulaire", default=str(WORDS))
-    ap.add_argument("--out", default="models/commun.pt")
+    ap.add_argument("--out", default=str(GRAND / "commun.pt"), help=f"le fichier du modèle (par défaut dans {GRAND})")
     a = ap.parse_args()
     a.jetons = int(a.jetons) if a.jetons else None
+    a.textes = a.textes or str(Path(a.out).parent / "flux")
     train(a)
 
 
