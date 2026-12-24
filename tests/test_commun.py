@@ -177,3 +177,17 @@ def test_exam_gives_a_mark_out_of_100(monkeypatch):
     assert 0 <= note["note"] <= 100 and all(0 <= v <= 100 for v in note["niveaux"].values())
     assert all(d["questions"] == 8 and .2 <= d["hasard"] <= .3 for d in note["details"].values())
     assert model.training
+
+
+def test_exam_reads_less_at_a_time_for_a_big_model(monkeypatch):
+    seen = []
+    monkeypatch.setattr(examen, "rows", fake_rows)
+    monkeypatch.setattr(examen, "likely", lambda model, pairs, device, budget: seen.append(budget) or [0.] * len(pairs))
+    examen.questions.cache_clear()
+    tok.use(None)
+    small = Jaris(tok.VOCAB, 32, 2, 2, 96)
+    examen.take(small, per=4)
+    monkeypatch.setattr(Jaris, "parameters", lambda self: [torch.empty(1).expand(990_000_000)])      # un modèle de 990 millions, sans le fabriquer
+    examen.take(small, per=4)
+    examen.questions.cache_clear()
+    assert seen[0] == 12_000 and 2_000 <= seen[-1] < 1_000 * 3 + 1 and len(set(seen)) == 2

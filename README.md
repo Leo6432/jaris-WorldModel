@@ -133,6 +133,9 @@ python -m jaris.grand --heures 12
   de ce mélange). Il sera le même sur tous les PC.
 - **Son examen** (`jaris/examen.py`) est passé pendant l'entraînement, sans y consacrer plus de 3 %
   du temps : pour 1 milliard de paramètres sur un seul PC, cela fait environ un examen par heure.
+- **Il ménage la carte graphique** : la page propose une puissance de 100, 75 ou 50 % (`--puissance`),
+  et l'entraînement fait une pause quand la carte dépasse 83 °C (`--chaleur`). À 50 %, elle chauffe
+  bien moins et l'entraînement va deux fois moins vite.
 
 Ce qui a été vérifié, et ce qui ne l'a pas été :
 

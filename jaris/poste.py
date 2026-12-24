@@ -25,7 +25,7 @@ import torch
 from . import commun, examen, tokenizer as tok
 from .centre import PROTOCOL, mark
 from .flux import Flux
-from .grand import WORDS, Engine
+from .grand import WORDS, Calm, Engine
 from .mesure import METHODS
 from .model import Jaris
 
@@ -136,6 +136,7 @@ def work(a, net=None):
     flux = Flux(folder / "flux", config["context"], device, net=net,
                 lease=lambda source: web.ask("/morceau", dict(source=source))["numero"])
     engine, base, version, seqs, group = None, None, None, a.sequences, a.groupe
+    calm = Calm(a.puissance, a.chaleur if device == "cuda" else 0, say, stop.exists)
     rng, examined, pause, end = np.random.default_rng(int(me["qui"], 16) % 2 ** 32 + me["tours"]), 0., a.examen * 60, "arrêté"
     say(f"Connecté au centre : modèle de {hub['parametres'] / 1e6:.0f} millions de paramètres, version {hub['version']}, "
         f"{hub['postes']} PC actif(s). Façon d'entraîner : {a.methode}, sur {seen_by['appareil']}.")
@@ -173,7 +174,7 @@ def work(a, net=None):
             finish, tokens, log, last = time.time() + loan["minutes"] * 60, 0, [], time.time()
             while time.time() < finish and not over():
                 try:
-                    made = engine.step(lambda: flux.batch(seqs, rng), group, loan["vitesse"], a.monde)
+                    made = engine.step(lambda: flux.batch(seqs, rng), group, loan["vitesse"], a.monde, calm)
                 except torch.cuda.OutOfMemoryError:
                     if seqs == 1:
                         raise
@@ -189,7 +190,8 @@ def work(a, net=None):
                     error, speed = sum(l[0] for l in log) / len(log), sum(l[2] for l in log) / (time.time() - last)
                     seen_by["historique"] = (seen_by["historique"] + [[round((time.time() - start) / 60, 2), round(error, 4)]])[-600:]
                     session["jetons"] += sum(l[2] for l in log)
-                    report("en cours", erreur=round(error, 4), vitesse=round(speed), version=version, textes=dict(souci=flux.trouble))
+                    report("en cours", erreur=round(error, 4), vitesse=round(speed), version=version, textes=dict(souci=flux.trouble),
+                           temperature=calm.last, puissance=calm.power)
                     session["jetons"] -= sum(l[2] for l in log)
                     log, last = [], time.time()
             if not tokens:
@@ -240,6 +242,8 @@ def main():
     ap.add_argument("--sequences", type=int, default=2)
     ap.add_argument("--groupe", type=int, default=16)
     ap.add_argument("--monde", type=float, default=.2)
+    ap.add_argument("--puissance", type=float, default=1., help="part du temps où la carte graphique travaille (0.5 = chauffe moins, deux fois plus lent)")
+    ap.add_argument("--chaleur", type=float, default=83, help="température de la carte (°C) à partir de laquelle on fait une pause ; 0 = jamais")
     ap.add_argument("--examen", type=float, default=5, help="examen du modèle commun au plus toutes les … minutes")
     ap.add_argument("--questions", type=int, default=examen.PER_TEST)
     ap.add_argument("--journal", type=float, default=60, help="écrire où j'en suis toutes les … secondes")

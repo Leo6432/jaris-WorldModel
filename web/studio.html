@@ -28,6 +28,7 @@ button:disabled{opacity:.55;cursor:default}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
 .chips button{box-shadow:inset 0 0 0 2px var(--on);min-height:44px;padding:0 16px}
 .chips button[aria-pressed=true]{background:var(--on);color:var(--coral)}
+.pick{margin:0 0 8px;font-weight:500}
 .voice{background:var(--bg);color:var(--ink);border-radius:26px 26px 26px 6px;padding:clamp(16px,2.4vw,26px)}
 .voice p{margin:0}
 .voice .asked{color:var(--dim);font-size:15px;margin-bottom:10px}
@@ -76,6 +77,8 @@ pre{margin:0 0 16px;font:14px/1.5 ui-monospace,Consolas,Menlo,monospace;white-sp
       <p class="lead" id="lead" hidden></p>
       <pre id="log" hidden></pre>
       <div class="chips" id="chips" hidden></div>
+      <p class="pick" id="powerlabel" hidden>Puissance de la carte graphique</p>
+      <div class="chips" id="power" hidden></div>
       <div class="row"><button class="go" id="main" hidden></button><button class="ghost" id="second" hidden></button></div>
     </div>
     <div class="voice" id="voice">
@@ -126,8 +129,9 @@ const millions = x => x >= 1e9 ? `${num(x / 1e9, 2)} milliard${x >= 2e9 ? 's' : 
 const days = m => m >= 2880 ? `${num(m / 1440)} jours` : m >= 120 ? `${num(m / 60)} heures` : `${num(m)} minutes`;
 const METHODS = { classique: 'classique', econome: 'économe en mémoire', leger: 'optimiseur léger', deporte: 'optimiseur dans la RAM' };
 const CORPUS = { petit: '1,5 Go', moyen: '3 Go', grand: '5 Go' };
-let S = null, at = 0, hours = 12, corpus = 'moyen', sending = false, chosen = false;
-try { hours = Number(localStorage.jarisHours) || 12; corpus = localStorage.jarisCorpus || 'moyen'; } catch {}
+let S = null, at = 0, hours = 12, corpus = 'moyen', sending = false, chosen = false, power = 1;
+try { hours = Number(localStorage.jarisHours) || 12; corpus = localStorage.jarisCorpus || 'moyen'; power = Number(localStorage.jarisPower) || 1; } catch {}
+const POWERS = { 1: 'Maximale', 0.75: 'Moyenne', 0.5: 'Douce' };
 
 const span = m => { m = Math.max(0, m); const h = Math.floor(m / 60), r = Math.floor(m % 60); return h ? `${h} h ${String(r).padStart(2, '0')}` : `${r} min`; };
 const clockTime = t => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ');
@@ -150,17 +154,24 @@ function draw() {
   const left = R.prevu !== undefined ? Math.max(0, R.prevu - R.minutes - (live ? (Date.now() - at) / 60000 + (S.maintenant - R.maj) / 60 : 0)) : 0;
   $('title').textContent = G ? 'Jaris, entraînement du grand modèle' : R.version ? `Jaris, entraînement de la version ${R.version.slice(1)}` : 'Jaris, entraînement';
   $('card').textContent = pc.carte ? `${pc.carte}, ${pc.memoire} Go` : 'Pas de carte graphique utilisable';
-  for (const id of ['clock', 'big', 'lead', 'log', 'chips']) $(id).hidden = true;
+  for (const id of ['clock', 'big', 'lead', 'log', 'chips', 'power', 'powerlabel']) $(id).hidden = true;
   $('clock').classList.remove('long');
   $('when').textContent = ''; button('main'); button('second');
   const pickHours = () => chips([2, 6, 12, 24], hours, v => `${v} h`, v => { hours = v; chosen = true; try { localStorage.jarisHours = v; } catch {} });
+  const pickPower = () => {            // grand modèle : ménager la carte graphique, au prix de la vitesse
+    show('powerlabel', true);
+    show('power', true, [1, 0.75, 0.5].map(v => `<button type="button" aria-pressed="${v === power}" data-v="${v}">${POWERS[v]}, ${v * 100} %</button>`).join(''));
+    $('power').onclick = e => { const b = e.target.closest('button'); if (b) { power = Number(b.dataset.v); try { localStorage.jarisPower = power; } catch {} draw(); } };
+  };
+  const go = () => post('/api/demarrer', { heures: hours, puissance: power });
   if (!G && !chosen && run === 'arrêté' && R.prevu >= 60) hours = Math.round(R.prevu / 60);      // par défaut : la durée déjà prévue
 
   if (run === 'erreur') {
     $('what').textContent = 'Problème';
     show('big', true, 'L’entraînement s’est arrêté sur une erreur');
     show('log', true, esc(R.journal || 'Le journal est vide.'));
-    button('main', R.reprenable ? 'Reprendre l’entraînement' : 'Réessayer', () => post('/api/demarrer', { heures: hours }));
+    if (G) pickPower();
+    button('main', R.reprenable ? 'Reprendre l’entraînement' : 'Réessayer', go);
     button('second', 'Copier le message', async () => { try { await navigator.clipboard.writeText(R.journal || ''); $('second').textContent = 'Copié'; } catch {} });
   } else if (live || R.demarre) {
     $('what').textContent = run === 'sauvegarde' ? 'Sauvegarde en cours' : R.demarre ? 'Démarrage' : 'Il reste';
@@ -174,8 +185,8 @@ function draw() {
     $('what').textContent = 'En pause, plan fait à';
     show('clock', true, percent(plan));
     $('when').textContent = `${millions(R.jetons)} de jetons lus en ${span(R.minutes)}. Choisis la durée de la prochaine séance, et reprends quand tu veux.`;
-    pickHours();
-    button('main', 'Reprendre l’entraînement', () => post('/api/demarrer', { heures: hours }));
+    pickHours(); pickPower();
+    button('main', 'Reprendre l’entraînement', go);
     if (!S.discussion) button('second', 'Discuter avec Jaris', async () => { await post('/api/discuter'); setTimeout(() => window.open(`http://localhost:${Number(location.port) + 1}`, '_blank'), 15000); });
   } else if (G && run === 'fini') {
     $('what').textContent = 'Le plan est terminé';
@@ -211,8 +222,8 @@ function draw() {
     $('what').textContent = G ? 'Durée de la première séance' : 'Durée prévue';
     show('clock', true, `${hours} h`);
     $('when').textContent = G ? 'Le plan complet demande des mois de calcul : tu avances par séances, et tu arrêtes quand tu veux.' : 'Plus c’est long, mieux il apprend. Tu pourras arrêter et reprendre quand tu veux.';
-    pickHours();
-    button('main', 'Démarrer l’entraînement', () => post('/api/demarrer', { heures: hours }));
+    pickHours(); if (G) pickPower();
+    button('main', 'Démarrer l’entraînement', go);
   }
 
   // ce que Jaris répond en ce moment
@@ -247,7 +258,8 @@ function draw() {
       ['Vitesse', R.vitesse ? `${num(R.vitesse)} jetons par seconde` : '–'],
       ['Déjà lu', `${millions(R.jetons)} de jetons` + (C.info ? ` (${num(R.jetons / C.info.jetons, 1)} fois le corpus)` : '')],
       ...(G ? [['Plan complet', R.reste ? `${percent(plan)}, encore ${days(R.reste)} à ce rythme` : percent(plan)],
-               ['Textes', R.textes?.souci ? 'connexion perdue, il continue avec ceux qu’il a' : 'ils arrivent au fil de l’eau']] : []),
+               ['Textes', R.textes?.souci ? 'connexion perdue, il continue avec ceux qu’il a' : 'ils arrivent au fil de l’eau'],
+               ['Carte graphique', (R.temperature ? `${num(R.temperature)} °C, ` : '') + `puissance ${num(100 * (R.puissance ?? 1))} %`]] : []),
       ['Tête world model', R.monde !== undefined ? `erreur ${num(R.monde, 2)} sur 1` : '–'],
       ...(control ? [['Mini-Python', control]] : []),
       ['Calculé sur', R.appareil],

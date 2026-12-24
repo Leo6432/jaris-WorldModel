@@ -186,7 +186,9 @@ def take(model, device="cpu", per=PER_TEST, budget=None):
     """Fait passer l'examen. Renvoie la note sur 100, la note de chaque niveau et le détail de chaque test."""
     was, t0 = model.training, time.time()
     model.eval()
-    budget = budget or (60_000 if device != "cpu" else 12_000)
+    if not budget:                                          # jetons lus à la fois : moins pour un gros modèle, qui prend plus de place
+        params = sum(p.numel() for p in model.parameters())
+        budget = max(2_000, int((60_000 if device != "cpu" else 12_000) * min(1., 5e7 / params)))
     all_q, details = questions(per), {}
     for test, qs in all_q.items():
         split = [pieces(q) for q in qs]

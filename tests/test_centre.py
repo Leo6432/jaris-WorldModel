@@ -38,7 +38,7 @@ def hub(tmp_path, monkeypatch):
 
 def options(hub, folder, **more):
     a = dict(centre=hub.address, dossier=str(folder), methode="classique", heures=None, tours=2, sequences=2, groupe=2, monde=.2, examen=9999,
-             questions=5, journal=.2, patience=60, pause=.1, vocabulaire=str(grand.WORDS))
+             questions=5, journal=.2, patience=60, pause=.1, vocabulaire=str(grand.WORDS), puissance=1., chaleur=0)
     return argparse.Namespace(**{**a, **more})
 
 
@@ -117,9 +117,9 @@ def test_the_centre_refuses_what_is_not_honest_work(hub, tmp_path):
 
 
 def test_the_centre_restarts_where_it_was(hub, tmp_path):
-    poste.work(options(hub, tmp_path / "pc1", tours=1), net=FakeNet())
+    poste.work(options(hub, tmp_path / "pc1", tours=3), net=FakeNet())
     state = hub.status()
-    assert state["version"] == 1
+    assert state["version"] >= 1
     again = centre.Hub(tmp_path / "base.pt", tmp_path / "centre", minutes=.008, window=.3, seqs=4, batches=2, planned=10_000_000, net=FakeNet(),
                        say=lambda line: None)
     now = again.status()

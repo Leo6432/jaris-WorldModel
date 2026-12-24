@@ -16,6 +16,7 @@ import contextlib
 import json
 import math
 import os
+import subprocess
 import time
 from pathlib import Path
 
@@ -45,11 +46,57 @@ def rate(top, tokens, planned):
     return top * min(1., (tokens + 1) / min(WARM, .01 * planned + 1)) * (.1 + .9 * .5 * (1 + math.cos(math.pi * done)))
 
 
+def broken(error):
+    """Cette erreur vient-elle d'un plantage de la carte graphique (et pas d'un simple manque de place) ?"""
+    return not isinstance(error, torch.cuda.OutOfMemoryError) and (
+        isinstance(error, getattr(torch, "AcceleratorError", ())) or "CUDA" in str(error) or "cuda" in type(error).__name__.lower())
+
+
 def save_file(thing, path):
     """Écrit à côté, puis remplace d'un coup : une coupure de courant ne laisse jamais un fichier à moitié écrit."""
     tmp = Path(str(path) + ".tmp")
     torch.save(thing, tmp)
     os.replace(tmp, path)
+
+
+def temperature():
+    """La température de la carte graphique en °C, lue avec l'outil du pilote NVIDIA. None si on ne peut pas la lire."""
+    try:
+        out = subprocess.run(["nvidia-smi", "--query-gpu=temperature.gpu", "--format=csv,noheader,nounits"], capture_output=True,
+                             text=True, timeout=5, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        return int(out.stdout.strip().splitlines()[0])
+    except (OSError, ValueError, IndexError, subprocess.SubprocessError):
+        return None
+
+
+class Calm:
+    """Ménage la carte graphique : un temps de repos après chaque calcul, et une pause quand elle chauffe trop.
+
+    `power` = 1 : pleine puissance. 0.5 : elle se repose autant qu'elle travaille, donc elle chauffe bien moins
+    et l'entraînement va deux fois moins vite. `limit` : température (°C) à partir de laquelle on attend qu'elle
+    redescende de quelques degrés.
+    """
+
+    def __init__(self, power=1., limit=83, say=print, stopped=lambda: False, read=temperature, sleep=time.sleep):
+        self.power, self.limit, self.say, self.stopped, self.read, self.sleep = min(1., max(.1, power)), limit, say, stopped, read, sleep
+        self.last, self.looked, self.paused = None, 0., 0.
+
+    def after(self, seconds):
+        """À appeler après chaque calcul, avec sa durée."""
+        if self.power < 1:
+            self.sleep(seconds * (1 / self.power - 1))
+        if not self.limit or time.time() - self.looked < 15:
+            return
+        self.looked, self.last = time.time(), self.read()
+        if self.last is None or self.last < self.limit:
+            return
+        start = time.time()
+        self.say(f"      carte graphique à {self.last} °C : je fais une pause pour la laisser refroidir")
+        while self.last is not None and self.last > self.limit - 8 and not self.stopped():
+            self.sleep(5)
+            self.last = self.read()
+        self.paused += time.time() - start
+        self.say(f"      carte graphique à {self.last} °C : je reprends")
 
 
 class Engine:
@@ -61,6 +108,9 @@ class Engine:
     def __init__(self, model, method, top, device, memory=None):
         self.method, self.device, self.names = method, device, [n for n, _ in model.named_parameters()]
         fast, params = device == "cuda", sum(p.numel() for p in model.parameters())
+        if fast:                                            # jamais plus que la mémoire libre de la carte : sinon Windows déborde
+            free, total = torch.cuda.mem_get_info()         # sur la mémoire du PC, tout ralentit et la carte peut planter
+            torch.cuda.set_per_process_memory_fraction(max(.1, min(.98, (free - 300 * 2 ** 20) / total)))
         if method == "deporte":
             ready, missing = ram(), (0 if memory else 8 * params) + GB      # les poids sont déjà chargés ; reste la mémoire de l'optimiseur
             if fast and ready and missing > ready[1]:
@@ -87,7 +137,7 @@ class Engine:
         if fast:
             torch.backends.cuda.matmul.allow_tf32 = torch.backends.cudnn.allow_tf32 = True
 
-    def step(self, batch, group, speed, world=.2):
+    def step(self, batch, group, speed, world=.2, calm=None):
         """Une correction des poids, après `group` calculs. Renvoie pour chacun (erreur sur les mots, erreur du world model, jetons lus)."""
         model, opt, log = self.model, self.opt, []
         if self.method == "deporte":
@@ -97,6 +147,7 @@ class Engine:
                 g["lr"] = speed
             opt.zero_grad(set_to_none=True)
         for _ in range(group):
+            start = time.time()
             x, y = batch()
             with self.cast():
                 state = model.read(x)
@@ -105,6 +156,8 @@ class Engine:
                 loss = (words + world * ahead) / group
             self.scaler.scale(loss).backward()
             log.append((words.item(), ahead.item(), x.numel()))
+            if calm:
+                calm.after(time.time() - start)
         if self.method == "deporte":
             opt.step()
         else:
@@ -223,7 +276,13 @@ def train(a, net=None):
         try:
             with cast():
                 note = examen.take(model, device, per=a.questions)
+        except torch.cuda.OutOfMemoryError:
+            torch.cuda.empty_cache()
+            print("      examen remis à plus tard : pas assez de mémoire libre dans la carte graphique", flush=True)
+            return None
         except Exception as e:
+            if broken(e):                                   # la carte graphique a planté : continuer cacherait où et pourquoi
+                raise
             print(f"      examen impossible pour l'instant : {type(e).__name__} : {str(e)[:150]}", flush=True)
             return None
         seen_by["examens"].append(dict(minutes=round(minutes(), 1), jetons=tokens, note=note["note"], niveaux=note["niveaux"],
@@ -243,7 +302,9 @@ def train(a, net=None):
                        minutes=round(minutes(), 2), etapes=step, **more), suite)
         flux.save()
 
-    log, last, saved, pause = [], time.time(), time.time(), a.examen * 60
+    log, last, pause = [], time.time(), a.examen * 60
+    saved = time.time() - max(0, a.sauver * 60 - 600)        # première sauvegarde après 10 minutes, puis à l'intervalle choisi
+    calm = Calm(a.puissance, a.chaleur if fast else 0, lambda line: print(line, flush=True), stop.exists)
     examined = time.time() - pause + 60              # premier examen après une minute d'entraînement
     end = "fini"
     try:
@@ -252,7 +313,7 @@ def train(a, net=None):
                 end = "pause"
                 break
             try:
-                made = engine.step(lambda: flux.batch(seqs, rng), group, rate(top, tokens, planned), a.monde)
+                made = engine.step(lambda: flux.batch(seqs, rng), group, rate(top, tokens, planned), a.monde, calm)
             except torch.cuda.OutOfMemoryError:             # la carte graphique est pleine : on réduit et on continue
                 if seqs == 1:
                     raise
@@ -279,7 +340,8 @@ def train(a, net=None):
                 if len(history) > 2400:                     # sur des mois : on garde toute la courbe, en moins fin
                     history[:] = [[round((a[0] + b[0]) / 2, 2), round((a[1] + b[1]) / 2, 4)] for a, b in zip(history[::2], history[1::2])]
                 report(erreur=round(error, 4), monde=round(sum(l[1] for l in log) / len(log), 4), vitesse=round(speed),
-                       reste=round(left), textes=dict(lus=dict(flux.read), souci=flux.trouble))
+                       reste=round(left), textes=dict(lus=dict(flux.read), souci=flux.trouble), temperature=calm.last,
+                       puissance=calm.power)
                 print(f"{minutes():8.1f} min  étape {step:7d}  erreur {error:.3f}  {speed:,.0f} jetons/s  "
                       f"{100 * tokens / planned:.3f} % du plan  reste {left / 1440:.1f} jours à ce rythme"
                       + (f"  (textes : {flux.trouble})" if flux.trouble else ""), flush=True)
@@ -297,6 +359,12 @@ def train(a, net=None):
     except KeyboardInterrupt:
         end = "arrêté"
         print("Arrêt demandé : je sauvegarde. Pour continuer plus tard, relance la même commande.", flush=True)
+    except Exception as e:                                  # pour comprendre un plantage : où en était la machine
+        free = ram()
+        print(f"Erreur après {(time.time() - start) / 60:.0f} min de séance, à l'étape {step}. Carte graphique : {temperature()} °C"
+              + (f", {torch.cuda.max_memory_allocated() / GB:.1f} Go utilisés au plus" if fast and not broken(e) else "")
+              + (f". Mémoire du PC libre : {free[1] / GB:.0f} Go" if free else "") + ". La dernière sauvegarde est intacte.", flush=True)
+        raise
     report("sauvegarde")
     save()
     flux.close()
@@ -317,7 +385,9 @@ def main():
     ap.add_argument("--lr", type=float, help="vitesse d'apprentissage la plus haute (par défaut : selon la taille)")
     ap.add_argument("--horizon", type=int, default=8)
     ap.add_argument("--monde", type=float, default=.2)
-    ap.add_argument("--sauver", type=float, default=60, help="sauvegarde toutes les … minutes")
+    ap.add_argument("--sauver", type=float, default=30, help="sauvegarde toutes les … minutes (la première après 10 minutes)")
+    ap.add_argument("--puissance", type=float, default=1., help="part du temps où la carte graphique travaille (0.5 = chauffe moins, deux fois plus lent)")
+    ap.add_argument("--chaleur", type=float, default=83, help="température de la carte (°C) à partir de laquelle l'entraînement fait une pause ; 0 = jamais")
     ap.add_argument("--examen", type=float, default=5, help="examen à 4 niveaux au plus toutes les … minutes")
     ap.add_argument("--questions", type=int, default=examen.PER_TEST, help="questions par test de l'examen")
     ap.add_argument("--controle", type=int, default=12, help="lots de textes jamais lus pour mesurer l'erreur")

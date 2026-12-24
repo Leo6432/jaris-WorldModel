@@ -104,7 +104,9 @@ def test_the_large_model_is_driven_by_sessions(desk, monkeypatch):
     monkeypatch.setattr(desk, "launch", lambda name, args, log: started.append((name, args)))
     assert desk.corpus()["pret"] and desk.state()["grand"] and desk.run()["etat"] == "aucun"       # pas de corpus à préparer
     desk.start(12)
-    assert started[-1][0] == "train" and started[-1][1][:4] == ["-m", "jaris.grand", "--heures", "12"]
+    assert started[-1][0] == "train" and started[-1][1][:6] == ["-m", "jaris.grand", "--heures", "12", "--puissance", "1.0"]
+    desk.start(12, .5)                                                            # ménager la carte graphique
+    assert started[-1][1][4:6] == ["--puissance", "0.5"]
     board("en cours", version="v7")                                               # une ancienne version ne compte pas ici
     assert desk.run()["etat"] == "aucun"
     desk.jobs["train"] = Job(None)

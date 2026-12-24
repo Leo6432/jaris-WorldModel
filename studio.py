@@ -110,11 +110,12 @@ class Studio:
         if size in SIZES:
             self.launch("corpus", ["-m", "jaris.corpus", "--taille", size, "--out", str(CORPUS)], ROOT / "data" / "corpus.log")
 
-    def start(self, hours):
+    def start(self, hours, power=1.):
         """Démarre un entraînement, ou reprend celui qui a été arrêté."""
         run = self.run()
         if self.grand:                                        # il reprend tout seul là où il s'était arrêté
-            return self.launch("train", ["-m", "jaris.grand", "--heures", str(hours), "--out", str(MODELS / "commun.pt")], MODELS / "journal.log")
+            return self.launch("train", ["-m", "jaris.grand", "--heures", str(hours), "--puissance", str(power),
+                                         "--out", str(MODELS / "commun.pt")], MODELS / "journal.log")
         if run.get("reprenable") and run["etat"] in ("arrêté", "erreur", "fini"):
             minutes = max(hours * 60, run["minutes"] + 1) if run["etat"] != "fini" else run["minutes"] + hours * 60
             args = ["-m", "jaris.train", "--reprendre", str(MODELS / f"{run['version']}.pt"), "--minutes", str(round(minutes, 1))]
@@ -188,7 +189,7 @@ def make_handler(studio, port):
                 if self.path == "/api/corpus":
                     studio.make_corpus(str(q["taille"]))
                 elif self.path == "/api/demarrer":
-                    studio.start(min(max(float(q["heures"]), .02), 240))
+                    studio.start(min(max(float(q["heures"]), .02), 240), min(max(float(q.get("puissance", 1)), .25), 1))
                 elif self.path == "/api/arreter":
                     studio.stop()
                 elif self.path == "/api/discuter":

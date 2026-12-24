@@ -147,7 +147,7 @@ def test_someone_else_can_hand_out_the_pieces(words, tmp_path):
 
 def options(folder, **more):
     a = dict(taille="mini", methode="deporte", heures=None, jetons=3000, sequences=2, groupe=2, contexte=32, lr=None, horizon=8, monde=.2,
-             sauver=999, examen=9999, questions=5, controle=2, journal=2, seed=1, textes=str(folder / "flux"),
+             sauver=999, examen=9999, questions=5, controle=2, journal=2, seed=1, textes=str(folder / "flux"), puissance=1., chaleur=0,
              vocabulaire=str(grand.WORDS), out=str(folder / "commun.pt"))
     return argparse.Namespace(**{**a, **more})
 
@@ -194,3 +194,26 @@ def test_the_plan_slows_down_gently():
     planned = 20e9
     assert grand.rate(top, 0, planned) < top / 1000 and grand.rate(top, grand.WARM, planned) == pytest.approx(top, rel=.01)
     assert grand.rate(top, planned / 2, planned) == pytest.approx(.55 * top, rel=.01) and grand.rate(top, planned, planned) == pytest.approx(.1 * top)
+
+
+def test_the_card_rests_when_asked_and_pauses_when_too_hot():
+    naps, heat, said = [], iter([70, 88, 86, 80, 74]), []
+    calm = grand.Calm(.5, 83, said.append, read=lambda: next(heat), sleep=naps.append)
+    calm.after(2.)                                           # à moitié puissance : autant de repos que de travail ; 70 °C, tout va bien
+    assert naps == [2.] and calm.last == 70 and not said
+    calm.looked = 0
+    calm.after(1.)                                           # 88 °C : pause jusqu'à redescendre sous 75 °C
+    assert naps == [2., 1., 5, 5, 5] and calm.last == 74 and "88 °C" in said[0] and "reprends" in said[1]
+    full = grand.Calm(1., 0, said.append, read=lambda: 99, sleep=naps.append)
+    full.after(3.)                                           # pleine puissance, sans limite : rien
+    assert len(naps) == 5 and full.last is None
+    stuck = grand.Calm(1., 83, lambda line: None, stopped=lambda: True, read=lambda: 95, sleep=naps.append)
+    stuck.after(1.)                                          # trop chaud, mais on a demandé l'arrêt : il ne reste pas bloqué
+    assert len(naps) == 5
+    assert grand.Calm(5.).power == 1 and grand.Calm(0.).power == .1
+
+
+def test_a_card_crash_is_not_mistaken_for_a_full_card():
+    assert grand.broken(RuntimeError("CUDA error: an illegal memory access was encountered"))
+    assert not grand.broken(torch.cuda.OutOfMemoryError("CUDA out of memory")) and not grand.broken(ConnectionError("pas d'Internet"))
+    assert grand.temperature() is None or 0 < grand.temperature() < 130
