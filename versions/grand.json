@@ -165,6 +165,14 @@
         "Chaque PC télécharge 1,84 Go et renvoie 1,84 Go par tour. Le serveur garde le modèle commun à l'abri et le reprend après un redémarrage.",
         "Pas encore en ligne : il manque le compte Hugging Face. Pas encore essayé : de vrais PC à travers Internet."
       ]
+    },
+    {
+      "titre": "Le futur modèle s'annonce tout seul",
+      "points": [
+        "Changement de plan : les utilisateurs n'entraînent pas. L'application aura une page « Futur Jaris » : le modèle arrive bientôt, son entraînement sur 100, sa note à l'examen.",
+        "Pendant l'entraînement, un petit fichier public de nombres est renvoyé tout seul, au plus toutes les 10 minutes. L'application le relit.",
+        "L'entraînement à plusieurs reste prêt (serveur, programme des PC, essai réel à deux PC), mais il n'est pas en ligne : il lui faut un serveur allumé jour et nuit."
+      ]
     }
   ],
   "suite": [

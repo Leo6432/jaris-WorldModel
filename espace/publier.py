@@ -19,7 +19,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PROGRAM = ["__init__.py", "centre.py", "commun.py", "data.py", "deporte.py", "depot.py", "examen.py", "flux.py", "grand.py", "mesure.py", "model.py",
+PROGRAM = ["__init__.py", "annonce.py", "centre.py", "commun.py", "data.py", "deporte.py", "depot.py", "examen.py", "flux.py", "grand.py", "mesure.py", "model.py",
            "parle.py", "pc.py", "tokenizer.py", "train.py", "versions.py", "world.py", "controle.json", "vocabulaire.json"]
 SPACE = ["Dockerfile", "README.md", "requirements.txt", "demarre.py"]
 

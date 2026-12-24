@@ -145,6 +145,9 @@ python -m jaris.grand --heures 12
   porte 4,13 caractères en moyenne au lieu de 3,92, soit 5 % de texte en plus pour le même calcul
   (`models/essais_jetons.json`). Un petit entraînement de comparaison montre qu'il n'apprend pas
   moins bien ; il ne montre pas de gain direct sur la qualité.
+- **Il dit au public où il en est** (`jaris/annonce.py`) : pendant l'entraînement, un petit fichier de nombres (avancement,
+  notes à l'examen) est renvoyé tout seul sur Hugging Face, au plus toutes les 10 minutes. La page « Futur Jaris » de
+  l'application le relit. Une fois, sur le PC qui entraîne : `python -m jaris.annonce` pour enregistrer le jeton.
 - **Le serveur commun se met en ligne sur Hugging Face** avec `python espace/publier.py` (dossier `espace/` : la machine
   gratuite qui fait tourner `jaris/centre.py`, et `jaris/depot.py` qui garde le modèle commun à l'abri). Mesuré avec
   991 millions de paramètres sur 2 processeurs : 10,5 Go de mémoire, 5 minutes par fusion (`models/essais_commun.json`).

@@ -25,6 +25,7 @@ import numpy as np
 import torch
 
 from . import examen, tokenizer as tok
+from .annonce import Announcer
 from .deporte import RAM_PER_PARAMETER, Deported, half
 from .flux import Flux
 from .mesure import GB, METHODS, ram
@@ -318,7 +319,10 @@ def session(a, net, streak, until):
                        avancement=round(tokens / planned, 6), maj=time.time(), **more)
         board.with_suffix(".tmp").write_text(json.dumps(seen_by, ensure_ascii=False), encoding="utf-8")
         os.replace(board.with_suffix(".tmp"), board)
+        if public and etat != "textes":                     # l'annonce publique (jaris/annonce.py) : au plus toutes les 10 minutes
+            public.tell(seen_by, force=etat in ("pause", "arrêté", "fini"), wait=20 if etat in ("pause", "arrêté", "fini") else 0)
 
+    public = Announcer(say=lambda line: print(line, flush=True)) if getattr(a, "annonce", False) else None
     report("textes")
     print("Je vais chercher les premiers textes…", flush=True)
     flux = Flux(a.textes, config["context"], device, net=net)
@@ -507,6 +511,8 @@ def main():
     ap.add_argument("--chaleur", type=float, default=83, help="température de la carte (°C) à partir de laquelle l'entraînement fait une pause ; 0 = jamais")
     ap.add_argument("--examen", type=float, default=5, help="examen à 4 niveaux au plus toutes les … minutes")
     ap.add_argument("--questions", type=int, default=examen.PER_TEST, help="questions par test de l'examen")
+    ap.add_argument("--annonce", action=argparse.BooleanOptionalAction, default=True,
+                    help="dire au public où en est le modèle (un petit fichier de nombres, relu par l'application Jaris)")
     ap.add_argument("--reponse", type=int, default=LIMIT, help="longueur (en jetons) d'une réponse à une question posée pendant l'entraînement")
     ap.add_argument("--controle", type=int, default=12, help="lots de textes jamais lus pour mesurer l'erreur")
     ap.add_argument("--journal", type=int, default=5, help="une ligne de journal toutes les … étapes")
