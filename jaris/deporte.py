@@ -18,12 +18,16 @@ RAM_PER_PARAMETER = 13          # octets de RAM par paramètre : poids exacts, d
 class Deported:
     """Le même calcul qu'AdamW, mais fait dans la RAM, un tableau de nombres à la fois."""
 
-    def __init__(self, model, lr, betas=(.9, .95), weight_decay=.1, eps=1e-8, clip=1.):
+    def __init__(self, model, lr, betas=(.9, .95), weight_decay=.1, eps=1e-8, clip=1., memory=None):
+        """`memory` = (lent, large, pas) pour reprendre un entraînement ; sinon l'optimiseur part de zéro.
+
+        Les poids exacts ne sont pas recopiés : si le modèle est encore dans la RAM en précision normale, ce sont
+        les siens. Une copie de plus, pour 1 milliard de paramètres, coûterait 4 Go.
+        """
         self.params = [p for p in model.parameters() if p.requires_grad]
-        self.exact = [p.detach().to("cpu", torch.float32).clone() for p in self.params]
-        self.slow = [torch.zeros_like(e) for e in self.exact]
-        self.wide = [torch.zeros_like(e) for e in self.exact]
-        self.lr, self.betas, self.decay, self.eps, self.clip, self.steps = lr, betas, weight_decay, eps, clip, 0
+        self.exact = [p.detach().to("cpu", torch.float32) for p in self.params]
+        self.slow, self.wide, self.steps = memory or ([torch.zeros_like(e) for e in self.exact], [torch.zeros_like(e) for e in self.exact], 0)
+        self.lr, self.betas, self.decay, self.eps, self.clip = lr, betas, weight_decay, eps, clip
 
     @torch.no_grad()
     def step(self):

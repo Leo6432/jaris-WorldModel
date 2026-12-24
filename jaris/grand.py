@@ -82,14 +82,11 @@ def train(a, net=None):
     done = {k: rest.get(k, 0) for k in ("jetons", "minutes", "etapes")}
 
     if method == "deporte":
-        memory = ram()
-        need = params * RAM_PER_PARAMETER + 2 * GB
-        if fast and memory and need > memory[1] + 4 * params:      # les poids déjà chargés comptent dans ce besoin
-            raise SystemExit(f"Il faut environ {need / GB:.0f} Go de mémoire (RAM) libre pour ce modèle, il y en a {memory[1] / GB:.0f}. "
-                             "Ferme d'autres programmes, ou choisis une taille plus petite.")
-        opt = Deported(model, top)                          # il garde les poids exacts dans la RAM…
-        if rest:
-            opt.slow, opt.wide, opt.steps = rest["lent"], rest["large"], rest["pas"]
+        memory, missing = ram(), (0 if rest else 8 * params) + GB      # les poids sont déjà chargés ; reste la mémoire de l'optimiseur
+        if fast and memory and missing > memory[1]:
+            raise SystemExit(f"Ce modèle demande environ {params * RAM_PER_PARAMETER / GB:.0f} Go de mémoire (RAM), et il n'en reste que "
+                             f"{memory[1] / GB:.0f} Go de libre. Ferme d'autres programmes, puis relance.")
+        opt = Deported(model, top, memory=(rest["lent"], rest["large"], rest["pas"]) if rest else None)    # les poids exacts restent dans la RAM…
         model = half(model, device) if fast else model      # … et la carte reçoit leur copie en demi-précision
     else:
         model.to(device)

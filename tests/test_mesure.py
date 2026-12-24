@@ -156,6 +156,20 @@ def test_half_precision_model_trains_with_the_deported_optimizer():
     assert errors[-1] == errors[-1] and errors[-1] < errors[0] - .3
 
 
+def test_deported_optimizer_does_not_copy_the_weights():
+    from jaris.deporte import Deported, half
+    from jaris.model import Jaris
+    model = Jaris(40, 32, 2, 2, 24, horizon=4)
+    opt = Deported(model, 1e-2)
+    assert all(e.data_ptr() == p.data_ptr() for e, p in zip(opt.exact, model.parameters()))      # les mêmes nombres, pas une copie
+    before = [e.clone() for e in opt.exact]
+    half(model, "cpu")                                       # le modèle part en demi-précision : les poids exacts ne bougent pas
+    assert all(torch.equal(e, b) and e.dtype == torch.float32 for e, b in zip(opt.exact, before))
+    assert all(p.dtype == torch.bfloat16 and p.data_ptr() != e.data_ptr() for e, p in zip(opt.exact, model.parameters()))
+    again = Deported(model, 1e-2, memory=(opt.slow, opt.wide, 7))
+    assert again.steps == 7 and again.slow is opt.slow
+
+
 def test_deported_method_checks_the_pc_memory_first():
     r = mesure.attempt(1664, 28, 26, "deporte", "cpu", room=4 * mesure.GB)
     assert not r["tient"] and "RAM" in r["pourquoi"]
