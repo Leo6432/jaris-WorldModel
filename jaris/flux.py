@@ -13,9 +13,12 @@ Les sources, et la part de chacune dans ce que le modèle lit :
 
     python -m jaris.flux          montre un morceau de chaque source et ce qui en est gardé
 """
+import ast
 import random
+import re
 import threading
 import time
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -37,9 +40,32 @@ LONGEST, TALK_ROWS, WORLD_ROWS = 8000, 4000, 3000
 
 
 # ---- un document -> le texte que Jaris lira (ou None s'il ne vaut pas la peine)
+# Ces règles viennent d'une vérification sur 9 000 pages web, 1 900 fichiers Python et toutes les conversations
+# (models/audit_textes.json). Elles sont volontairement sévères : il y a bien plus de textes qu'il n'en faut.
+
+COMMON = frozenset("le la les de des du et en un une que qui dans pour est pas au aux sur par avec ce cette ses son sa se ne plus ou "
+                   "il elle nous vous ils on a à".split())
+WORDS = re.compile(r"[a-zàâçéèêëîïôûùüÿœ]+")
+# contenus pour adultes, jeux d'argent, médicaments vendus par courrier : un assistant ne doit pas apprendre ça
+ADULT = re.compile(r"\bporn|\bxxx\b|\bsexe? (gratuit|amateur|hard)|plan[s]? cul|\bescort[e]?s?\b|call[- ]girl|\bputes?\b|\bsalopes?\b|\bnichons\b"
+                   r"|rencontre[s]? (coquine|sexe|adulte|cougar)|webcam (sexe|coquine)|(femme|mature)s? cougars?|film[s]? (x\b(?!-)|érotique)"
+                   r"|casino[s]? en ligne|paris sportifs|bonus sans dépôt|machines? à sous|\bviagra\b|\bcialis\b", re.I)
+SHOP = re.compile(r"€|\bprix\b|livraison|panier|promo|acheter|commande|en stock|boutique|tarif|réduction|soldes|code promo|pas cher", re.I)
+BROKEN = re.compile(r"[ÃĂ][©¨ȘȘª§¹»¢®´\u00a0\u0080-\u009f]|â€|Ĺ“|ďż˝|\ufffd")       # accents abîmés par une mauvaise conversion
+LOCAL = re.compile(r"\b\d{5}\b|\b0\d([ .]?\d\d){4}\b|\bdevis\b", re.I)      # codes postaux, téléphones, « devis » : annuaires et pages d'artisans
+LEGAL = re.compile(r"conditions générales|mentions légales|politique de confidentialité|données personnelles|\bcookies\b", re.I)
+REFUSAL = re.compile(r"^(je suis désolée?|désolée?[, ]|en tant qu'(ia|intelligence|assistant|modèle)|je ne peux pas|as an ai)", re.I)
+
+
+def french(text):
+    """Vrai si le texte est écrit en français : assez de petits mots courants parmi ses premiers et ses derniers mots."""
+    words = WORDS.findall(text.lower())
+    words = words[:300] + words[-300:] if len(words) > 600 else words
+    return len(words) > 20 and sum(w in COMMON for w in words) >= .15 * len(words)
+
 
 def web(row):
-    """Une page web. On ne garde que celles faites surtout de vraies phrases : ni menus, ni listes de liens, ni fiches produit."""
+    """Une page web. On ne garde que celles faites surtout de vraies phrases, en français, sans publicité ni contenu pour adultes."""
     if row.get("language_score", 1) < .9:
         return None
     lines, seen = [], set()
@@ -50,21 +76,32 @@ def web(row):
             lines.append(line)
     total = sum(map(len, lines))
     if total < 600 or sum(len(l) for l in lines if len(l) >= 80) < .6 * total:
-        return None
-    return tok.plain("\n".join(lines)[:LONGEST]) + "<fin>"
+        return None                                     # trop court, ou surtout des menus et des listes de liens
+    if len(lines) > 10 and sum(len(l) < 40 for l in lines) > .5 * len(lines):
+        return None                                     # plus de la moitié des lignes sont des bouts de liste
+    text = "\n".join(lines)[:LONGEST]
+    if len(ADULT.findall(text)) >= 2 or len(SHOP.findall(text)) >= 2 * len(text) / 1000 or len(BROKEN.findall(text)) >= 3:
+        return None                                     # contenu pour adultes, page de boutique, accents abîmés
+    if LEGAL.search(text[:300]) or not french(text):
+        return None                                     # conditions de vente et autres textes juridiques tout faits ; autre langue
+    if len(LOCAL.findall(text)) >= max(3, 2 * len(text) / 1000):
+        return None                                     # annuaire ou page fabriquée en série pour chaque ville
+    return tok.plain(text) + "<fin>"
 
 
 def wiki(row):
     text = row["text"]
     for mark in CUT:
         text = text.split(mark)[0]
-    if len(text) < 500:
-        return None
-    return f"{tok.plain(row['title'])}\n\n{tok.plain(text[:LONGEST].strip())}<fin>"
+    text = text[:LONGEST].strip()
+    lines = [l for l in text.split("\n") if l.strip()]
+    if len(text) < 500 or sum(len(l) for l in lines if len(l) >= 80) < .5 * len(text):
+        return None                                     # une ébauche, ou un article fait surtout de listes
+    return f"{tok.plain(row['title'])}\n\n{tok.plain(text)}<fin>"
 
 
 def code(row):
-    """Un fichier Python sous licence permissive, écrit à la main (ni données, ni code compressé, ni questions d'examen)."""
+    """Un fichier Python 3 correct, sous licence permissive, écrit à la main (ni données, ni code compressé, ni questions d'examen)."""
     text = row["code"]
     if row["language"] != "Python" or row["license"] not in FREE or not 200 <= len(text) <= 40_000:
         return None
@@ -74,7 +111,20 @@ def code(row):
     lines = text.split("\n")
     if max(map(len, lines)) > 300 or sum(c.isascii() for c in text) < .9 * len(text) or len(lines) < 8:
         return None
-    return tok.plain(text[:LONGEST].rstrip()) + "<fin>"
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")             # lu, jamais exécuté : écarte le Python 2 et les fichiers cassés
+            tree = ast.parse(text)
+    except Exception:
+        return None
+    if len(text) > LONGEST:                             # un fichier trop long est coupé après sa dernière fonction entière
+        ends, size = [], 0
+        for line in lines:
+            size += len(line) + 1
+            ends.append(size)
+        whole = [n.end_lineno for n in tree.body if ends[n.end_lineno - 1] <= LONGEST]
+        text = text[:ends[whole[-1] - 1]] if whole else text[:LONGEST].rsplit("\n", 1)[0]
+    return tok.plain(text.rstrip()) + "<fin>"
 
 
 def talk(row, human=False):
@@ -83,9 +133,12 @@ def talk(row, human=False):
         return None
     out, first = [], (row["context"].strip() + "\n\n" if row["context"] and row["context"].strip() else "")
     for a, b in zip(turns[::2], turns[1::2]):
-        if a["role"] != "user" or b["role"] != "assistant" or not a["text"].strip() or not b["text"].strip():
+        ask, answer = a["text"].strip(), b["text"].strip()
+        if a["role"] != "user" or b["role"] != "assistant" or not ask or not answer:
             break
-        out.append(f"<toi>{tok.plain(first + a['text'].strip())}<jaris>{tok.plain(b['text'].strip())}<fin>")
+        if len(answer) < 40 and not out or REFUSAL.match(answer) or (len(answer) > 200 and not french(answer)):
+            break                                       # réponse expédiée, refus tout fait, ou réponse restée en anglais
+        out.append(f"<toi>{tok.plain(first + ask)}<jaris>{tok.plain(answer)}<fin>")
         first = ""
     return "".join(out) or None
 

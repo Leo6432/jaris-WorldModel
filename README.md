@@ -133,6 +133,12 @@ python -m jaris.grand --heures 12
 - **Ses textes arrivent d'Internet pendant l'entraînement** (`jaris/flux.py`), par morceaux de
   quelques Mo : pages web triées (FineWeb-2), Wikipédia, code Python sous licence permissive,
   conversations et mini-Python. Il faut donc rester connecté.
+- **Ses textes ont été vérifiés sur un échantillon** (`models/audit_textes.json`) : 9 000 pages web,
+  1 900 fichiers Python, toutes les conversations. Le tri de `jaris/flux.py` écarte les contenus pour
+  adultes et les jeux d'argent, les boutiques, les annuaires, les textes en anglais ou mal encodés,
+  le code qui n'est pas du Python 3 correct, les refus tout faits. Ce n'est pas parfait : des
+  publicités bien rédigées passent encore, et la plupart des conversations sont traduites de
+  l'anglais par une machine.
 - **Son tokenizer est fixé** dans `jaris/vocabulaire.json` (32 768 jetons, appris sur un échantillon
   de ce mélange). Il sera le même sur tous les PC.
 - **Son examen** (`jaris/examen.py`) est passé pendant l'entraînement, sans y consacrer plus de 3 %

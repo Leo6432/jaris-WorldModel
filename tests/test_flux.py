@@ -264,3 +264,52 @@ def test_the_large_model_lives_outside_the_program_folder():
     from jaris import versions, vitesse
     assert versions.GRAND.is_absolute() and versions.ROOT not in versions.GRAND.parents
     assert grand.GRAND is versions.GRAND and vitesse.GRAND is versions.GRAND
+
+
+def page(text):
+    return dict(text=text, language_score=1.)
+
+
+def test_web_pages_an_assistant_should_not_learn_from_are_dropped():
+    assert flux.web(page(PROSE))                                                  # une page ordinaire passe
+    gambling = PROSE + "Le meilleur casino en ligne vous offre un bonus sans dépôt pour jouer aux machines à sous dès ce soir.\n"
+    assert flux.web(page(gambling)) is None                                       # jeux d'argent (même règle que les contenus pour adultes)
+    assert flux.web(page(PROSE + "Le journal a publié hier une longue enquête sur les paris sportifs chez les adolescents de la région.\n"))    # une simple mention passe
+    shop = PROSE + "Prix : 40 € avec livraison offerte. Ajoutez au panier, code promo valable, acheter maintenant, en stock dans la boutique.\n"
+    assert flux.web(page(shop)) is None                                           # page de boutique
+    broken = PROSE.replace("é", "Ă©").replace("à", "Ă ")
+    assert flux.web(page(broken)) is None                                         # accents abîmés par une mauvaise conversion
+    english = "".join(f"Chapter {i}. The house stood at the end of a long road lined with old oak trees, and nobody had been inside for many years now.\n" for i in range(8))
+    assert flux.web(page(english)) is None                                        # pas en français
+    assert flux.web(page("Conditions générales de vente\n" + PROSE)) is None      # texte juridique tout fait
+    local = PROSE + "Couvreur à Laval 53000, devis gratuit au 02 43 00 00 00. Couvreur à Mayenne 53100, devis gratuit. Couvreur à Evron 53600.\n"
+    assert flux.web(page(local)) is None                                          # page fabriquée en série pour chaque ville
+    listed = PROSE + "".join(f"Lien numéro {i}\n" for i in range(30))
+    assert flux.web(page(listed)) is None                                         # plus de bouts de liste que de phrases
+
+
+def test_only_python_3_that_reads_correctly_is_kept_and_long_files_are_cut_cleanly():
+    row = dict(repo_name="moi/outil", path="a.py", language="Python", license="mit")
+    assert flux.code({**row, "code": SCRIPT})
+    assert flux.code({**row, "code": SCRIPT.replace("return count", "print count")}) is None       # Python 2
+    assert flux.code({**row, "code": SCRIPT + "def broken(:\n    pass\n"}) is None                   # fichier cassé
+    long = "".join(f"def f{i}(values):\n    total = {i}\n    for value in values:\n        total += value\n    return total\n\n\n" for i in range(200))
+    cut = flux.code({**row, "code": long})[:-5]
+    assert 6000 < len(cut) <= flux.LONGEST and cut.rstrip().endswith("return total")
+    import ast
+    assert len(ast.parse(cut).body) > 50                                          # coupé après une fonction entière : toujours du Python correct
+
+
+def test_list_articles_and_ready_made_refusals_are_dropped():
+    lists = "Filmographie\n" + "".join(f"19{i} : un film\n" for i in range(60, 99)) + PROSE[:200]
+    assert flux.wiki(dict(title="Acteur", text=lists)) is None and flux.wiki(dict(title="Chêne", text=PROSE))
+
+    def talk(answer, question="Peux-tu m'aider ?"):
+        return flux.talk(dict(conversation=[dict(role="user", text=question), dict(role="assistant", text=answer)], context=None, author="chatbot", source="essai"))
+
+    assert talk("Bien sûr, voici une explication assez longue pour être utile à quelqu'un.")
+    assert talk("Je suis désolé, mais en tant qu'IA je ne peux pas répondre à cette demande précise.") is None
+    assert talk("En tant qu'intelligence artificielle, je n'ai pas d'opinion sur cette question délicate.") is None
+    assert talk("Oui.") is None
+    assert talk("The house stood at the end of a long road lined with old oak trees, and nobody had been inside for many years. " * 3) is None
+    assert flux.french(PROSE) and not flux.french("Hello world") and not flux.french("")

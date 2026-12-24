@@ -1,0 +1,93 @@
+{
+ "quoi": "Vérification des textes d'entraînement du grand modèle sur un échantillon de chaque source, avant et après le renforcement du tri (jaris/flux.py).",
+ "limites": "Un échantillon, pas l'ensemble : 9 000 pages web sur plusieurs centaines de millions. Les parts sont mesurées par des mots-clés, donc approximatives. La qualité d'écriture (textes traduits par une machine, pages de publicité bien rédigées) n'est pas mesurée.",
+ "web": {
+  "source": "HuggingFaceFW/fineweb-2, français",
+  "pages_lues": 9000,
+  "gardees_avant": 7249,
+  "gardees_apres": 6392,
+  "dans_les_pages_gardees_avant": {
+   "doublon exact": 0.0,
+   "même début qu'un autre": 0.0008,
+   "pas du français": 0.0022,
+   "très commercial (publicité, boutique)": 0.0261,
+   "un peu commercial": 0.0887,
+   "contenu pour adultes ou jeux d'argent": 0.0266,
+   "mal encodé": 0.0004,
+   "coupé à 8 000 caractères": 0.1002,
+   "surtout des lignes courtes": 0.0868
+  },
+  "ecartees_apres_par_regle": {
+   "trop court": 1292,
+   "surtout des bouts de liste": 473,
+   "menus et listes de liens": 392,
+   "page de boutique ou publicité": 155,
+   "contenu pour adultes ou jeux d'argent": 152,
+   "langue incertaine": 67,
+   "texte juridique tout fait": 56,
+   "annuaire ou page d'artisan en série": 17,
+   "pas en français": 2,
+   "accents abîmés": 2
+  },
+  "restes_apres": {
+   "encore un mot du tri adultes (une seule fois)": 0.0099,
+   "un peu commercial": 0.0879,
+   "encore un accent abîmé": 0.0009
+  }
+ },
+ "code": {
+  "source": "codeparrot/github-code-clean",
+  "fichiers_python_lus": 1893,
+  "gardes_avant": 1118,
+  "gardes_apres": 972,
+  "python3_correct_avant": 0.8694,
+  "python3_correct_apres": 0.999,
+  "licences": {
+   "mit": 573,
+   "apache-2.0": 246,
+   "bsd-3-clause": 238,
+   "bsd-2-clause": 33,
+   "isc": 16,
+   "cc0-1.0": 7,
+   "unlicense": 5
+  }
+ },
+ "conversations": {
+  "source": "angeluriot/french_instruct",
+  "lues": 275600,
+  "gardees_avant": 221058,
+  "gardees_apres": 205896,
+  "auteurs_avant": {
+   "chatbot": 135845,
+   "human": 85213
+  },
+  "auteurs_apres": {
+   "human": 81924,
+   "chatbot": 123972
+  },
+  "origines": {
+   "Human ChatGPT Comparison Corpus (translated)": 82729,
+   "Evol Instruct (translated)": 56747,
+   "Stanford Alpaca (translated)": 51243,
+   "Dolly (translated)": 14896,
+   "Grade School Math (translated)": 8792,
+   "WikiHow FR": 2156,
+   "Aya Dataset": 1412,
+   "Share GPT FR": 1385
+  },
+  "dans_les_conversations_gardees_avant": {
+   "réponse qui commence par une excuse ou un refus": 0.0206,
+   "réponse très courte (moins de 40 caractères)": 0.0397,
+   "contient du code": 0.0521,
+   "réponse pas en français": 0.0086,
+   "même question qu'une autre": 0.2748
+  }
+ },
+ "wiki": {
+  "source": "wikimedia/wikipedia 20231101.fr",
+  "articles_lus": 2000,
+  "gardes_avant": 1666,
+  "gardes_apres": 1534,
+  "defaut_connu": "des dates et des noms manquent dans certaines phrases : ils étaient dans des modèles de mise en page que ce jeu de données a retirés"
+ }
+}

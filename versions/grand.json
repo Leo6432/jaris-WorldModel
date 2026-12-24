@@ -129,6 +129,16 @@
         "Le calcul de la correction parcourt maintenant la mémoire 9 fois au lieu de 12, pour le même résultat au nombre près.",
         "Sur la machine de mise au point, il prend 18 % de temps en moins. Sur la carte de 8 Go, cela devrait donner environ 2 % de vitesse en plus : ce n'est pas encore mesuré."
       ]
+    },
+    {
+      "titre": "Les textes vérifiés sur un grand échantillon, puis retriés",
+      "points": [
+        "Sur 9 000 pages web lues, le premier tri en gardait 7 249. Parmi elles : environ 3 % de contenus pour adultes ou de jeux d'argent, 3 % de pages de boutique, quelques textes en anglais ou aux accents abîmés.",
+        "Le tri renforcé en garde 6 282. Il écarte en plus les contenus pour adultes, les boutiques, les annuaires, les textes juridiques tout faits et les pages faites de listes.",
+        "Code : 13 % des fichiers n'étaient pas du Python 3 correct. Ils sont écartés, et un fichier trop long est coupé après une fonction entière.",
+        "Conversations : 61 % des réponses ont été écrites par des chatbots, et la plupart sont traduites de l'anglais par une machine. Les refus tout faits et les réponses expédiées sont écartés (205 896 gardées sur 275 600).",
+        "Ce qui reste imparfait : des pages de publicité bien rédigées passent encore, et Wikipédia a des phrases où une date ou un nom manque."
+      ]
     }
   ],
   "suite": [
