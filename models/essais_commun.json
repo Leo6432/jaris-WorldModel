@@ -64,5 +64,30 @@
    "Adafactor, vitesse 0,01": 4.5102,
    "Adafactor, vitesse 0,003": 5.381
   }
+ },
+ "chevauchement": {
+  "quoi": "La carte continue de lire pendant que la RAM corrige les poids : les premières lectures de chaque groupe se font avec des poids en retard d'une correction. Erreur sur des textes jamais vus, même petit modèle, mêmes textes, 8 lectures par correction.",
+  "limites": "Un seul tirage par essai, modèle minuscule, vitesse d'apprentissage élevée : une tendance.",
+  "erreur_apres_corrections": {
+   "sans chevauchement": {
+    "250": 5.5324,
+    "500": 5.1395,
+    "750": 4.9174,
+    "1000": 4.7531
+   },
+   "1 lecture sur 8 en retard": {
+    "250": 5.5974,
+    "500": 5.1877,
+    "750": 4.9409,
+    "1000": 4.7912
+   },
+   "2 lectures sur 8 en retard": {
+    "250": 5.6156,
+    "500": 5.2254,
+    "750": 4.9758,
+    "1000": 4.8132
+   }
+  },
+  "conclusion": "Avec 1 lecture sur 8 en retard, il faut environ 4 à 6 % de corrections en plus pour la même erreur ; le gain de vitesse mesuré sur une vraie carte serait d'environ 10 %. Le gain net est presque nul : le chevauchement reste éteint par défaut."
  }
 }

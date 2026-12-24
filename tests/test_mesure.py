@@ -221,3 +221,86 @@ def test_the_reserved_memory_zone_is_only_used_on_a_graphics_card():
     from jaris.model import Jaris
     opt = Deported(Jaris(40, 32, 2, 2, 24), 1e-3, pinned=True)
     assert opt.pinned and all(opt.staged(p) is None for p in opt.params)
+
+
+def test_overlapped_corrections_compute_the_same_as_adamw_once_landed():
+    from jaris.deporte import Deported
+    from jaris.model import Jaris
+    models = []
+    for _ in range(2):
+        torch.manual_seed(0)
+        model = Jaris(50, 32, 2, 2, 24, horizon=4)
+        for b in model.blocks:
+            torch.nn.init.normal_(b.mix.weight, std=.05)
+            torch.nn.init.normal_(b.down.weight, std=.05)
+        models.append(model)
+    usual, mine = models
+    reference = torch.optim.AdamW([dict(params=[p for p in usual.parameters() if p.ndim > 1], weight_decay=.1),
+                                   dict(params=[p for p in usual.parameters() if p.ndim <= 1], weight_decay=0)], lr=3e-3, betas=(.9, .95))
+    overlapped = Deported(mine, 3e-3, overlap=True)
+    gen = torch.Generator().manual_seed(2)
+    for i in range(6):
+        x = torch.randint(0, 50, (4, 17), generator=gen)
+        reference.zero_grad()
+        step_loss(usual, x).backward()
+        torch.nn.utils.clip_grad_norm_(usual.parameters(), 1.)
+        reference.step()
+        step_loss(mine, x).backward()
+        overlapped.step()
+        assert all(p.grad is None for p in mine.parameters())            # la carte peut repartir tout de suite
+        overlapped.land()                                               # ici on attend : aucun retard, donc le même calcul
+    for (n, a), b, e in zip(usual.named_parameters(), mine.parameters(), overlapped.exact):
+        assert torch.allclose(a, b, atol=2e-6) and torch.allclose(a, e, atol=2e-6), n
+        assert e.data_ptr() != b.data_ptr()                              # les poids exacts ne sont plus ceux que le modèle lit
+
+
+def test_overlapped_corrections_arrive_between_two_readings():
+    from jaris import grand
+    from jaris.model import Jaris
+    torch.manual_seed(0)
+    engine = grand.Engine(Jaris(40, 32, 2, 2, 24, horizon=4), "deporte", 1e-2, "cpu", overlap=True)
+    engine.opt.hold = 99                                                 # le pire cas : les poids n'arrivent qu'à la correction suivante
+    start = [p.detach().clone() for p in engine.model.parameters()]
+
+    def batch():
+        x = (torch.randint(0, 40, (8, 1)) + torch.arange(25)) % 40
+        return x[:, :-1], x[:, 1:]
+
+    first = engine.step(batch, 2, 1e-2)
+    assert engine.opt.job is not None and all(torch.equal(a, p) for a, p in zip(start, engine.model.parameters()))     # pas encore arrivés
+    errors = [first[0][0]] + [engine.step(batch, 2, 1e-2)[-1][0] for _ in range(40)]
+    assert errors[-1] < errors[0] - .5                                   # même avec ce retard, il apprend
+    weights = engine.weights()                                           # demander les poids attend la correction en cours
+    assert engine.opt.job is None and all(torch.equal(weights[n], p) for n, p in engine.model.named_parameters())
+    engine.opt.hold = 0
+    engine.step(batch, 2, 1e-2)
+    engine.opt.job.join()
+    before = [p.detach().clone() for p in engine.model.parameters()]
+    engine.step(batch, 1, 1e-2)                                          # dès la lecture suivante, les nouveaux poids sont là
+    assert any(not torch.equal(a, p) for a, p in zip(before, engine.model.parameters()))
+    engine.settle()
+    engine.opt.hold, seen = 2, []                                        # un retard choisi : deux lectures avec les anciens poids
+    engine.step(batch, 1, 1e-2)
+    old = [p.detach().clone() for p in engine.model.parameters()]
+
+    def watch():
+        seen.append(all(torch.equal(a, p) for a, p in zip(old, engine.model.parameters())))
+        return batch()
+
+    engine.step(watch, 4, 1e-2)
+    assert seen == [True, True, False, False]
+
+
+def test_a_failure_in_the_background_correction_is_not_lost():
+    import pytest
+    from jaris.deporte import Deported
+    from jaris.model import Jaris
+    model = Jaris(40, 32, 2, 2, 24)
+    opt = Deported(model, 1e-2, overlap=True)
+    x = torch.randint(0, 40, (2, 9))
+    F.cross_entropy(model(x[:, :-1])[0].flatten(0, 1), x[:, 1:].flatten()).backward()
+    opt.correct = lambda *a: (_ for _ in ()).throw(MemoryError("plus de RAM"))
+    opt.step()
+    with pytest.raises(MemoryError):
+        opt.land()
+    assert opt.job is None and opt.fault is None

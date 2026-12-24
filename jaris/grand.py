@@ -115,7 +115,7 @@ class Engine:
     Il sert à l'entraînement seul (plus bas) comme à l'entraînement à plusieurs (jaris/poste.py).
     """
 
-    def __init__(self, model, method, top, device, memory=None, kept=0, pinned=False):
+    def __init__(self, model, method, top, device, memory=None, kept=0, pinned=False, overlap=False):
         self.method, self.device, self.names = method, device, [n for n, _ in model.named_parameters()]
         self.spent = [0., 0.]                               # secondes passées à calculer (carte), puis à corriger les poids
         fast, params = device == "cuda", sum(p.numel() for p in model.parameters())
@@ -128,7 +128,7 @@ class Engine:
                 raise SystemExit(f"Ce modèle demande environ {params * RAM_PER_PARAMETER / GB:.0f} Go de mémoire (RAM), et il n'en reste que "
                                  f"{ready[1] / GB:.0f} Go de libre. Ferme d'autres programmes, puis relance.")
             self.opt = Deported(model, top, memory=(memory["lent"], memory["large"], memory["pas"]) if memory else None,
-                                pinned=pinned)                  # les poids exacts restent dans la RAM…
+                                pinned=pinned, overlap=overlap)     # les poids exacts restent dans la RAM…
             model = half(model, device) if fast else model      # … et la carte reçoit leur copie en demi-précision
         else:
             model.to(device)
@@ -160,6 +160,10 @@ class Engine:
             opt.zero_grad(set_to_none=True)
         for _ in range(group):
             start = time.time()
+            if self.method == "deporte":
+                opt.poll()                                  # une correction finie pendant la lecture précédente ? ses poids montent
+                self.spent[1] += time.time() - start
+                start = time.time()
             x, y = batch()
             with self.cast():
                 state = model.read(x)
@@ -190,8 +194,14 @@ class Engine:
             p.grad = None
         torch.cuda.empty_cache()
 
+    def settle(self):
+        """Attend qu'une correction en cours soit finie et arrivée sur la carte (avant de sauvegarder ou de noter le modèle)."""
+        if self.method == "deporte":
+            self.opt.land()
+
     def weights(self):
         """Les poids exacts, en précision normale, dans la RAM (pour sauvegarder ou comparer)."""
+        self.settle()
         if self.method == "deporte":
             return dict(zip(self.names, self.opt.exact))
         return {n: p.detach().float().cpu() for n, p in self.model.named_parameters()}
@@ -199,6 +209,7 @@ class Engine:
     @torch.no_grad()
     def load(self, weights):
         """Remplace les poids par ceux-là (un tableau à la fois), en gardant l'élan de l'optimiseur."""
+        self.settle()
         exact = self.opt.exact if self.method == "deporte" else [None] * len(self.names)
         for name, p, e in zip(self.names, self.model.parameters(), exact):
             w = weights[name]
@@ -208,6 +219,7 @@ class Engine:
 
     def memory(self):
         """Ce que l'optimiseur doit retrouver pour reprendre."""
+        self.settle()
         if self.method == "deporte":
             return dict(lent=self.opt.slow, large=self.opt.wide, pas=self.opt.steps)
         return dict(opt=self.opt.state_dict())
@@ -243,7 +255,8 @@ def train(a, net=None):
     group = a.groupe or fast_way.get("groupe") or rest.get("groupe") or 16
     kept = a.libres if a.libres is not None else fast_way.get("libres", 0)
     done = {k: rest.get(k, 0) for k in ("jetons", "minutes", "etapes")}
-    engine = Engine(model, method, top, device, rest, kept, bool(fast_way.get("epingle")))
+    overlap = a.chevauche if a.chevauche is not None else bool(fast_way.get("chevauche"))
+    engine = Engine(model, method, top, device, rest, kept, bool(fast_way.get("epingle")), overlap)
     model, cast = engine.model, engine.cast
 
     card = torch.cuda.get_device_name(0) if fast else "processeur"
@@ -295,6 +308,7 @@ def train(a, net=None):
 
     def exam():
         """L'examen à 4 niveaux. S'il ne peut pas se passer (pas d'Internet pour ses questions), on continue sans lui."""
+        engine.settle()
         try:
             with cast():
                 note = examen.take(model, device, per=a.questions)
@@ -314,6 +328,7 @@ def train(a, net=None):
         return note
 
     def save():
+        engine.settle()
         try:
             loss, said = check()
             print(f"      contrôle : erreur {loss:.3f} sur des textes jamais lus\n      « Bonjour ! Comment vas-tu ? » -> {said}", flush=True)
@@ -414,6 +429,7 @@ def main():
     ap.add_argument("--sequences", type=int, help="textes lus à chaque calcul (par défaut : le réglage mesuré par jaris.vitesse, sinon 2)")
     ap.add_argument("--groupe", type=int, help="calculs avant chaque correction des poids (par défaut : mesuré, sinon 16)")
     ap.add_argument("--libres", type=int, help="couches dont on garde les calculs en mémoire, pour aller plus vite (par défaut : mesuré, sinon 0)")
+    ap.add_argument("--chevauche", action=argparse.BooleanOptionalAction, help="la carte continue de lire pendant que la RAM corrige les poids (par défaut : mesuré)")
     ap.add_argument("--contexte", type=int, help="longueur des textes lus (par défaut : celle de la taille choisie)")
     ap.add_argument("--lr", type=float, help="vitesse d'apprentissage la plus haute (par défaut : selon la taille)")
     ap.add_argument("--horizon", type=int, default=8)

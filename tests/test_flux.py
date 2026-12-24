@@ -148,7 +148,7 @@ def test_someone_else_can_hand_out_the_pieces(words, tmp_path):
 
 
 def options(folder, **more):
-    a = dict(taille="mini", methode="deporte", heures=None, jetons=3000, sequences=2, groupe=2, libres=None, contexte=32, lr=None, horizon=8, monde=.2,
+    a = dict(taille="mini", methode="deporte", heures=None, jetons=3000, sequences=2, groupe=2, libres=None, chevauche=None, contexte=32, lr=None, horizon=8, monde=.2,
              sauver=999, examen=9999, questions=5, controle=2, journal=2, seed=1, textes=str(folder / "flux"), puissance=1., chaleur=0,
              vocabulaire=str(grand.WORDS), out=str(folder / "commun.pt"))
     return argparse.Namespace(**{**a, **more})

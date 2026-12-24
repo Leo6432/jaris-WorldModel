@@ -104,6 +104,7 @@ def main():
     ap.add_argument("--methode", default="deporte")
     ap.add_argument("--out", default=str(GRAND / "vitesse.json"))
     ap.add_argument("--essai", action="store_true", help="vérifie le test lui-même, avec un tout petit modèle, sans carte graphique")
+    ap.add_argument("--chevauche", action="store_true", help="retenir le chevauchement s'il est plus rapide (il apprend un peu moins bien)")
     a = ap.parse_args()
     device = "cuda" if torch.cuda.is_available() else "cpu"
     if device != "cuda" and not a.essai:
@@ -155,25 +156,54 @@ def main():
     # le réglage retenu, pour de bon : de vraies corrections des poids, à son rythme
     config = engine.model.config
     engine.model.kept = best["libres"]
-    clean()
-    began, seen, updates = time.time(), 0, 2 if a.essai else 3
-    for _ in range(updates):
-        x = lambda: torch.randint(8, config["vocab"], (best["sequences"], config["context"] + 1), device=device)
-        log = engine.step(lambda: (lambda t: (t[:, :-1], t[:, 1:]))(x()), best["groupe"], 1e-5)
-        seen += sum(l[2] for l in log)
-        if not all(l[0] == l[0] for l in log):
-            raise RuntimeError("le calcul a donné des nombres invalides avec le meilleur réglage")
-    real, hot = round(seen / (time.time() - began)), temperature() if device == "cuda" else None
-    print(f"\nVérifié sur {updates} corrections complètes : {spaced(real)} jetons par seconde avec le réglage retenu"
+    updates = 2 if a.essai else 3
+
+    def batch():
+        x = torch.randint(8, config["vocab"], (best["sequences"], config["context"] + 1), device=device)
+        return x[:, :-1], x[:, 1:]
+
+    def real(overlap):
+        """Jetons par seconde sur de vraies corrections, la dernière comprise jusqu'à son arrivée sur la carte."""
+        if a.methode == "deporte":
+            engine.opt.overlap = overlap
+        clean()
+        began, seen = time.time(), 0
+        for _ in range(updates):
+            log = engine.step(batch, best["groupe"], 1e-5)
+            seen += sum(l[2] for l in log)
+            if not all(l[0] == l[0] for l in log):
+                raise RuntimeError("le calcul a donné des nombres invalides avec le réglage retenu")
+        engine.settle()
+        return round(seen / (time.time() - began))
+
+    plain, together = real(False), None
+    free = ram()
+    if a.methode == "deporte" and (device == "cuda" or a.essai) and (not free or free[1] > 4 * params + 2 * GB):
+        try:                                                # et si la carte continuait de lire pendant que la RAM corrige ?
+            together = real(True)
+        except (RuntimeError, MemoryError) as e:
+            print(f"   chevauchement impossible ici : {type(e).__name__} : {str(e)[:120]}")
+            engine.opt.job = engine.opt.fault = None
+    # Le chevauchement va plus vite, mais le modèle apprend un peu moins bien à chaque lecture (mesuré sur un petit
+    # modèle : environ 5 % de lectures en plus pour le même résultat). On ne le retient donc que s'il est demandé.
+    overlap = bool(a.chevauche and together and together > plain)
+    if a.methode == "deporte":
+        engine.opt.overlap = overlap
+    speed_now, hot = (together if overlap else plain), temperature() if device == "cuda" else None
+    print(f"\nVérifié sur {updates} corrections complètes : {spaced(plain)} jetons par seconde avec le réglage retenu"
           + (f". Carte à {hot} °C à la fin du test." if hot else "."))
+    if together:
+        print(f"Avec chevauchement (la carte lit pendant que la RAM corrige) : {spaced(together)} jetons par seconde. "
+              + ("Retenu, comme demandé." if overlap else "Non retenu : le modèle apprend alors un peu moins bien, et le gain réel est presque nul."))
+    print(f"Je garde : {spaced(speed_now)} jetons par seconde ({20e9 / speed_now / 86400:.0f} jours pour 20 milliards de jetons).")
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     if not a.essai:
         out.write_text(json.dumps(dict(carte=card, parametres=params, methode=a.methode, pytorch=torch.__version__, mesures=found,
                                        correction=round(correction, 2), correction_epinglee=round(pinned, 2) if pinned else None,
-                                       verifie=real, chaleur=[start, hot],
+                                       verifie=plain, verifie_chevauche=together, chaleur=[start, hot],
                                        meilleur=dict(sequences=best["sequences"], groupe=best["groupe"], libres=best["libres"],
-                                                     epingle=bool(engine.opt.pinned) if a.methode == "deporte" else False)),
+                                                     epingle=bool(engine.opt.pinned) if a.methode == "deporte" else False, chevauche=overlap)),
                                   ensure_ascii=False, indent=1), encoding="utf-8")
         print(f"\nC'est écrit dans {out} : l'entraînement prendra ce réglage tout seul. Envoie une capture de ce résultat.")
     return found

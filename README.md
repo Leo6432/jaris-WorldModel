@@ -141,6 +141,10 @@ python -m jaris.grand --heures 12
   plusieurs nombres de textes par calcul et plusieurs parts de couches gardées en mémoire. Le meilleur
   est écrit dans `models/vitesse.json` et l'entraînement le reprend tout seul. Ce qu'il apprend ne
   change pas, seulement la vitesse.
+- **Le chevauchement est écrit mais éteint** (`--chevauche`) : la carte peut continuer de lire pendant
+  que la RAM corrige les poids, ce qui ferait gagner environ 10 % de vitesse. Mais sur un petit
+  modèle, il fallait alors 4 à 6 % de corrections en plus pour le même résultat
+  (`models/essais_commun.json`) : le gain réel est presque nul.
 - **Il ménage la carte graphique** : la page propose une puissance de 100, 75 ou 50 % (`--puissance`),
   et l'entraînement fait une pause quand la carte dépasse 83 °C (`--chaleur`). À 50 %, elle chauffe
   bien moins et l'entraînement va deux fois moins vite.
