@@ -26,7 +26,7 @@ def main():
     if depot:
         depot.restore()
     else:
-        say("Attention : aucun lieu sûr (JARIS_DEPOT) : le modèle commun sera perdu au prochain redémarrage.")
+        say(f"Pas de copie de secours ailleurs (JARIS_DEPOT) : le modèle commun n'est gardé que dans {FOLDER}.")
     hub = centre.Hub(None, FOLDER, minutes=float(os.environ.get("JARIS_MINUTES", 45)), window=float(os.environ.get("JARIS_ATTENTE", 120)),
                      seqs=int(os.environ.get("JARIS_SEQUENCES", 2)), batches=int(os.environ.get("JARIS_LOTS", 2)),
                      size=os.environ.get("JARIS_TAILLE", "milliard"), say=say)
