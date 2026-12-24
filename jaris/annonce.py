@@ -9,6 +9,7 @@ Un envoi qui échoue (pas d'Internet, pas de jeton) ne gêne jamais l'entraînem
 """
 import io
 import json
+import sys
 import threading
 import time
 from pathlib import Path
@@ -80,17 +81,59 @@ class Announcer:
         return thread
 
 
+def secret(prompt="Jeton : ", keys=None, out=None):
+    """Lit un jeton sans jamais l'afficher : une étoile par caractère, pour voir que le collage a bien marché."""
+    out = out or sys.stdout
+    if keys is None:
+        try:
+            import msvcrt
+        except ImportError:                                 # ailleurs que sous Windows : la saisie cachée habituelle
+            import getpass
+            return getpass.getpass(prompt).strip()
+        keys = msvcrt.getwch
+    out.write(prompt)
+    out.flush()
+    typed = []
+    while True:
+        key = keys()
+        if key in ("\r", "\n"):
+            break
+        if key == "\x03":
+            raise KeyboardInterrupt
+        if key in ("\x00", "\xe0"):                         # flèches, touches de fonction : deux codes, ignorés
+            keys()
+        elif key in ("\b", "\x7f"):
+            if typed:
+                typed.pop()
+                out.write("\b \b")
+        elif key >= " ":                                    # le reste (Ctrl+V d'une ancienne fenêtre…) n'écrit rien
+            typed.append(key)
+            out.write("*")
+        out.flush()
+    out.write("\n")
+    out.flush()
+    return "".join(typed).strip()
+
+
 def main():
-    import getpass
     from huggingface_hub import HfApi, login
     api = HfApi()
     try:
         who = api.whoami()["name"]
     except Exception:
-        print("Colle ton jeton Hugging Face (type Write) puis Entrée. Il ne s'affiche pas, c'est normal.")
-        login(token=getpass.getpass("Jeton : ").strip(), add_to_git_credential=False)
-        api = HfApi()
-        who = api.whoami()["name"]
+        print("Colle ton jeton Hugging Face (type Write) : clic droit dans cette fenêtre, puis Entrée.")
+        print("Une étoile s'affiche pour chaque caractère : le jeton lui-même reste caché.")
+        token = secret()
+        if not token.startswith("hf_"):
+            print(f"Ce n'est pas un jeton Hugging Face ({len(token)} caractère(s) reçu(s)) : il commence par hf_. Relance la commande.")
+            return
+        try:
+            login(token=token, add_to_git_credential=False)
+            api = HfApi()
+            who = api.whoami()["name"]
+        except Exception as e:                              # jamais le texte de l'erreur : seulement sa sorte
+            print(f"Hugging Face refuse ce jeton ({type(e).__name__}). Vérifie qu'il est entier et de type Write, puis relance la commande.")
+            return
     board = GRAND / "commun.suivi.json"
     state = json.loads(board.read_text(encoding="utf-8")) if board.exists() else {}
     ok = Announcer(api=api).send(state)

@@ -1,4 +1,5 @@
 """L'annonce publique (jaris/annonce.py) : ce que l'application Jaris affichera du futur modèle. Des nombres, rien d'autre."""
+import io
 import json
 import time
 
@@ -53,3 +54,16 @@ def test_a_failed_announcement_never_stops_training():
     assert len(said) == 1 and "l'entraînement continue" in said[0]                           # dit une seule fois
     a.api = FakeHub()
     assert a.send(BOARD) is True and a.failed is False
+
+
+def test_the_token_is_never_shown_but_stars_prove_the_paste_worked():
+    """Léo, devant « Jeton : » sans rien voir s'écrire : « impossible de coller ni écrire ». Une étoile par caractère."""
+    keys = iter(["h", "f", "_", "X", "\b", "A", "\xe0", "H", "\x16", "b", "c", " ", "\r", "jamais lu"])
+    out = io.StringIO()
+    assert annonce.secret(keys=lambda: next(keys), out=out) == "hf_Abc"          # effacer marche ; flèche et Ctrl+V n'écrivent rien
+    shown = out.getvalue()
+    assert shown.startswith("Jeton : ***") and shown.endswith("\n") and shown.count("*") == 8
+    assert "hf_" not in shown and "A" not in shown.replace("Jeton", "")           # le jeton lui-même n'apparaît nulle part
+    assert next(keys) == "jamais lu"                                              # s'arrête à Entrée
+    empty = iter(["\b", "\r"])
+    assert annonce.secret(keys=lambda: next(empty), out=io.StringIO()) == ""      # effacer dans le vide ne casse rien
