@@ -2,51 +2,127 @@
   "maj": "2026-12-24",
   "etat": "L'entraînement complet n'a pas encore commencé : on prépare et on mesure. Un premier essai réel s'est arrêté après une vingtaine de minutes.",
   "chiffres": [
-    ["Paramètres", "990 M", "contre 2,7 M pour la version 1"],
-    ["Jetons par seconde", "2 974", "avant : 1 762"],
-    ["Plan complet", "78 jours", "avant : 131 jours"],
-    ["Mémoire de la carte", "4,6 Go", "sur 8 Go"]
+    [
+      "Paramètres",
+      "990 M",
+      "contre 2,7 M pour la version 1"
+    ],
+    [
+      "Jetons par seconde",
+      "2 974",
+      "avant : 1 762"
+    ],
+    [
+      "Plan complet",
+      "78 jours",
+      "avant : 131 jours"
+    ],
+    [
+      "Dans la carte graphique",
+      "4,6 Go",
+      "sur 8 Go, dont environ 6 libres sous Windows"
+    ],
+    [
+      "Dans la mémoire du PC",
+      "12 Go",
+      "les poids exacts et l'optimiseur"
+    ],
+    [
+      "Sur le disque",
+      "12 Go",
+      "une sauvegarde complète ; le modèle seul pèse 4 Go"
+    ]
   ],
   "vitesses": [
-    {"nom": "Avant", "detail": "première mesure : une correction des poids toutes les 4 lectures", "jetons": 1762},
-    {"nom": "Maintenant", "detail": "réglage retenu : 4 textes par lecture, 4,6 Go de carte", "jetons": 2974, "retenu": true},
-    {"nom": "Le plus rapide mesuré", "detail": "non retenu : la carte est pleine à ras bord (5,9 Go)", "jetons": 3217}
+    {
+      "nom": "Avant",
+      "detail": "première mesure : une correction des poids toutes les 4 lectures",
+      "jetons": 1762,
+      "poids": "4,3 Go de carte"
+    },
+    {
+      "nom": "Maintenant",
+      "detail": "réglage retenu : 4 textes par lecture",
+      "jetons": 2974,
+      "retenu": true,
+      "poids": "4,6 Go de carte"
+    },
+    {
+      "nom": "Le plus rapide mesuré",
+      "detail": "non retenu : la carte est pleine à ras bord",
+      "jetons": 3217,
+      "poids": "5,9 Go de carte"
+    }
   ],
   "tailles": [
-    {"nom": "Entraînement classique", "detail": "comme la version 2", "millions": 237},
-    {"nom": "Optimiseur plus léger", "detail": "Adafactor", "millions": 573},
-    {"nom": "Optimiseur dans la RAM", "detail": "la carte ne garde que le modèle en demi-précision", "millions": 990, "retenu": true}
+    {
+      "nom": "Entraînement classique",
+      "detail": "comme la version 2",
+      "millions": 237,
+      "poids": "5,9 Go de carte"
+    },
+    {
+      "nom": "Optimiseur plus léger",
+      "detail": "Adafactor",
+      "millions": 573,
+      "poids": "5,7 Go de carte"
+    },
+    {
+      "nom": "Optimiseur dans la RAM",
+      "detail": "la carte ne garde que le modèle en demi-précision",
+      "millions": 990,
+      "retenu": true,
+      "poids": "4,3 Go de carte, 12 Go de RAM"
+    }
   ],
   "etapes": [
-    {"titre": "Quelle taille tient dans une carte de 8 Go ?", "points": [
-      "Premier test sur une GeForce RTX 3070 : 237 millions de paramètres avec l'entraînement classique, 438 millions avec un optimiseur plus léger.",
-      "Le calcul annonçait plus. Windows ne laisse qu'environ 6 Go libres sur les 8, et 1 Go partait dans un calcul qui ne dépend pas de la taille du modèle."
-    ]},
-    {"titre": "L'optimiseur passe dans la mémoire du PC", "points": [
-      "La carte ne garde plus que le modèle en demi-précision. Les poids exacts et l'optimiseur vivent dans la RAM (environ 12 Go).",
-      "990 millions de paramètres tiennent alors dans 4,3 Go de carte, à 1 762 jetons par seconde.",
-      "Vérifié sur un petit modèle : la demi-précision apprend aussi bien (erreur de 4,41 contre 4,42)."
-    ]},
-    {"titre": "Les textes, le tokenizer et l'examen", "points": [
-      "Les textes arrivent d'Internet par petits morceaux pendant l'entraînement : pages web triées, Wikipédia, code Python sous licence libre, conversations et mini-Python.",
-      "Un tokenizer définitif de 32 768 jetons, le même pour tous les PC.",
-      "Un examen à 4 niveaux, noté sur 100, passé pendant l'entraînement : français, compréhension, savoir et raisonner, code."
-    ]},
-    {"titre": "Premier entraînement réel : arrêté après 20 minutes", "points": [
-      "Arrêt sur une erreur de mémoire de la carte graphique. La cause exacte n'est pas établie.",
-      "Corrigé depuis : l'examen demandait trop de mémoire d'un coup, la mémoire de la carte est maintenant plafonnée, et la première sauvegarde se fait après 10 minutes.",
-      "Ajouté : une puissance réglable (100, 75 ou 50 %) et une pause automatique au-delà de 83 °C."
-    ]},
-    {"titre": "De 1 762 à 2 974 jetons par seconde", "points": [
-      "Une correction des poids toutes les 32 768 jetons au lieu de toutes les 4 lectures.",
-      "Les allers-retours entre la carte et la RAM passent par une zone de mémoire réservée : chaque correction prend 2,1 secondes au lieu de 4,0.",
-      "Quand il reste de la place, la carte garde ses calculs en mémoire au lieu de les refaire : jusqu'à 3 217 jetons par seconde, mais avec 5,9 Go pris. Le réglage retenu en prend 4,6.",
-      "La carte est restée à 50 °C pendant ce test de cinq minutes."
-    ]},
-    {"titre": "Essayé et non retenu : le chevauchement", "points": [
-      "La carte continue de lire pendant que la RAM corrige les poids : environ 10 % de vitesse en plus.",
-      "Mais sur un petit modèle, il fallait alors 4 à 6 % de corrections en plus pour le même résultat. Le gain réel est presque nul."
-    ]}
+    {
+      "titre": "Quelle taille tient dans une carte de 8 Go ?",
+      "points": [
+        "Premier test sur une GeForce RTX 3070 : 237 millions de paramètres avec l'entraînement classique, 438 millions avec un optimiseur plus léger.",
+        "Le calcul annonçait plus. Windows ne laisse qu'environ 6 Go libres sur les 8, et 1 Go partait dans un calcul qui ne dépend pas de la taille du modèle."
+      ]
+    },
+    {
+      "titre": "L'optimiseur passe dans la mémoire du PC",
+      "points": [
+        "La carte ne garde plus que le modèle en demi-précision. Les poids exacts et l'optimiseur vivent dans la RAM (environ 12 Go).",
+        "990 millions de paramètres tiennent alors dans 4,3 Go de carte, à 1 762 jetons par seconde.",
+        "Vérifié sur un petit modèle : la demi-précision apprend aussi bien (erreur de 4,41 contre 4,42)."
+      ]
+    },
+    {
+      "titre": "Les textes, le tokenizer et l'examen",
+      "points": [
+        "Les textes arrivent d'Internet par petits morceaux pendant l'entraînement : pages web triées, Wikipédia, code Python sous licence libre, conversations et mini-Python.",
+        "Un tokenizer définitif de 32 768 jetons, le même pour tous les PC.",
+        "Un examen à 4 niveaux, noté sur 100, passé pendant l'entraînement : français, compréhension, savoir et raisonner, code."
+      ]
+    },
+    {
+      "titre": "Premier entraînement réel : arrêté après 20 minutes",
+      "points": [
+        "Arrêt sur une erreur de mémoire de la carte graphique. La cause exacte n'est pas établie.",
+        "Corrigé depuis : l'examen demandait trop de mémoire d'un coup, la mémoire de la carte est maintenant plafonnée, et la première sauvegarde se fait après 10 minutes.",
+        "Ajouté : une puissance réglable (100, 75 ou 50 %) et une pause automatique au-delà de 83 °C."
+      ]
+    },
+    {
+      "titre": "De 1 762 à 2 974 jetons par seconde",
+      "points": [
+        "Une correction des poids toutes les 32 768 jetons au lieu de toutes les 4 lectures.",
+        "Les allers-retours entre la carte et la RAM passent par une zone de mémoire réservée : chaque correction prend 2,1 secondes au lieu de 4,0.",
+        "Quand il reste de la place, la carte garde ses calculs en mémoire au lieu de les refaire : jusqu'à 3 217 jetons par seconde, mais avec 5,9 Go pris. Le réglage retenu en prend 4,6.",
+        "La carte est restée à 50 °C pendant ce test de cinq minutes."
+      ]
+    },
+    {
+      "titre": "Essayé et non retenu : le chevauchement",
+      "points": [
+        "La carte continue de lire pendant que la RAM corrige les poids : environ 10 % de vitesse en plus.",
+        "Mais sur un petit modèle, il fallait alors 4 à 6 % de corrections en plus pour le même résultat. Le gain réel est presque nul."
+      ]
+    }
   ],
   "suite": [
     "Une première séance de 2 heures sans erreur sur la carte.",

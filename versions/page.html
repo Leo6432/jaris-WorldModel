@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Versions de Jaris</title>
-<meta name="claude:search" content="Carnet des versions de Jaris, un petit modèle créé de zéro qui écrit des petits programmes Python et imagine ce qu'ils affichent. On peut lui parler directement dans la page, puis lire la note de chaque version à un examen officiel et à un contrôle maison. Elle suit aussi la préparation du grand modèle de 990 millions de paramètres : sa vitesse d'entraînement avant et maintenant. Page aux bandes corail et crème avec une zone de discussion et des barres de score. Journal de versions, changelog, démo de modèle, tableau de résultats.">
+<meta name="claude:search" content="Carnet des versions de Jaris, un petit modèle créé de zéro qui écrit des petits programmes Python et imagine ce qu'ils affichent. On peut lui parler directement dans la page, puis lire la note de chaque version à un examen officiel et à un contrôle maison. Elle suit aussi la préparation du grand modèle de 990 millions de paramètres : sa vitesse d'entraînement avant et maintenant. Carnet en cinq pages, aux bandes corail et crème, avec une zone de discussion et des barres de score. Journal de versions, changelog, démo de modèle, tableau de résultats.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap">
 <style>
@@ -17,7 +17,12 @@ h1{font-size:clamp(30px,4.6vw,48px);line-height:1.08;margin:6px auto 12px;font-w
 h2{font-size:clamp(24px,3vw,32px);line-height:1.15;margin:0 auto 18px;font-weight:700;text-wrap:balance}
 h3{font-size:19px;margin:0 0 6px}
 p{margin:0 auto 12px}.lead{max-width:1100px}.lead span{display:block;max-width:62ch}
-.brand{font-weight:500;margin-bottom:0}
+.brand{font-weight:500;margin:0}
+.head{padding-block:12px}.head>div{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 28px}
+.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;max-width:100%}
+.tabs a{display:flex;flex:0 0 auto;align-items:center;min-height:44px;padding:0 14px;border-radius:12px;color:inherit;text-decoration:none;font-weight:500;white-space:nowrap}
+.tabs a:hover{box-shadow:inset 0 0 0 2px var(--on)}.tabs a[aria-current]{background:var(--on);color:var(--coral)}
+.view[hidden]{display:none}.view>.band:only-child{min-height:60vh}
 .hero{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:22px}
 .card{background:#241420;color:#fbe9df;border-radius:16px;padding:14px 18px 16px}
 .card.light{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
@@ -36,6 +41,7 @@ mark{background:var(--mark);color:inherit;border-radius:4px;padding:0 3px}
 .bar i{display:block;height:22px;border-radius:6px;background:var(--panel)}.bar i u{display:block;height:100%;border-radius:6px;background:var(--ink);min-width:3px}
 .bar.main i u{background:var(--coral)}
 .bar strong{font-size:22px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar strong small{font-weight:400}
 .bar i{position:relative}.bar i s{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--bad)}
 .later{color:var(--dim);font-size:15px}
 table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:6px 10px 6px 0;border-bottom:1px solid var(--line)}th{font-weight:500;color:var(--dim)}td+td,th+th{text-align:right}
@@ -52,7 +58,7 @@ button:disabled{opacity:.5;cursor:default}:focus-visible{outline:3px solid #5ec4
 .ideas{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.ideas button{background:var(--panel);color:var(--ink);font-weight:400;font-size:15px;text-align:left;padding:8px 14px}
 #labstate{color:var(--dim);font-size:14px;margin:10px 0 0;max-width:none}
 .alt{background:var(--panel)}.alt .bar i{background:var(--bg)}
-.alt .figures div{border-top-color:var(--ink)}.figures small{display:block;color:var(--dim);font-size:14px;font-weight:400;margin-top:2px}
+.figures.six{grid-template-columns:repeat(3,minmax(0,1fr))}.figures small{display:block;color:var(--dim);font-size:14px;font-weight:400;margin-top:2px}
 .sub{font-size:19px;font-weight:700;margin:30px auto 12px}.state{font-weight:500}
 .steps{list-style:none;padding:0;margin:0 auto;counter-reset:step;display:grid;gap:0}
 .steps>li{counter-increment:step;display:grid;grid-template-columns:2.6rem minmax(0,1fr);gap:0 12px;padding:14px 0;border-top:1px solid var(--line);max-width:none;margin:0}
@@ -63,12 +69,18 @@ button:disabled{opacity:.5;cursor:default}:focus-visible{outline:3px solid #5ec4
 .version .n{font:700 34px/1 Rubik,system-ui,sans-serif}.version .when{color:var(--dim);font-size:15px}
 ul{margin:8px 0 0;padding-left:22px}li{margin-bottom:4px;max-width:70ch}
 footer{color:var(--dim);font-size:15px}
-@media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}.figures{grid-template-columns:repeat(2,minmax(0,1fr))}.bar{grid-template-columns:minmax(0,1fr) minmax(4.2rem,max-content)}.bar div{grid-column:1/-1}.version{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}.figures,.figures.six{grid-template-columns:repeat(2,minmax(0,1fr))}.bar{grid-template-columns:minmax(0,1fr) minmax(4.2rem,max-content)}.bar div{grid-column:1/-1}.version{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
-<header class="band top">
+<header class="band top head"><div>
   <p class="brand">Jaris, carnet des versions</p>
+  <nav class="tabs" aria-label="Pages du carnet">
+    <a href="#accueil">Essayer Jaris</a><a href="#grand-modele">Le grand modèle</a><a href="#examen" id="tab-exam">Examen officiel</a><a href="#controle">Contrôle maison</a><a href="#versions">Toutes les versions</a>
+  </nav>
+</div></header>
+<main>
+<div class="view" data-view="accueil"><section class="band top">
   <h1 id="finding">Jaris</h1>
   <p class="lead" id="verdict" style="font-weight:500"></p>
   <p class="lead"><span>Jaris est un petit modèle créé de zéro, qui doit devenir un assistant : parler, chercher, coder. Chaque version passe le même examen officiel et le même contrôle maison. Essaie-le ici : il tourne dans ta page, sans rien installer.</span></p>
@@ -82,25 +94,26 @@ footer{color:var(--dim);font-size:15px}
     <p id="labstate" role="status"></p>
   </div>
   <dl class="figures" id="figures"></dl>
-</header>
-<section class="band alt" id="s-big"><h2>Le grand modèle : avant et maintenant</h2>
+</section></div>
+<div class="view" data-view="grand-modele" hidden><section class="band" id="s-big"><h2>Le grand modèle : avant et maintenant</h2>
   <p class="lead"><span>La prochaine version vise 990 millions de paramètres, entraînés de zéro sur une carte graphique de 8 Go. Voici où en est sa préparation, et ce que chaque étape a changé.</span></p>
   <p class="lead state" id="bigstate"></p>
-  <dl class="figures" id="bigfigures"></dl>
+  <dl class="figures six" id="bigfigures"></dl>
   <p class="sub">Sa vitesse d'entraînement, en jetons par seconde</p><div class="bars" id="bigspeed"></div>
   <p class="sub">Le plus gros modèle qui tient dans la carte, en millions de paramètres</p><div class="bars" id="bigsize"></div>
   <p class="sub">Ce qui a été fait, dans l'ordre</p><ol class="steps" id="bigsteps"></ol>
   <p class="sub">Ce qui reste à faire</p><ul id="bignext"></ul>
-  <p class="later" id="bigdate"></p></section>
-<section class="band" id="s-exam"><h2 id="t-exam">L'examen officiel</h2>
+  <p class="later" id="bigdate"></p></section></div>
+<div class="view" data-view="examen" hidden><section class="band" id="s-exam"><h2 id="t-exam">L'examen officiel</h2>
   <p class="lead"><span>Ce sont les vrais tests de lm-evaluation-harness, avec leurs questions et leur notation. Le modèle seul peut gagner 65 points. Les 35 autres demandent un agent complet, avec ses outils et Internet : ils ne sont pas encore testés.</span></p>
   <div class="bars" id="exam"></div><p class="legend" id="chance"></p><p class="legend" id="remark"></p>
   <details><summary>Le détail de chaque test</summary><div class="scroll"><table id="tests"></table></div></details>
-  <div class="hero" id="exq" style="margin-top:18px"></div></section>
-<section class="band alt"><h2 id="t-notes">Le contrôle maison</h2><p class="lead"><span>600 exemples dans son mini-Python, jamais vus pendant l'entraînement. Il mesure ce que cette version a vraiment appris.</span></p><div class="bars" id="bars"></div></section>
-<section class="band" id="s-miss"><h2>Là où il se trompe encore</h2><div class="hero" id="miss"></div></section>
-<section class="band alt"><h2>Toutes les versions</h2><div id="all"></div></section>
-<section class="band" id="s-next"><h2>Idées pour la version suivante</h2><ul id="next"></ul></section>
+  <div class="hero" id="exq" style="margin-top:18px"></div></section></div>
+<div class="view" data-view="controle" hidden><section class="band alt"><h2 id="t-notes">Le contrôle maison</h2><p class="lead"><span>600 exemples dans son mini-Python, jamais vus pendant l'entraînement. Il mesure ce que cette version a vraiment appris.</span></p><div class="bars" id="bars"></div></section>
+<section class="band" id="s-miss"><h2>Là où il se trompe encore</h2><div class="hero" id="miss"></div></section></div>
+<div class="view" data-view="versions" hidden><section class="band alt"><h2>Toutes les versions</h2><div id="all"></div></section>
+<section class="band" id="s-next"><h2>Idées pour la version suivante</h2><ul id="next"></ul></section></div>
+</main>
 <footer class="band"><p>Examen officiel : les points d'une capacité sont la moyenne de ses tests, multipliée par son poids. Le protocole est le même pour toutes les versions. Contrôle maison : <span id="total">600</span> exemples sont mis de côté et ne servent jamais à l'entraînement. Une réponse compte seulement si elle est identique au caractère près. Pour « le bon résultat », Jaris écrit tout seul ce qu'il imagine, puis le vrai Python lance le programme et on compare. Dans la zone d'essai, c'est un mini-Python écrit en JavaScript qui vérifie : il est testé pour donner exactement le même résultat que le vrai Python sur plus de 1 400 programmes.</p></footer>
 <script src="jaris.js"></script>
 <script>
@@ -135,7 +148,7 @@ if (ex) {
   $('tests').innerHTML = '<tr><th>Test</th><th>Questions</th><th>Note</th><th>Hasard</th></tr>' + rows.map(([k, t]) => `<tr><td>${esc(k)}</td><td>${num(t.questions)}</td><td>${pct(t.notes[t.principale])}</td><td>${t.hasard ? pct(t.hasard) : '–'}</td></tr>`).join('');
   const q = ex.tests.french_bench_trivia ?? rows.find(([, t]) => t.exemple.reponse)?.[1];
   if (q?.exemple) $('exq').innerHTML = `<div class="card"><h3>Une vraie question de l'examen</h3><pre style="white-space:pre-wrap">${esc(q.exemple.question.trim())}</pre></div><div class="card light"><h3>La réponse de Jaris</h3><pre style="white-space:pre-wrap">${esc(q.exemple.reponse.trim() || '(rien)')}</pre></div>`;
-} else { $('s-exam').remove(); $('verdict').remove(); }
+} else { $('s-exam').parentNode.remove(); $('tab-exam').remove(); $('verdict').remove(); }
 
 function example(x, good, mode = 'control') {    // le programme, puis ce que Jaris a imaginé ; mode : control, live ou wait
   const judge = mode === 'control' ? 'le vrai Python' : 'le mini-Python de la page';
@@ -232,7 +245,7 @@ $('all').innerHTML = [...V].reverse().map(v => `<div class="version"><div><div c
 
 if (G) {
   const tidy = t => esc(t).replace(/(\d) (?=\d{3}(?!\d))/g, '$1\u202f');      // « 2 974 » ne se coupe pas en fin de ligne
-  const row = (top, unit) => r => `<div class="bar ${r.retenu ? 'main' : ''}"><div>${esc(r.nom)}<small>${esc(r.detail)}</small></div><i><u style="width:${(100 * r[unit] / top).toFixed(1)}%"></u></i><strong>${num(r[unit])}</strong></div>`;
+  const row = (top, unit) => r => `<div class="bar ${r.retenu ? 'main' : ''}"><div>${esc(r.nom)}<small>${esc(r.detail)}</small></div><i><u style="width:${(100 * r[unit] / top).toFixed(1)}%"></u></i><strong>${num(r[unit])}${r.poids ? `<small>${esc(r.poids)}</small>` : ''}</strong></div>`;
   $('bigstate').textContent = G.etat;
   $('bigfigures').innerHTML = G.chiffres.map(([k, v, more]) => `<div><dt>${esc(k)}</dt><dd>${tidy(v)}<small>${tidy(more)}</small></dd></div>`).join('');
   $('bigspeed').innerHTML = G.vitesses.map(row(Math.max(...G.vitesses.map(r => r.jetons)), 'jetons')).join('');
@@ -240,7 +253,17 @@ if (G) {
   $('bigsteps').innerHTML = G.etapes.map(e => `<li><div><h3>${tidy(e.titre)}</h3><ul>${e.points.map(t => `<li>${tidy(t)}</li>`).join('')}</ul></div></li>`).join('');
   $('bignext').innerHTML = G.suite.map(t => `<li>${tidy(t)}</li>`).join('');
   $('bigdate').textContent = `Mis à jour le ${day(G.maj)}. Les vitesses et les tailles sont mesurées sur une GeForce RTX 3070 de 8 Go.`;
-} else $('s-big').remove();
+} else { $('s-big').parentNode.remove(); document.querySelector('.tabs a[href="#grand-modele"]').remove(); }
+
+// Les pages du carnet : une seule est affichée, celle que nomme l'adresse (#examen, #versions…).
+const views = [...document.querySelectorAll('.view')];
+function route() {
+  const want = location.hash.slice(1), name = views.some(v => v.dataset.view === want) ? want : views[0].dataset.view;
+  for (const v of views) v.hidden = v.dataset.view !== name;
+  for (const a of document.querySelectorAll('.tabs a')) { if (a.hash === '#' + name) { a.setAttribute('aria-current', 'page'); a.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } else a.removeAttribute('aria-current'); }
+}
+addEventListener('hashchange', () => { route(); scrollTo(0, 0); });
+route();
 
 $('total').textContent = num(Object.values(n).reduce((a, k) => a + k.exemples, 0));
 if (last.suite?.length) $('next').innerHTML = last.suite.map(t => `<li>${esc(t)}</li>`).join(''); else $('s-next').remove();
