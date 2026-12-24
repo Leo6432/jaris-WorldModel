@@ -55,14 +55,14 @@ class Hub:
         fixed = np.random.default_rng(0)
         checks = [flux.batch(seqs, fixed, "val") for _ in range(batches)]      # toujours les mêmes textes jamais lus
         self.centre = commun.Centre(net_model, checks, 0, top or top_rate(params), planned or PER_PARAMETER * params)
-        self.centre.tokens = ck.get("jetons", 0)
+        self.centre.tokens, self.centre.version = ck.get("jetons", 0), ck.get("version", 0)      # la version voyage avec les poids
         self.params, self.lock, self.busy = params, threading.Lock(), threading.Lock()
         self.leases, self.exams, self.pending, self.results, self.seen, self.first = {s: 0 for s in PARTS}, [], set(), {}, {}, None
         self.limit = commun.packed_size({n: tuple(p.shape) for n, p in net_model.named_parameters()}) + 4096
         state = self.folder / "etat.json"
         if state.exists():
             old = json.loads(state.read_text(encoding="utf-8"))
-            self.centre.version, self.leases, self.exams = old["version"], {**self.leases, **old["morceaux"]}, old["examens"]
+            self.leases, self.exams = {**self.leases, **old["morceaux"]}, old["examens"]
         self.file = None
         self.publish()
 
@@ -82,7 +82,8 @@ class Hub:
     def save(self):
         c = self.centre
         save_file(dict(model={n: p.detach() for n, p in c.model.named_parameters()}, config=c.model.config, tokenizer=self.spec,
-                       taille=self.size, jetons=c.tokens, minutes=0, exemples=None, note=dict(erreur_textes_jamais_vus=round(c.error, 4))),
+                       taille=self.size, jetons=c.tokens, version=c.version, minutes=0, exemples=None,
+                       note=dict(erreur_textes_jamais_vus=round(c.error, 4))),
                   self.folder / "commun.pt")
         tmp = self.folder / "etat.tmp"
         tmp.write_text(json.dumps(dict(version=c.version, morceaux=self.leases, examens=self.exams[-5000:])), encoding="utf-8")
@@ -156,16 +157,17 @@ class Hub:
                 works, self.centre.waiting, self.first = self.centre.waiting, [], None
             before = self.centre.version
             parts = self.centre.merge(works)
-            for w, part in zip(works, parts):
-                self.results[w["ticket"]] = dict(etat="garde" if part else "ecarte", part=part, version=self.centre.version)
-                self.pending.discard(w["ticket"])
+            for w in works:
                 Path(w["fichier"]).unlink(missing_ok=True)
                 w.pop("change", None)
-            while len(self.results) > 2000:
-                self.results.pop(next(iter(self.results)))
             if self.centre.version != before:
                 self.publish()
             self.save()
+            for w, part in zip(works, parts):                       # le verdict, une fois le nouveau modèle écrit sur le disque
+                self.results[w["ticket"]] = dict(etat="garde" if part else "ecarte", part=part, version=self.centre.version)
+                self.pending.discard(w["ticket"])
+            while len(self.results) > 2000:
+                self.results.pop(next(iter(self.results)))
             self.say(f"fusion : {sum(bool(p) for p in parts)} travail(aux) gardé(s) sur {len(parts)}, version {self.centre.version}, "
                      f"erreur {self.centre.error:.4f}, {self.centre.tokens / 1e6:.1f} millions de jetons")
             return True

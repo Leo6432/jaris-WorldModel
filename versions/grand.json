@@ -122,6 +122,13 @@
         "La carte continue de lire pendant que la RAM corrige les poids : environ 10 % de vitesse en plus.",
         "Mais sur un petit modèle, il fallait alors 4 à 6 % de corrections en plus pour le même résultat. Le gain réel est presque nul."
       ]
+    },
+    {
+      "titre": "Une correction des poids plus courte dans la RAM",
+      "points": [
+        "Le calcul de la correction parcourt maintenant la mémoire 9 fois au lieu de 12, pour le même résultat au nombre près.",
+        "Sur la machine de mise au point, il prend 18 % de temps en moins. Sur la carte de 8 Go, cela devrait donner environ 2 % de vitesse en plus : ce n'est pas encore mesuré."
+      ]
     }
   ],
   "suite": [

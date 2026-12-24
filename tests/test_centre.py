@@ -118,8 +118,11 @@ def test_the_centre_refuses_what_is_not_honest_work(hub, tmp_path):
 
 def test_the_centre_restarts_where_it_was(hub, tmp_path):
     poste.work(options(hub, tmp_path / "pc1", tours=3), net=FakeNet())
-    state = hub.status()
+    with hub.busy:                                                                # aucune fusion en cours
+        state = hub.status()
     assert state["version"] >= 1
+    (tmp_path / "centre" / "etat.json").write_text(json.dumps(dict(version=0, morceaux=hub.leases, examens=state["examens"])), encoding="utf-8")
+    # ↑ comme après une coupure entre les deux fichiers : la version écrite avec les poids fait foi
     again = centre.Hub(tmp_path / "base.pt", tmp_path / "centre", minutes=.008, window=.3, seqs=4, batches=2, planned=10_000_000, net=FakeNet(),
                        say=lambda line: None)
     now = again.status()

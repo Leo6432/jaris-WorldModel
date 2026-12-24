@@ -48,14 +48,18 @@ class Deported:
 
     def correct(self, g, exact, slow, wide, scale, lr, steps):
         """La correction d'un tableau de poids exacts, dans la RAM. `g` (les corrections reçues) sert aussi de brouillon."""
+        # Le même calcul qu'AdamW, en parcourant la mémoire le moins de fois possible : pour 1 milliard de paramètres,
+        # chaque passage relit plusieurs Go. La réduction des corrections trop grandes (scale) et les divisions par
+        # des constantes sont donc rangées dans les coefficients, au lieu d'un passage chacune.
         b1, b2 = self.betas
-        g = g.float().mul_(scale)
-        slow.mul_(b1).add_(g, alpha=1 - b1)
-        wide.mul_(b2).addcmul_(g, g, value=1 - b2)
+        g = g.float()
+        slow.mul_(b1).add_(g, alpha=(1 - b1) * scale)
+        wide.mul_(b2).addcmul_(g, g, value=(1 - b2) * scale * scale)
         if self.decay and exact.ndim > 1:
             exact.mul_(1 - lr * self.decay)
-        g.copy_(wide).div_(1 - b2 ** steps).sqrt_().add_(self.eps)
-        exact.addcdiv_(slow, g, value=-lr / (1 - b1 ** steps))
+        root = math.sqrt(1 - b2 ** steps)
+        torch.sqrt(wide, out=g).add_(self.eps * root)       # g sert de brouillon : racine(large) + eps × racine(1 - b2^n)
+        exact.addcdiv_(slow, g, value=-lr * root / (1 - b1 ** steps))
 
     def size(self):
         """La taille des corrections, et de combien les réduire si elles sont trop grandes."""
