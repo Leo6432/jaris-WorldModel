@@ -12,8 +12,10 @@ Un tour se passe ainsi :
 
 Rien de ce qui voyage n'est du code : seulement des nombres, dans un format simple relu avec méfiance.
 """
+import collections.abc
 import json
 import math
+import os
 import struct
 
 import numpy as np
@@ -70,6 +72,77 @@ def unpack(blob):
     return out
 
 
+class Lazy(collections.abc.Mapping):
+    """Des tableaux de nombres fabriqués seulement quand on les demande, un à la fois.
+
+    Pour un gros modèle, tous les tableaux ensemble ne tiendraient pas dans la mémoire : on les lit sur le
+    disque, ou on les calcule, l'un après l'autre.
+    """
+
+    def __init__(self, shapes, make):
+        self.shapes, self.make = {n: tuple(s) for n, s in shapes.items()}, make
+
+    def __getitem__(self, name):
+        return self.make(name)
+
+    def __iter__(self):
+        return iter(self.shapes)
+
+    def __len__(self):
+        return len(self.shapes)
+
+
+def shapes(tensors):
+    """Les formes des tableaux, sans les fabriquer quand c'est possible."""
+    return tensors.shapes if isinstance(tensors, Lazy) else {n: tuple(t.shape) for n, t in tensors.items()}
+
+
+def pack_to(path, tensors, kind="float16"):
+    """Comme `pack`, mais dans un fichier et un tableau à la fois. Renvoie la taille du fichier."""
+    head = json.dumps({"type": kind, "pieces": [[n, list(s)] for n, s in shapes(tensors).items()]}).encode()
+    with open(path, "wb") as f:
+        f.write(MARK + struct.pack("<I", len(head)) + head)
+        for name in tensors:
+            f.write(tensors[name].detach().cpu().float().numpy().astype(kind).tobytes())
+    return os.path.getsize(path)
+
+
+def packed_size(sizes, kind="float16"):
+    """La taille qu'aura un fichier de `pack_to` pour ces tableaux (pour refuser d'avance un envoi trop gros)."""
+    head = json.dumps({"type": kind, "pieces": [[n, list(s)] for n, s in sizes.items()]}).encode()
+    return len(MARK) + 4 + len(head) + sum(int(np.prod(s, dtype=np.int64)) for s in sizes.values()) * np.dtype(kind).itemsize
+
+
+def opened(path):
+    """Un fichier de `pack_to`, relu avec méfiance. Les nombres restent sur le disque jusqu'à ce qu'on les demande."""
+    total = os.path.getsize(path)
+    with open(path, "rb") as f:
+        start = f.read(len(MARK) + 4)
+        if start[:len(MARK)] != MARK or len(start) < len(MARK) + 4:
+            raise ValueError("ce fichier n'est pas un envoi de Jaris")
+        size = struct.unpack("<I", start[len(MARK):])[0]
+        if size > 4_000_000 or size > total:
+            raise ValueError("envoi abîmé : fiche trop grande")
+        head = json.loads(f.read(size))
+    kind = np.dtype(head["type"])
+    if kind not in (np.dtype("float16"), np.dtype("float32")):
+        raise ValueError("type de nombres inconnu")
+    where, at = {}, len(MARK) + 4 + size
+    for name, shape in head["pieces"]:
+        if any(not isinstance(d, int) or d < 0 for d in shape):
+            raise ValueError("envoi abîmé : forme impossible")
+        where[str(name)] = (at, tuple(shape))
+        at += int(np.prod(shape, dtype=np.int64)) * kind.itemsize
+    if at != total:
+        raise ValueError("envoi abîmé : la taille ne correspond pas")
+
+    def read(name):
+        at, shape = where[name]
+        return torch.from_numpy(np.fromfile(path, kind, int(np.prod(shape, dtype=np.int64)), offset=at).reshape(shape).astype(np.float32))
+
+    return Lazy({n: s for n, (_, s) in where.items()}, read)
+
+
 def rate(top, tokens, planned, warm=.02):
     """La vitesse d'apprentissage, décidée par le centre selon l'avancement commun : montée, puis descente douce."""
     done = min(1., tokens / planned)
@@ -108,22 +181,30 @@ class Centre:
         state = self.model.state_dict()
         return {n: t.clone() for n, t in state.items() if names is None or n in names}
 
-    def receive(self, change, version, slice_index, tokens, who=""):
-        """Un PC renvoie son travail : on vérifie sa forme et on le met en attente. Renvoie pourquoi s'il est refusé."""
+    def check(self, change, version, slice_index):
+        """Relit un travail avec méfiance. Renvoie pourquoi il est refusé, ou "" s'il a la bonne forme."""
         if not 0 <= slice_index < len(self.slices) or not 0 <= version <= self.version:
             return "prêt inconnu"
         mine = members(self.model, self.slices[slice_index])
-        if set(change) != set(mine) or any(change[n].shape != p.shape for n, p in mine.items()):
+        if set(change) != set(mine) or any(shapes(change)[n] != tuple(p.shape) for n, p in mine.items()):
             return "ce n'est pas la tranche prêtée"
-        if not all(torch.isfinite(t).all() for t in change.values()):
-            return "nombres invalides"
-        if any(t.float().pow(2).mean().sqrt() > BIGGEST for t in change.values()):
-            return "changement beaucoup trop grand"
-        self.waiting.append(dict(change=change, version=version, tranche=slice_index, jetons=tokens, qui=who, part=0.))
+        for name in mine:                                   # un tableau à la fois : il peut venir d'un fichier
+            t = change[name]
+            if not torch.isfinite(t).all():
+                return "nombres invalides"
+            if t.float().pow(2).mean().sqrt() > BIGGEST:
+                return "changement beaucoup trop grand"
         return ""
 
+    def receive(self, change, version, slice_index, tokens, who="", **more):
+        """Un PC renvoie son travail : on vérifie sa forme et on le met en attente. Renvoie pourquoi s'il est refusé."""
+        why = self.check(change, version, slice_index)
+        if not why:
+            self.waiting.append(dict(change=change, version=version, tranche=slice_index, jetons=tokens, qui=who, part=0., **more))
+        return why
+
     @torch.no_grad()
-    def merge(self):
+    def merge(self, waiting=None):
         """Fusionne les travaux en attente dans le modèle commun, sans jamais le faire reculer.
 
         1. On fait la moyenne des travaux (tranche par tranche) et on l'essaie sur des textes jamais vus.
@@ -133,7 +214,8 @@ class Centre:
            essaie un par un, on écarte ceux qui font nettement pire que les autres, et on recommence sans eux.
            En dernier recours, on n'en garde que la moitié, le quart, ou seulement le meilleur travail.
         """
-        waiting, self.waiting = self.waiting, []
+        if waiting is None:
+            waiting, self.waiting = self.waiting, []
         if not waiting:
             return []
         params = dict(self.model.named_parameters())
@@ -148,8 +230,8 @@ class Centre:
             for w in works:
                 count[w["tranche"]] = count.get(w["tranche"], 0) + 1
             for w in works:
-                for n, t in w["change"].items():
-                    params[n].add_(t, alpha=gain / count[w["tranche"]])
+                for n in w["change"]:
+                    params[n].add_(w["change"][n], alpha=gain / count[w["tranche"]])
             return error(self.model, self.checks)
 
         def search(works, known=None):

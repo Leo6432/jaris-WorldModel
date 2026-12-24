@@ -52,6 +52,97 @@ def save_file(thing, path):
     os.replace(tmp, path)
 
 
+class Engine:
+    """Le moteur d'entraînement : un modèle, sa façon d'entraîner (voir jaris/mesure.py) et son optimiseur.
+
+    Il sert à l'entraînement seul (plus bas) comme à l'entraînement à plusieurs (jaris/poste.py).
+    """
+
+    def __init__(self, model, method, top, device, memory=None):
+        self.method, self.device, self.names = method, device, [n for n, _ in model.named_parameters()]
+        fast, params = device == "cuda", sum(p.numel() for p in model.parameters())
+        if method == "deporte":
+            ready, missing = ram(), (0 if memory else 8 * params) + GB      # les poids sont déjà chargés ; reste la mémoire de l'optimiseur
+            if fast and ready and missing > ready[1]:
+                raise SystemExit(f"Ce modèle demande environ {params * RAM_PER_PARAMETER / GB:.0f} Go de mémoire (RAM), et il n'en reste que "
+                                 f"{ready[1] / GB:.0f} Go de libre. Ferme d'autres programmes, puis relance.")
+            self.opt = Deported(model, top, memory=(memory["lent"], memory["large"], memory["pas"]) if memory else None)    # les poids exacts restent dans la RAM…
+            model = half(model, device) if fast else model      # … et la carte reçoit leur copie en demi-précision
+        else:
+            model.to(device)
+            if method == "leger":
+                self.opt = torch.optim.Adafactor(model.parameters(), lr=top, foreach=False)
+            else:
+                self.opt = torch.optim.AdamW([dict(params=[p for p in model.parameters() if p.ndim > 1], weight_decay=.1),
+                                              dict(params=[p for p in model.parameters() if p.ndim <= 1], weight_decay=0)],
+                                             lr=top, betas=(.9, .95), fused=fast)
+            if memory:
+                self.opt.load_state_dict(memory["opt"])
+        model.thrifty = method != "classique"
+        self.model = model.train()
+        kind = torch.bfloat16 if fast and torch.cuda.is_bf16_supported() else torch.float16
+        mixed = fast and method != "deporte"
+        self.cast = (lambda: torch.autocast("cuda", dtype=kind)) if mixed else contextlib.nullcontext
+        self.scaler = torch.amp.GradScaler(enabled=mixed and kind == torch.float16)
+        if fast:
+            torch.backends.cuda.matmul.allow_tf32 = torch.backends.cudnn.allow_tf32 = True
+
+    def step(self, batch, group, speed, world=.2):
+        """Une correction des poids, après `group` calculs. Renvoie pour chacun (erreur sur les mots, erreur du world model, jetons lus)."""
+        model, opt, log = self.model, self.opt, []
+        if self.method == "deporte":
+            opt.lr = speed
+        else:
+            for g in opt.param_groups:
+                g["lr"] = speed
+            opt.zero_grad(set_to_none=True)
+        for _ in range(group):
+            x, y = batch()
+            with self.cast():
+                state = model.read(x)
+                words = model.words(state, y)
+                ahead = model.foresight(state) if model.config["horizon"] else words.new_zeros(())
+                loss = (words + world * ahead) / group
+            self.scaler.scale(loss).backward()
+            log.append((words.item(), ahead.item(), x.numel()))
+        if self.method == "deporte":
+            opt.step()
+        else:
+            self.scaler.unscale_(opt)
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.)
+            self.scaler.step(opt)
+            self.scaler.update()
+        return log
+
+    def forget(self):
+        """Après une carte graphique pleine : on jette le calcul en cours."""
+        for p in self.model.parameters():
+            p.grad = None
+        torch.cuda.empty_cache()
+
+    def weights(self):
+        """Les poids exacts, en précision normale, dans la RAM (pour sauvegarder ou comparer)."""
+        if self.method == "deporte":
+            return dict(zip(self.names, self.opt.exact))
+        return {n: p.detach().float().cpu() for n, p in self.model.named_parameters()}
+
+    @torch.no_grad()
+    def load(self, weights):
+        """Remplace les poids par ceux-là (un tableau à la fois), en gardant l'élan de l'optimiseur."""
+        exact = self.opt.exact if self.method == "deporte" else [None] * len(self.names)
+        for name, p, e in zip(self.names, self.model.parameters(), exact):
+            w = weights[name]
+            if e is not None:
+                e.copy_(w)
+            p.copy_(w.to(p.dtype))
+
+    def memory(self):
+        """Ce que l'optimiseur doit retrouver pour reprendre."""
+        if self.method == "deporte":
+            return dict(lent=self.opt.slow, large=self.opt.wide, pas=self.opt.steps)
+        return dict(opt=self.opt.state_dict())
+
+
 def train(a, net=None):
     device = "cuda" if torch.cuda.is_available() else "cpu"
     fast = device == "cuda"
@@ -75,37 +166,12 @@ def train(a, net=None):
         torch.manual_seed(a.seed)
         model = Jaris(tok.VOCAB, dim, layers, heads, a.contexte or context, horizon=a.horizon)
     config, params = model.config, sum(p.numel() for p in model.parameters())
-    names = [n for n, _ in model.named_parameters()]
     planned = rest.get("prevu") or a.jetons or PER_PARAMETER * params
     top = rest.get("vitesse") or a.lr or top_rate(params)
     seqs, group = rest.get("sequences") or a.sequences, rest.get("groupe") or a.groupe
     done = {k: rest.get(k, 0) for k in ("jetons", "minutes", "etapes")}
-
-    if method == "deporte":
-        memory, missing = ram(), (0 if rest else 8 * params) + GB      # les poids sont déjà chargés ; reste la mémoire de l'optimiseur
-        if fast and memory and missing > memory[1]:
-            raise SystemExit(f"Ce modèle demande environ {params * RAM_PER_PARAMETER / GB:.0f} Go de mémoire (RAM), et il n'en reste que "
-                             f"{memory[1] / GB:.0f} Go de libre. Ferme d'autres programmes, puis relance.")
-        opt = Deported(model, top, memory=(rest["lent"], rest["large"], rest["pas"]) if rest else None)    # les poids exacts restent dans la RAM…
-        model = half(model, device) if fast else model      # … et la carte reçoit leur copie en demi-précision
-    else:
-        model.to(device)
-        if method == "leger":
-            opt = torch.optim.Adafactor(model.parameters(), lr=top, foreach=False)
-        else:
-            opt = torch.optim.AdamW([dict(params=[p for p in model.parameters() if p.ndim > 1], weight_decay=.1),
-                                     dict(params=[p for p in model.parameters() if p.ndim <= 1], weight_decay=0)],
-                                    lr=top, betas=(.9, .95), fused=fast)
-        if rest:
-            opt.load_state_dict(rest["opt"])
-    model.thrifty = method != "classique"
-    model.train()
-    kind = torch.bfloat16 if fast and torch.cuda.is_bf16_supported() else torch.float16
-    mixed = fast and method != "deporte"
-    cast = (lambda: torch.autocast("cuda", dtype=kind)) if mixed else contextlib.nullcontext
-    scaler = torch.amp.GradScaler(enabled=mixed and kind == torch.float16)
-    if fast:
-        torch.backends.cuda.matmul.allow_tf32 = torch.backends.cudnn.allow_tf32 = True
+    engine = Engine(model, method, top, device, rest)
+    model, cast = engine.model, engine.cast
 
     card = torch.cuda.get_device_name(0) if fast else "processeur"
     limit = a.heures * 60 if a.heures else None
@@ -170,11 +236,7 @@ def train(a, net=None):
         loss, said = check()
         print(f"      contrôle : erreur {loss:.3f} sur des textes jamais lus\n      « Bonjour ! Comment vas-tu ? » -> {said}", flush=True)
         seen_by["controles"].append(dict(minutes=round(minutes(), 1), jetons=tokens, erreur=loss, essai=said))
-        if method == "deporte":
-            weights = dict(zip(names, opt.exact))
-            more = dict(lent=opt.slow, large=opt.wide, pas=opt.steps)
-        else:
-            weights, more = {n: p.detach().float().cpu() for n, p in model.named_parameters()}, dict(opt=opt.state_dict())
+        weights, more = engine.weights(), engine.memory()
         save_file(dict(model=weights, config=config, tokenizer=tok.NOW.spec, taille=size, minutes=round(minutes(), 1), jetons=tokens,
                        note=dict(erreur_textes_jamais_vus=loss), exemples=None, corpus=dict(flux=dict(flux.read))), out)
         save_file(dict(methode=method, prevu=planned, vitesse=top, sequences=seqs, groupe=group, jetons=tokens,
@@ -189,42 +251,18 @@ def train(a, net=None):
             if limit and (time.time() - start) / 60 >= limit:
                 end = "pause"
                 break
-            now = rate(top, tokens, planned)
-            if method == "deporte":
-                opt.lr = now
-            else:
-                for g in opt.param_groups:
-                    g["lr"] = now
             try:
-                if method != "deporte":
-                    opt.zero_grad(set_to_none=True)
-                for _ in range(group):
-                    x, y = flux.batch(seqs, rng)
-                    with cast():
-                        state = model.read(x)
-                        words = model.words(state, y)
-                        world = model.foresight(state) if config["horizon"] else words.new_zeros(())
-                        loss = (words + a.monde * world) / group
-                    scaler.scale(loss).backward()
-                    log.append((words.item(), world.item(), x.numel()))
-                    tokens += x.numel()
-                if method == "deporte":
-                    opt.step()
-                else:
-                    scaler.unscale_(opt)
-                    torch.nn.utils.clip_grad_norm_(model.parameters(), 1.)
-                    scaler.step(opt)
-                    scaler.update()
+                made = engine.step(lambda: flux.batch(seqs, rng), group, rate(top, tokens, planned), a.monde)
             except torch.cuda.OutOfMemoryError:             # la carte graphique est pleine : on réduit et on continue
                 if seqs == 1:
                     raise
                 seqs, group = max(1, seqs // 2), group * 2
-                for p in model.parameters():
-                    p.grad = None
-                torch.cuda.empty_cache()
+                engine.forget()
                 print(f"      mémoire de la carte graphique pleine : je passe à {seqs} séquence(s) par calcul", flush=True)
                 seen_by["sequences"] = seqs
                 continue
+            log += made
+            tokens += sum(m[2] for m in made)
             step += 1
             if not math.isfinite(log[-1][0]):
                 raise RuntimeError("le calcul a donné des nombres invalides ; la dernière sauvegarde est intacte")

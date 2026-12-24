@@ -46,6 +46,33 @@ def test_pack_round_trip_and_refuses_damaged_files():
             commun.unpack(bad)
 
 
+def test_files_carry_the_same_numbers_and_damaged_ones_are_refused(tmp_path):
+    t = {"a.b": torch.randn(3, 5) * .01, "c": torch.randn(7) * .01}
+    path = tmp_path / "envoi.bin"
+    assert commun.pack_to(path, t) == commun.packed_size(commun.shapes(t)) == path.stat().st_size
+    back = commun.opened(path)
+    assert list(back) == list(t) and back.shapes == {"a.b": (3, 5), "c": (7,)}
+    assert all(torch.allclose(back[n], t[n], atol=1e-5, rtol=1e-3) for n in t)
+    made = []
+    lazy = commun.Lazy({"c": (7,)}, lambda name: made.append(name) or t[name])
+    commun.pack_to(tmp_path / "un.bin", lazy)
+    assert made == ["c"] and torch.allclose(commun.opened(tmp_path / "un.bin")["c"], t["c"], atol=1e-5, rtol=1e-3)
+    blob = path.read_bytes()
+    for bad in (b"pas un envoi", blob[:-3], blob + b"x", blob[:6] + b"\xff\xff\xff\x7f" + blob[10:], blob.replace(b"[3, 5]", b"[3,-5]")):
+        (tmp_path / "abime.bin").write_bytes(bad)
+        with pytest.raises((ValueError, KeyError)):
+            commun.opened(tmp_path / "abime.bin")
+
+
+def test_work_read_from_a_file_is_merged_like_any_other(tmp_path):
+    c = trained()
+    error = c.error
+    loan, change, stats = work(c)
+    commun.pack_to(tmp_path / "travail.bin", change)
+    assert c.receive(commun.opened(tmp_path / "travail.bin"), loan["version"], loan["tranche"], stats["jetons"]) == ""
+    assert c.merge()[0] > 0 and c.error < error
+
+
 def test_a_slice_turn_only_changes_its_slice():
     c = centre()
     loan, change, stats = work(c)

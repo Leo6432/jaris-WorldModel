@@ -145,19 +145,30 @@ Ce qui a été vérifié, et ce qui ne l'a pas été :
 
 ## L'entraînement à plusieurs (en construction)
 
-Le but : que plusieurs PC entraînent le même Jaris. Pour l'instant, seul le cœur existe, et il n'a
-tourné qu'ici, avec de faux PC sur un petit modèle. Rien n'est encore branché sur Internet.
+Le but : que n'importe quel utilisateur de l'application Jaris puisse cliquer sur « Entraînement » et
+aider à entraîner le même modèle. Ce qui existe aujourd'hui tourne sur une seule machine, pour essai :
+rien n'est encore en ligne, et l'application n'est pas encore modifiée.
 
-- `jaris/commun.py` : le centre garde le modèle commun, prête le travail et fusionne ce qui
-  revient. Il fait la moyenne des travaux et ne la garde que si le modèle ne recule pas sur des
-  textes jamais vus. Un envoi abîmé ou malveillant est écarté.
+```bash
+python -m jaris.centre --modele models/commun.pt        # le serveur qui garde le modèle commun
+python -m jaris.poste --centre http://localhost:7860     # un PC qui aide
+```
+
+- `jaris/centre.py` : le centre donne le modèle commun, distribue les morceaux de textes pour que
+  deux PC ne lisent pas les mêmes, et reçoit le travail de chacun. Il fait la moyenne des travaux et
+  ne la garde que si le modèle ne recule pas sur des textes jamais lus (`jaris/commun.py`). Un envoi
+  abîmé, trop gros ou malveillant est écarté. Rien de ce qui voyage n'est un programme : seulement
+  des nombres et de petites fiches.
+- `jaris/poste.py` : tour après tour, le PC télécharge le modèle commun, l'entraîne un moment
+  (même moteur que `jaris/grand.py`), renvoie ce qui a changé et attend le verdict. Il fait aussi
+  passer l'examen au modèle commun et envoie la note.
 - `jaris/examen.py` : l'examen à 4 niveaux (français, compréhension, savoir et raisonner, code),
   une note sur 100 calculée en quelques secondes, avec des questions de FrenchBench, ARC,
   Global MMLU, CRUXEval et de notre mini-Python.
 
-```bash
-python -m jaris.examen models/v1.pt
-```
+Vérifié ici : un centre et deux postes lancés comme de vrais programmes séparés, avec de vrais
+textes, sur un modèle de 9 millions de paramètres. Pas encore vérifié : par Internet, avec de vrais
+PC, ni avec le modèle de 990 millions (dont chaque envoi pèse environ 2 Go).
 
 Ce que les essais ont montré, sur un modèle de 2 millions de paramètres déjà un peu entraîné
 (détail dans `models/essais_commun.json`) :
@@ -219,7 +230,8 @@ La façon « deporte » n'a encore jamais tourné sur une vraie carte graphique.
 | `jaris/train.py`, `jaris/pc.py` | l'entraînement, et le diagnostic de ton PC |
 | `jaris/evaluate.py`, `jaris/controle.json` | la note, sur 600 exemples jamais vus |
 | `jaris/official.py` | l'examen officiel (lm-evaluation-harness) |
-| `jaris/commun.py`, `jaris/examen.py` | l'entraînement à plusieurs (cœur seulement) et l'examen à 4 niveaux |
+| `jaris/commun.py`, `jaris/centre.py`, `jaris/poste.py` | l'entraînement à plusieurs : la fusion vérifiée, le serveur commun, le PC qui aide |
+| `jaris/examen.py` | l'examen à 4 niveaux |
 | `jaris/mesure.py`, `jaris/deporte.py` | mesure le plus gros modèle que ta carte graphique peut entraîner ; l'optimiseur qui vit dans la RAM |
 | `jaris/grand.py`, `jaris/flux.py`, `jaris/vocabulaire.json` | l'entraînement du grand modèle, ses textes au fil de l'eau, son tokenizer |
 | `jaris/versions.py`, `versions/` | le carnet des versions, avec Jaris qui tourne dans la page (`versions/jaris.js`) |
