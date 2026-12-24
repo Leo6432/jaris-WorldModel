@@ -52,6 +52,15 @@ def broken(error):
         isinstance(error, getattr(torch, "AcceleratorError", ())) or "CUDA" in str(error) or "cuda" in type(error).__name__.lower())
 
 
+def quick(path, params):
+    """Le réglage le plus rapide trouvé par `python -m jaris.vitesse` pour un modèle de cette taille, s'il existe."""
+    try:
+        found = json.loads(Path(path).read_text(encoding="utf-8"))
+        return dict(found["meilleur"]) if found["parametres"] == params else {}
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+
+
 def save_file(thing, path):
     """Écrit à côté, puis remplace d'un coup : une coupure de courant ne laisse jamais un fichier à moitié écrit."""
     tmp = Path(str(path) + ".tmp")
@@ -105,8 +114,9 @@ class Engine:
     Il sert à l'entraînement seul (plus bas) comme à l'entraînement à plusieurs (jaris/poste.py).
     """
 
-    def __init__(self, model, method, top, device, memory=None):
+    def __init__(self, model, method, top, device, memory=None, kept=0, pinned=False):
         self.method, self.device, self.names = method, device, [n for n, _ in model.named_parameters()]
+        self.spent = [0., 0.]                               # secondes passées à calculer (carte), puis à corriger les poids
         fast, params = device == "cuda", sum(p.numel() for p in model.parameters())
         if fast:                                            # jamais plus que la mémoire libre de la carte : sinon Windows déborde
             free, total = torch.cuda.mem_get_info()         # sur la mémoire du PC, tout ralentit et la carte peut planter
@@ -116,7 +126,8 @@ class Engine:
             if fast and ready and missing > ready[1]:
                 raise SystemExit(f"Ce modèle demande environ {params * RAM_PER_PARAMETER / GB:.0f} Go de mémoire (RAM), et il n'en reste que "
                                  f"{ready[1] / GB:.0f} Go de libre. Ferme d'autres programmes, puis relance.")
-            self.opt = Deported(model, top, memory=(memory["lent"], memory["large"], memory["pas"]) if memory else None)    # les poids exacts restent dans la RAM…
+            self.opt = Deported(model, top, memory=(memory["lent"], memory["large"], memory["pas"]) if memory else None,
+                                pinned=pinned)                  # les poids exacts restent dans la RAM…
             model = half(model, device) if fast else model      # … et la carte reçoit leur copie en demi-précision
         else:
             model.to(device)
@@ -128,7 +139,7 @@ class Engine:
                                              lr=top, betas=(.9, .95), fused=fast)
             if memory:
                 self.opt.load_state_dict(memory["opt"])
-        model.thrifty = method != "classique"
+        model.thrifty, model.kept = method != "classique", kept
         self.model = model.train()
         kind = torch.bfloat16 if fast and torch.cuda.is_bf16_supported() else torch.float16
         mixed = fast and method != "deporte"
@@ -156,8 +167,10 @@ class Engine:
                 loss = (words + world * ahead) / group
             self.scaler.scale(loss).backward()
             log.append((words.item(), ahead.item(), x.numel()))
+            self.spent[0] += time.time() - start
             if calm:
                 calm.after(time.time() - start)
+        start = time.time()
         if self.method == "deporte":
             opt.step()
         else:
@@ -165,6 +178,9 @@ class Engine:
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.)
             self.scaler.step(opt)
             self.scaler.update()
+        if self.device == "cuda":
+            torch.cuda.synchronize()
+        self.spent[1] += time.time() - start
         return log
 
     def forget(self):
@@ -221,14 +237,19 @@ def train(a, net=None):
     config, params = model.config, sum(p.numel() for p in model.parameters())
     planned = rest.get("prevu") or a.jetons or PER_PARAMETER * params
     top = rest.get("vitesse") or a.lr or top_rate(params)
-    seqs, group = rest.get("sequences") or a.sequences, rest.get("groupe") or a.groupe
+    fast_way = quick(out.parent / "vitesse.json", params) if fast else {}        # le réglage le plus rapide mesuré sur cette carte
+    seqs = a.sequences or fast_way.get("sequences") or rest.get("sequences") or 2
+    group = a.groupe or fast_way.get("groupe") or rest.get("groupe") or 16
+    kept = a.libres if a.libres is not None else fast_way.get("libres", 0)
     done = {k: rest.get(k, 0) for k in ("jetons", "minutes", "etapes")}
-    engine = Engine(model, method, top, device, rest)
+    engine = Engine(model, method, top, device, rest, kept, bool(fast_way.get("epingle")))
     model, cast = engine.model, engine.cast
 
     card = torch.cuda.get_device_name(0) if fast else "processeur"
     limit = a.heures * 60 if a.heures else None
-    print(f"Jaris « {size} » : {params / 1e6:.0f} millions de paramètres, façon « {method} », sur {card}.", flush=True)
+    print(f"Jaris « {size} » : {params / 1e6:.0f} millions de paramètres, façon « {method} », sur {card}. "
+          f"{seqs} texte(s) par calcul, {group} calculs par correction, {kept} couche(s) gardée(s) en mémoire"
+          + (" (réglage mesuré sur cette carte)." if fast_way else "."), flush=True)
     print(f"Plan : {planned / 1e9:.1f} milliards de jetons à lire, dont {done['jetons'] / 1e9:.2f} déjà lus. "
           f"Cette fois : {duration(limit) if limit else 'jusqu’à ce que tu arrêtes'}. Fichier : {out}", flush=True)
 
@@ -379,8 +400,9 @@ def main():
     ap.add_argument("--methode", choices=METHODS, default="deporte", help="voir python -m jaris.mesure")
     ap.add_argument("--heures", type=float, help="durée de cette séance (sans : jusqu'à l'arrêt)")
     ap.add_argument("--jetons", type=float, help="nombre de jetons à lire en tout (par défaut : 20 par paramètre)")
-    ap.add_argument("--sequences", type=int, default=2, help="textes lus à chaque calcul")
-    ap.add_argument("--groupe", type=int, default=16, help="calculs avant chaque correction des poids")
+    ap.add_argument("--sequences", type=int, help="textes lus à chaque calcul (par défaut : le réglage mesuré par jaris.vitesse, sinon 2)")
+    ap.add_argument("--groupe", type=int, help="calculs avant chaque correction des poids (par défaut : mesuré, sinon 16)")
+    ap.add_argument("--libres", type=int, help="couches dont on garde les calculs en mémoire, pour aller plus vite (par défaut : mesuré, sinon 0)")
     ap.add_argument("--contexte", type=int, help="longueur des textes lus (par défaut : celle de la taille choisie)")
     ap.add_argument("--lr", type=float, help="vitesse d'apprentissage la plus haute (par défaut : selon la taille)")
     ap.add_argument("--horizon", type=int, default=8)

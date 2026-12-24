@@ -1,0 +1,168 @@
+"""Cherche, sur ta carte graphique, le réglage qui entraîne le grand modèle le plus vite.
+
+    python -m jaris.vitesse
+
+Le modèle et la façon d'entraîner ne changent pas, donc ce qu'il apprend non plus. Seuls changent :
+- le nombre de textes lus à chaque calcul ;
+- le nombre de couches dont on garde les calculs dans la carte au lieu de les refaire (plus de mémoire,
+  moins de travail) ;
+- la façon de faire voyager les nombres entre la carte et la mémoire du PC.
+
+Le test dure quelques minutes, à pleine puissance. Il ne touche pas aux sauvegardes. Le meilleur réglage
+est écrit dans models/vitesse.json, et l'entraînement (jaris/grand.py) le reprend tout seul.
+"""
+import argparse
+import gc
+import json
+import time
+from pathlib import Path
+
+import torch
+
+from . import tokenizer as tok
+from .grand import WORDS, Engine, temperature, top_rate
+from .mesure import GB, ram
+from .model import SIZES, Jaris
+
+PER_UPDATE = 32_768             # jetons lus entre deux corrections des poids : on le garde, quel que soit le réglage
+SHARES = (1., .75, .5, .25, 0.)   # part des couches dont on garde les calculs, de la plus gourmande à la plus économe
+
+
+def spaced(n):
+    return f"{n:,d}".replace(",", " ")
+
+
+def clean():
+    gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+        torch.cuda.reset_peak_memory_stats()
+
+
+def trial(engine, seqs, kept, rounds, device):
+    """Quelques calculs avec ce réglage, sans rien apprendre. Renvoie les secondes par calcul et la mémoire prise, ou None s'il ne tient pas."""
+    config = engine.model.config
+    engine.model.kept = kept
+    clean()
+
+    def batch():
+        x = torch.randint(8, config["vocab"], (seqs, config["context"] + 1), device=device)
+        return x[:, :-1], x[:, 1:]
+
+    try:
+        engine.step(batch, 2, 0.)                           # échauffement
+        engine.spent = [0., 0.]
+        log = engine.step(batch, rounds, 0.)
+    except torch.cuda.OutOfMemoryError:
+        engine.forget()
+        return None
+    if not all(l[0] == l[0] and abs(l[0]) < 1e4 for l in log):
+        raise RuntimeError("le calcul a donné des nombres invalides")
+    return dict(calcul=engine.spent[0] / rounds, correction=engine.spent[1],
+                memoire=round(torch.cuda.max_memory_allocated() / GB, 2) if device == "cuda" else 0)
+
+
+def speed(tokens, calcul, correction):
+    """Jetons par seconde pour de bon : `group` calculs, puis une correction des poids."""
+    group = max(1, round(PER_UPDATE / tokens))
+    return group, group * tokens / (group * calcul + correction)
+
+
+def search(engine, device, seqs_to_try=(1, 2, 3, 4), rounds=6, say=print):
+    """Pour chaque nombre de textes : la plus grande part de couches gardées qui tient, mesurée. Renvoie les mesures."""
+    layers, context, found = engine.model.config["layers"], engine.model.config["context"], []
+    for seqs in seqs_to_try:
+        for share in SHARES:
+            kept = round(layers * share)
+            r = trial(engine, seqs, kept, rounds, device)
+            if r:
+                r.update(sequences=seqs, libres=kept, jetons=seqs * context, chaleur=temperature() if device == "cuda" else None)
+                found.append(r)
+                say(f"   {seqs} texte(s) par calcul, {kept:2d} couche(s) gardée(s) : {r['calcul']:.2f} s par calcul, {r['memoire']:.1f} Go")
+                break
+        else:
+            say(f"   {seqs} texte(s) par calcul : ne tient pas dans la carte")
+            break                                           # plus de textes ne tiendra pas non plus
+    return found
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--taille", choices=SIZES, default="milliard")
+    ap.add_argument("--methode", default="deporte")
+    ap.add_argument("--out", default="models/vitesse.json")
+    ap.add_argument("--essai", action="store_true", help="vérifie le test lui-même, avec un tout petit modèle, sans carte graphique")
+    a = ap.parse_args()
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    if device != "cuda" and not a.essai:
+        print("Pas de carte graphique utilisable par PyTorch : ce test ne peut pas tourner ici.\nLance d'abord : python -m jaris.pc")
+        return
+    tok.use(WORDS.read_text(encoding="utf-8"))
+    dim, layers, heads, context = (64, 4, 2, 64) if a.essai else SIZES[a.taille]
+    print("Je prépare le modèle (une à deux minutes pour 1 milliard de paramètres)…", flush=True)
+    torch.manual_seed(0)
+    model = Jaris(tok.VOCAB, dim, layers, heads, context, horizon=8)
+    params = sum(p.numel() for p in model.parameters())
+    engine = Engine(model, a.methode, top_rate(params), device)
+    card, start = (torch.cuda.get_device_name(0) if device == "cuda" else "processeur"), temperature()
+    free = ram()
+    print(f"{card} : modèle de {params / 1e6:.0f} millions de paramètres, façon « {a.methode} ». Carte à {start} °C"
+          + (f", {free[1] / GB:.0f} Go de RAM libres" if free else "") + ". Ferme les jeux et Jaris pendant le test.\n", flush=True)
+
+    found = search(engine, device, rounds=3 if a.essai else 6)
+    if not found:
+        print("Aucun réglage ne tient dans la carte : libère de la mémoire et relance.")
+        return
+    correction = sum(r["correction"] for r in found) / len(found)      # la même pour tous : elle ne dépend que du modèle
+    pinned = None
+    if a.methode == "deporte" and device == "cuda":                     # et avec des transferts par une zone de RAM réservée ?
+        engine.opt.pinned = True
+        again = trial(engine, found[0]["sequences"], found[0]["libres"], 6, device)
+        pinned = again["correction"] if again else None
+        if pinned is None or pinned >= correction:
+            engine.opt.pinned = False
+    best_correction = min(correction, pinned) if pinned else correction
+    for r in found:
+        r["groupe"], r["vitesse"] = speed(r["jetons"], r["calcul"], best_correction)
+        r["vitesse"] = round(r["vitesse"])
+    found.sort(key=lambda r: -r["vitesse"])
+    usual = next((r for r in found if r["sequences"] == 2), found[-1])
+    best = found[0]
+
+    print(f"\nCorrection des poids dans la RAM : {correction:.1f} s" + (f" ({pinned:.1f} s avec la zone réservée)" if pinned else ""))
+    print("\nClassement (jetons par seconde, corrections des poids comprises)")
+    for r in found:
+        days = 20e9 / r["vitesse"] / 86400
+        print(f"   {spaced(r['vitesse']):>6} jetons/s   {r['sequences']} texte(s) par calcul, {r['libres']:2d} couche(s) gardée(s), "
+              f"{r['groupe']:2d} calculs par correction, {r['memoire']:.1f} Go   ({days:.0f} jours pour 20 milliards de jetons)", flush=True)
+
+    # le gagnant, pour de bon : de vraies corrections des poids, à son rythme
+    config = engine.model.config
+    engine.model.kept = best["libres"]
+    clean()
+    began, seen, updates = time.time(), 0, 2 if a.essai else 3
+    for _ in range(updates):
+        x = lambda: torch.randint(8, config["vocab"], (best["sequences"], config["context"] + 1), device=device)
+        log = engine.step(lambda: (lambda t: (t[:, :-1], t[:, 1:]))(x()), best["groupe"], 1e-5)
+        seen += sum(l[2] for l in log)
+        if not all(l[0] == l[0] for l in log):
+            raise RuntimeError("le calcul a donné des nombres invalides avec le meilleur réglage")
+    real, hot = round(seen / (time.time() - began)), temperature() if device == "cuda" else None
+    print(f"\nVérifié sur {updates} corrections complètes : {spaced(real)} jetons par seconde avec le meilleur réglage"
+          + (f" (au lieu de {spaced(usual['vitesse'])} avec le réglage habituel)" if usual is not best else " (c'est le réglage habituel)")
+          + (f". Carte à {hot} °C à la fin du test." if hot else "."))
+    out = Path(a.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    if not a.essai:
+        out.write_text(json.dumps(dict(carte=card, parametres=params, methode=a.methode, pytorch=torch.__version__, mesures=found,
+                                       correction=round(correction, 2), correction_epinglee=round(pinned, 2) if pinned else None,
+                                       verifie=real, chaleur=[start, hot],
+                                       meilleur=dict(sequences=best["sequences"], groupe=best["groupe"], libres=best["libres"],
+                                                     epingle=bool(engine.opt.pinned) if a.methode == "deporte" else False)),
+                                  ensure_ascii=False, indent=1), encoding="utf-8")
+        print(f"\nC'est écrit dans {out} : l'entraînement prendra ce réglage tout seul. Envoie une capture de ce résultat.")
+    return found
+
+
+if __name__ == "__main__":
+    main()

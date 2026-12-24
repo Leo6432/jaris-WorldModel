@@ -58,6 +58,7 @@ class Jaris(nn.Module):
         super().__init__()
         self.config = dict(vocab=vocab, dim=dim, layers=layers, heads=heads, context=context, horizon=horizon)
         self.thrifty = False                          # True : entraîner avec moins de mémoire, un peu plus lentement
+        self.kept = 0                                 # mode économe : nombre de couches (les dernières) dont on garde quand même les calculs
         if horizon:                                   # la tête du world model : état actuel -> état futur
             self.world = nn.Sequential(nn.Linear(dim, dim), nn.GELU(), nn.Linear(dim, dim))
         self.embed = nn.Embedding(vocab, dim)
@@ -82,7 +83,7 @@ class Jaris(nn.Module):
         turn = self.turn[:, start:start + ids.shape[1]]
         x, memory = self.embed(ids), []
         for i, block in enumerate(self.blocks):
-            if self.thrifty and self.training and past is None:
+            if self.thrifty and self.training and past is None and i < len(self.blocks) - self.kept:
                 # Économe : on ne garde pas les calculs de cette couche, on les refera au moment de la corriger.
                 x = checkpoint(lambda x, block=block: block(x, turn)[0], x, use_reentrant=False)
                 continue
@@ -96,8 +97,10 @@ class Jaris(nn.Module):
         """ids [B,T] -> l'état interne à chaque jeton, sans calculer les scores des mots (pour l'entraînement)."""
         turn = self.turn[:, :ids.shape[1]]
         x = self.embed(ids)
-        for block in self.blocks:
-            if self.thrifty and self.training:
+        for i, block in enumerate(self.blocks):
+            if self.thrifty and self.training and i < len(self.blocks) - self.kept:
+                # Économe : on ne garde pas les calculs de cette couche, on les refera au moment de la corriger.
+                # S'il reste de la place dans la carte, `kept` en dispense les dernières couches : c'est plus rapide.
                 x = checkpoint(lambda x, block=block: block(x, turn)[0], x, use_reentrant=False)
             else:
                 x = block(x, turn)[0]

@@ -133,6 +133,10 @@ python -m jaris.grand --heures 12
   de ce mélange). Il sera le même sur tous les PC.
 - **Son examen** (`jaris/examen.py`) est passé pendant l'entraînement, sans y consacrer plus de 3 %
   du temps : pour 1 milliard de paramètres sur un seul PC, cela fait environ un examen par heure.
+- **Son réglage le plus rapide se mesure** avec `python -m jaris.vitesse` : quelques minutes pour essayer
+  plusieurs nombres de textes par calcul et plusieurs parts de couches gardées en mémoire. Le meilleur
+  est écrit dans `models/vitesse.json` et l'entraînement le reprend tout seul. Ce qu'il apprend ne
+  change pas, seulement la vitesse.
 - **Il ménage la carte graphique** : la page propose une puissance de 100, 75 ou 50 % (`--puissance`),
   et l'entraînement fait une pause quand la carte dépasse 83 °C (`--chaleur`). À 50 %, elle chauffe
   bien moins et l'entraînement va deux fois moins vite.
@@ -237,6 +241,7 @@ La façon « deporte » n'a encore jamais tourné sur une vraie carte graphique.
 | `jaris/examen.py` | l'examen à 4 niveaux |
 | `jaris/mesure.py`, `jaris/deporte.py` | mesure le plus gros modèle que ta carte graphique peut entraîner ; l'optimiseur qui vit dans la RAM |
 | `jaris/grand.py`, `jaris/flux.py`, `jaris/vocabulaire.json` | l'entraînement du grand modèle, ses textes au fil de l'eau, son tokenizer |
+| `jaris/vitesse.py` | cherche le réglage le plus rapide du grand modèle sur ta carte |
 | `jaris/versions.py`, `versions/` | le carnet des versions, avec Jaris qui tourne dans la page (`versions/jaris.js`) |
 | `models/` | les versions entraînées et leurs notes |
 | `chat.py`, `web/` | la page de discussion |

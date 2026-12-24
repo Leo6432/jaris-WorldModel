@@ -175,3 +175,49 @@ def test_deported_method_checks_the_pc_memory_first():
     assert not r["tient"] and "RAM" in r["pourquoi"]
     memory = mesure.ram()
     assert memory is None or 0 < memory[1] <= memory[0]
+
+
+def test_keeping_some_layers_in_memory_changes_nothing_to_the_corrections():
+    def run(kept):
+        torch.manual_seed(0)
+        model = Jaris(50, 32, 4, 2, 24, horizon=4)
+        for b in model.blocks:
+            torch.nn.init.normal_(b.mix.weight, std=.05)
+            torch.nn.init.normal_(b.down.weight, std=.05)
+        model.thrifty, model.kept = True, kept
+        x = torch.randint(0, 50, (4, 17), generator=torch.Generator().manual_seed(1))
+        loss = step_loss(model, x)
+        loss.backward()
+        return loss.item(), [p.grad.clone() for p in model.parameters()]
+
+    loss, grads = run(0)
+    for kept in (1, 3, 4, 9):
+        other, others = run(kept)
+        assert abs(loss - other) < 1e-6 and all(torch.allclose(a, b, atol=1e-6) for a, b in zip(grads, others))
+
+
+def test_speed_test_finds_and_ranks_settings(tmp_path):
+    from jaris import grand, vitesse
+    from jaris.model import Jaris
+    torch.manual_seed(0)
+    engine = grand.Engine(Jaris(64, 32, 4, 2, 32, horizon=4), "deporte", 1e-3, "cpu")
+    before = [e.clone() for e in engine.opt.exact]
+    said = []
+    found = vitesse.search(engine, "cpu", seqs_to_try=(1, 2), rounds=2, say=said.append)
+    assert [(r["sequences"], r["libres"], r["jetons"]) for r in found] == [(1, 4, 32), (2, 4, 64)] and len(said) == 2
+    assert all(r["calcul"] > 0 and r["correction"] >= 0 for r in found)
+    assert all(torch.equal(a, b) for a, b in zip(before, engine.opt.exact))                    # le test n'apprend rien au modèle
+    assert vitesse.speed(2048, 1., 2.) == (16, 16 * 2048 / 18) and vitesse.speed(4096, 2., 2.)[0] == 8 and vitesse.spaced(1762) == "1 762"
+    path = tmp_path / "vitesse.json"
+    path.write_text('{"parametres": 990, "meilleur": {"sequences": 3, "groupe": 11, "libres": 7, "epingle": true}}', encoding="utf-8")
+    assert grand.quick(path, 990) == dict(sequences=3, groupe=11, libres=7, epingle=True)
+    assert grand.quick(path, 47) == {} and grand.quick(tmp_path / "absent.json", 990) == {}     # mesuré pour un autre modèle, ou jamais mesuré
+    path.write_text("abîmé", encoding="utf-8")
+    assert grand.quick(path, 990) == {}
+
+
+def test_the_reserved_memory_zone_is_only_used_on_a_graphics_card():
+    from jaris.deporte import Deported
+    from jaris.model import Jaris
+    opt = Deported(Jaris(40, 32, 2, 2, 24), 1e-3, pinned=True)
+    assert opt.pinned and all(opt.staged(p) is None for p in opt.params)
