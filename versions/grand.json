@@ -156,6 +156,15 @@
         "Si son erreur sur les textes jamais lus monte nettement, le travail n'est pas gardé : retour à la dernière bonne sauvegarde, puis d'autres textes.",
         "La page « Entraînement » de l'application Jaris est écrite (démarrer, arrêter, courbe du niveau, essai en direct). Elle n'est pas encore publiée."
       ]
+    },
+    {
+      "titre": "Relier les PC : serveur commun prêt à mettre en ligne",
+      "points": [
+        "Essai réel sur une machine : un serveur commun et deux PC pilotés par le vrai service de l'application. Le modèle commun passe de la version 0 à 3, son erreur de 10,42 à 9,93, aucun travail écarté.",
+        "Mesuré avec le modèle de 991 millions de paramètres sur une petite machine (2 processeurs) : 10,5 Go de mémoire, 5 minutes pour fusionner deux travaux. La machine gratuite de Hugging Face suffit, pour une vingtaine de PC par tour.",
+        "Chaque PC télécharge 1,84 Go et renvoie 1,84 Go par tour. Le serveur garde le modèle commun à l'abri et le reprend après un redémarrage.",
+        "Pas encore en ligne : il manque le compte Hugging Face. Pas encore essayé : de vrais PC à travers Internet."
+      ]
     }
   ],
   "suite": [

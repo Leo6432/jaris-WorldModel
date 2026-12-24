@@ -145,6 +145,9 @@ python -m jaris.grand --heures 12
   porte 4,13 caractères en moyenne au lieu de 3,92, soit 5 % de texte en plus pour le même calcul
   (`models/essais_jetons.json`). Un petit entraînement de comparaison montre qu'il n'apprend pas
   moins bien ; il ne montre pas de gain direct sur la qualité.
+- **Le serveur commun se met en ligne sur Hugging Face** avec `python espace/publier.py` (dossier `espace/` : la machine
+  gratuite qui fait tourner `jaris/centre.py`, et `jaris/depot.py` qui garde le modèle commun à l'abri). Mesuré avec
+  991 millions de paramètres sur 2 processeurs : 10,5 Go de mémoire, 5 minutes par fusion (`models/essais_commun.json`).
 - **Il ne garde jamais un travail qui le fait reculer.** À chaque sauvegarde, son erreur est mesurée sur les mêmes
   textes jamais lus. Si elle a nettement monté (plus de 0,2), ce travail n'est pas sauvegardé : l'entraînement
   revient à la dernière bonne sauvegarde et continue avec d'autres textes. Après trois retours de suite, il s'arrête.

@@ -89,5 +89,29 @@
    }
   },
   "conclusion": "Avec 1 lecture sur 8 en retard, il faut environ 4 à 6 % de corrections en plus pour la même erreur ; le gain de vitesse mesuré sur une vraie carte serait d'environ 10 %. Le gain net est presque nul : le chevauchement reste éteint par défaut."
+ },
+ "centre_un_milliard": {
+  "quoi": "Le serveur commun (jaris/centre.py) avec le modèle de 991 millions de paramètres, limité à 2 fils de calcul et mesuré sur une machine de 15 Go : comme la machine gratuite de Hugging Face (2 processeurs, 16 Go).",
+  "demarrage_secondes": 73,
+  "memoire_max_go": 10.5,
+  "fichier_pour_les_pc_go": 1.84,
+  "relecture_d_un_travail_secondes": 19,
+  "fusion_de_deux_travaux_secondes": 274,
+  "textes_de_verification": "2 lots de 2 textes de 1 024 jetons",
+  "conclusion": "Tient sur la machine gratuite : environ 5 minutes par fusion. Limite attendue : une vingtaine de PC par tour (disque de 50 Go, 1,84 Go par travail en attente).",
+  "non_mesure": "Le débit réel d'envoi et de réception sur Hugging Face, et plus de deux travaux par fusion."
+ },
+ "depart_du_grand_modele": {
+  "quoi": "Erreur de départ (avant tout entraînement) selon la largeur du modèle, table des mots tirée avec un écart de 0,02.",
+  "mesures": {
+   "192": 10.42,
+   "512": 11.09,
+   "1024": 20.48,
+   "1664": 33.37
+  },
+  "hasard_pur": 10.4,
+  "pourquoi": "La table des mots sert à lire et à écrire, et les blocs ne changent rien au départ : chaque mot se devine lui-même comme suite, avec un score de largeur × 0,02.",
+  "essai": "Un écart plus petit (4 / largeur) ramène le départ à 10,40 à toutes les largeurs. Mais sur un modèle de 768 de large, après 400 étapes : 4,86 avec le petit écart contre 4,72 avec 0,02 (un seul départ).",
+  "decision": "Non retenu : le départ à 33 se rattrape (à parité dès 50 étapes dans l'essai), et le petit écart apprend moins bien ensuite. À reprendre avec plusieurs départs et la vraie montée en vitesse avant le grand entraînement."
  }
 }

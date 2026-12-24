@@ -144,7 +144,7 @@ def test_the_model_answers_while_a_computer_helps_and_can_be_tried_afterwards(hu
 
     def step(self, *args, **kw):
         calls.append(1)
-        if len(calls) == 2:                                   # l'application pose une question pendant un tour
+        if len(calls) == 1:                                   # l'application pose une question pendant un tour
             (folder / "poste.question.json").write_text(json.dumps(dict(id=3, texte="Bonjour ?")), encoding="utf-8")
         return real(self, *args, **kw)
 
@@ -217,3 +217,93 @@ def test_the_centre_can_start_a_brand_new_model_and_tells_the_common_speed(tmp_p
     assert h.flow(now=1000. + 5 * 3600) == 10_000.0           # 72 millions de jetons en 2 heures ; la première heure est trop ancienne
     assert h.flow(now=1000. + 9 * 3600) is None               # plus personne depuis longtemps : on ne sait plus
     tok.use(None)
+
+
+def test_the_shared_model_is_kept_safe_and_taken_back_after_a_restart(hub, tmp_path):
+    from jaris.depot import Depot
+
+    class FakeHub:                                            # le dépôt de modèle de Hugging Face, sans Internet
+        def __init__(self):
+            self.files, self.calls = {}, []
+
+        def create_repo(self, repo, **k):
+            self.calls.append(("create", repo, k["private"]))
+
+        def upload_file(self, path_or_fileobj, path_in_repo, repo_id, **k):
+            self.files[path_in_repo] = Path(path_or_fileobj).read_bytes()
+            self.calls.append(("upload", path_in_repo))
+
+        def super_squash_history(self, repo, **k):
+            self.calls.append(("squash", repo))
+
+        def list_repo_files(self, repo, **k):
+            if not self.files:
+                raise FileNotFoundError(repo)
+            return list(self.files)
+
+        def hf_hub_download(self, repo, name, local_dir, **k):
+            (Path(local_dir) / name).write_bytes(self.files[name])
+
+    said, far = [], FakeHub()
+    assert Depot("moi/jaris-commun", tmp_path / "ailleurs", api=far, say=said.append).restore() is False       # rien encore à reprendre
+    poste.work(options(hub, tmp_path / "pc1", tours=2), net=FakeNet())
+    with hub.busy:
+        version = hub.centre.version
+    safe = Depot("moi/jaris-commun", hub.folder, api=far, say=said.append)
+    assert version >= 1 and safe.backup(version) is True and safe.backup(version) is False                   # une seule fois par version
+    assert far.calls == [("create", "moi/jaris-commun", True), ("upload", "commun.pt"), ("upload", "etat.json"), ("squash", "moi/jaris-commun")]
+    # Le serveur redémarre sur un disque vide : il reprend le modèle, sa version, ses jetons et les morceaux déjà distribués.
+    fresh = tmp_path / "disque-neuf"
+    assert Depot("moi/jaris-commun", fresh, api=far, say=said.append).restore() is True
+    again = centre.Hub(None, fresh, minutes=.008, window=.3, seqs=4, batches=2, planned=10_000_000, net=FakeNet(), say=lambda line: None, size="mini")
+    before = hub.status()
+    assert (again.centre.version, again.centre.tokens, again.leases) == (version, before["jetons"], hub.leases)
+    assert all(torch.equal(a, b) for a, b in zip(hub.centre.model.parameters(), again.centre.model.parameters()))
+    assert Depot("moi/jaris-commun", fresh, api=far, say=said.append).restore() is False                      # déjà là : jamais écrasé
+
+
+def test_the_centre_says_it_is_alive_and_refuses_work_when_its_disk_is_full(hub, monkeypatch):
+    status, page = call(hub, "GET", "/")
+    assert status == 200 and page["version"] == 0 and page["postes"] == 0 and "serveur commun" in page["jaris"]
+    monkeypatch.setattr(centre.shutil, "disk_usage", lambda path: argparse.Namespace(free=1000))
+    status, answer = call(hub, "POST", "/travail?version=0&jetons=10&qui=x", b"abc", {"Content-Length": "3"})
+    assert status == 503 and answer["recu"] is False and "réessaie plus tard" in answer["pourquoi"]
+    assert not list((hub.folder / "travaux").iterdir())
+
+
+def test_putting_the_server_online_sends_exactly_what_it_needs(tmp_path):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("publier", Path(__file__).parent.parent / "espace" / "publier.py")
+    publier = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(publier)
+    calls, sent = [], {}
+
+    class FakeHub:
+        def whoami(self):
+            return dict(name="Leo_Dupont")
+
+        def create_repo(self, repo, **k):
+            calls.append(("create", repo, k["repo_type"], k.get("private", False), k.get("space_sdk")))
+
+        def add_space_variable(self, repo, key, value):
+            calls.append(("variable", repo, key, value))
+
+        def upload_folder(self, folder_path, repo_id, **k):
+            sent.update({str(p.relative_to(folder_path)).replace("\\", "/"): p.read_bytes() for p in Path(folder_path).rglob("*") if p.is_file()})
+
+    said = []
+    url = publier.publish(FakeHub(), "jaris-commun", said.append)
+    assert url == "https://leo-dupont-jaris-commun.hf.space" and any(url in line for line in said)
+    assert calls == [("create", "Leo_Dupont/jaris-commun-modele", "model", True, None), ("create", "Leo_Dupont/jaris-commun", "space", False, "docker"),
+                     ("variable", "Leo_Dupont/jaris-commun", "JARIS_DEPOT", "Leo_Dupont/jaris-commun-modele")]
+    assert {"Dockerfile", "README.md", "requirements.txt", "demarre.py", "jaris/centre.py", "jaris/depot.py", "jaris/vocabulaire.json"} <= set(sent)
+    # Tout ce que le programme du serveur importe est bien envoyé, et rien n'y parle d'un jeton en clair.
+    import re
+    modules = {name[len("jaris/"):-3] for name in sent if name.startswith("jaris/") and name.endswith(".py")}
+    for name, content in sent.items():
+        if name.endswith(".py"):
+            text = content.decode("utf-8")
+            for wanted in re.findall(r"^\s*from \.(\w+) import", text, re.M) + re.findall(r"^\s*from jaris\.(\w+) import", text, re.M):
+                assert wanted in modules, f"{name} importe {wanted}, absent de l'envoi"
+            assert not re.search(r"hf_[A-Za-z0-9]{20,}", text)
+    assert b"sdk: docker" in sent["README.md"] and b"app_port: 7860" in sent["README.md"] and b"demarre.py" in sent["Dockerfile"]

@@ -17,6 +17,7 @@ import hashlib
 import json
 import os
 import secrets
+import shutil
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -122,6 +123,10 @@ class Hub:
                     minutes=self.minutes, vitesse=rate(c.top, c.tokens, c.planned), attente=len(c.waiting), ecartes=c.refused,
                     postes=sum(now - t < 2 * self.minutes * 60 + 600 for t in self.seen.values()), examens=self.exams[-300:],
                     journal=c.journal[-20:], taille_modele=self.file.stat().st_size, debit=self.flow(now))
+
+    def full(self):
+        """Plus de place pour un travail de plus ? Il faut la sienne, celle d'un nouveau fichier du modèle et d'une sauvegarde."""
+        return shutil.disk_usage(self.folder).free < 5 * self.limit or len(self.centre.waiting) >= QUEUE
 
     def lend(self, who):
         with self.lock:
@@ -230,6 +235,10 @@ def make_handler(hub):
             url = urlparse(self.path)
             if url.path == "/etat":
                 return self.send(200, hub.status())
+            if url.path == "/":                                 # pour une personne qui ouvre l'adresse : le serveur est-il en vie ?
+                s = hub.status()
+                return self.send(200, dict(jaris="serveur commun de l'entraînement", version=s["version"], postes=s["postes"],
+                                           avancement=s["avancement"], erreur=s["erreur"], parametres=s["parametres"]))
             if url.path == "/travail":
                 return self.send(200, hub.result(parse_qs(url.query).get("ticket", [""])[0]))
             if url.path == "/modele":
@@ -261,6 +270,9 @@ def make_handler(hub):
                     if not 0 < size <= hub.limit:                   # refusé avant d'en lire un seul octet
                         self.close_connection = True
                         return self.send(413, dict(recu=False, pourquoi="envoi trop gros"))
+                    if hub.full():                                  # pareil : jamais un disque rempli par des envois
+                        self.close_connection = True
+                        return self.send(503, dict(recu=False, pourquoi="trop de travaux en attente, réessaie plus tard"))
                     path = hub.folder / "travaux" / f"{secrets.token_hex(8)}.bin"
                     with open(path, "wb") as f:
                         left = size

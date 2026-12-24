@@ -281,8 +281,8 @@ def work(a, net=None):
                 session["gardes"] += 1
                 me.update(jetons=me["jetons"] + tokens, gardes=me["gardes"] + 1)
             hub = web.ask("/etat")
-            say(f"      travail {'gardé' if result.get('etat') == 'garde' else 'non gardé'} ; modèle commun : version {hub['version']}, "
-                f"erreur {hub['erreur']}, {hub['avancement']:.3%} du plan")
+            verdict = {"garde": "gardé", "attente": "envoyé, pas encore vérifié par le centre"}.get(result.get("etat"), "non gardé")
+            say(f"      travail {verdict} ; modèle commun : version {hub['version']}, erreur {hub['erreur']}, {hub['avancement']:.3%} du plan")
         end = "pause" if limit and time.time() - start >= limit else "arrêté"
     finally:
         stop.unlink(missing_ok=True)
