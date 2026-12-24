@@ -13,6 +13,7 @@ Ce qui change par rapport à la version 2 :
 """
 import argparse
 import contextlib
+import gc
 import json
 import math
 import os
@@ -28,12 +29,23 @@ from .deporte import RAM_PER_PARAMETER, Deported, half
 from .flux import Flux
 from .mesure import GB, METHODS, ram
 from .model import SIZES, Jaris
+from .parle import LIMIT, reply
 from .train import duration, speak
 from .versions import GRAND
 
 WORDS = Path(__file__).with_name("vocabulaire.json")      # le tokenizer du grand modèle, le même pour tout le monde
 PER_PARAMETER = 20                                         # jetons à lire par paramètre pour un entraînement correct
 WARM = 30_000_000                                          # jetons lus pendant la montée en vitesse du début
+BACK = .2                                                  # hausse de l'erreur sur les textes jamais lus qui fait revenir à la dernière sauvegarde
+RETRIES = 3                                                # retours en arrière de suite, sans sauvegarde réussie entre eux, avant d'arrêter
+
+
+class Backward(Exception):
+    """Le modèle a nettement reculé depuis la dernière sauvegarde : on ne garde pas ce travail, on y revient."""
+
+    def __init__(self, why, progress):
+        super().__init__(why)
+        self.progress = progress                           # une sauvegarde a-t-elle réussi depuis le dernier retour en arrière ?
 
 
 def top_rate(params):
@@ -226,12 +238,31 @@ class Engine:
 
 
 def train(a, net=None):
+    """Entraîne le modèle. S'il recule nettement, revient à la dernière sauvegarde et continue avec d'autres textes."""
+    out = Path(a.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    for old in (".stop", ".question.json", ".reponse.json"):       # restes d'une séance précédente
+        out.with_suffix(old).unlink(missing_ok=True)
+    until, streak = (time.time() + a.heures * 3600 if a.heures else None), 0
+    while True:
+        try:
+            return session(a, net, streak, until)
+        except Backward as e:
+            why, streak = str(e), 1 if e.progress else streak + 1
+        gc.collect()                                        # hors du « except » : c'est ici que l'ancien modèle quitte la mémoire
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+        if streak > RETRIES:
+            raise SystemExit(f"{why} C'est le {streak}e retour en arrière de suite : j'arrête. La dernière sauvegarde est intacte.")
+        print(f"{why} Je reviens à la dernière sauvegarde et je continue avec d'autres textes.", flush=True)
+
+
+def session(a, net, streak, until):
     device = "cuda" if torch.cuda.is_available() else "cpu"
     fast = device == "cuda"
     out = Path(a.out)
     suite, board, stop = out.with_suffix(".suite.pt"), out.with_suffix(".suivi.json"), out.with_suffix(".stop")
-    out.parent.mkdir(parents=True, exist_ok=True)
-    stop.unlink(missing_ok=True)
+    ask, said = out.with_suffix(".question.json"), out.with_suffix(".reponse.json")
     resume = out.exists() and suite.exists()
     if resume:
         ck = torch.load(out, map_location="cpu", weights_only=True)
@@ -256,22 +287,25 @@ def train(a, net=None):
     kept = a.libres if a.libres is not None else fast_way.get("libres", 0)
     done = {k: rest.get(k, 0) for k in ("jetons", "minutes", "etapes")}
     overlap = a.chevauche if a.chevauche is not None else bool(fast_way.get("chevauche"))
-    engine = Engine(model, method, top, device, rest, kept, bool(fast_way.get("epingle")), overlap)
+    pinned = a.epingle if getattr(a, "epingle", None) is not None else bool(fast_way.get("epingle"))
+    engine = Engine(model, method, top, device, rest, kept, pinned and fast, overlap)
     model, cast = engine.model, engine.cast
 
     card = torch.cuda.get_device_name(0) if fast else "processeur"
-    limit = a.heures * 60 if a.heures else None
+    limit = max(0., (until - time.time()) / 60) if until else None
     print(f"Jaris « {size} » : {params / 1e6:.0f} millions de paramètres, façon « {method} », sur {card}. "
           f"{seqs} texte(s) par calcul, {group} calculs par correction, {kept} couche(s) gardée(s) en mémoire"
           + (" (réglage mesuré sur cette carte)." if fast_way else "."), flush=True)
     print(f"Plan : {planned / 1e9:.1f} milliards de jetons à lire, dont {done['jetons'] / 1e9:.2f} déjà lus. "
           f"Cette fois : {duration(limit) if limit else 'jusqu’à ce que tu arrêtes'}. Fichier : {out}", flush=True)
 
-    old = json.loads(board.read_text(encoding="utf-8")) if resume and board.exists() else {}
+    old = json.loads(board.read_text(encoding="utf-8")) if (resume or streak) and board.exists() else {}
+    # Ce qui a été noté après la dernière sauvegarde (plantage, retour en arrière) n'existe plus dans le modèle : on ne le montre plus.
     seen_by = dict(sortie=str(out), taille=size, parametres=params, methode=method, appareil=card, sequences=seqs,
-                   prevu=round(done["minutes"] + limit, 2) if limit else None,      # la minute (depuis le tout début) où cette séance finit
-                   prevu_jetons=planned, historique=old.get("historique", []), controles=old.get("controles", []),
-                   examens=old.get("examens", []))
+                   prevu=round(done["minutes"] + limit, 2) if limit is not None else None,      # la minute (depuis le tout début) où cette séance finit
+                   prevu_jetons=planned, historique=[h for h in old.get("historique", []) if h[0] <= done["minutes"] + .01],
+                   controles=[c for c in old.get("controles", []) if c.get("jetons", 0) <= done["jetons"]],
+                   examens=[e for e in old.get("examens", []) if e.get("jetons", 0) <= done["jetons"]], reculs=old.get("reculs", []))
     start = time.time()
     tokens, step = done["jetons"], done["etapes"]
 
@@ -289,7 +323,8 @@ def train(a, net=None):
     print("Je vais chercher les premiers textes…", flush=True)
     flux = Flux(a.textes, config["context"], device, net=net)
     flux.wait(lambda line: print(line, flush=True))
-    rng = np.random.default_rng(a.seed + step)
+    rng = np.random.default_rng(a.seed + step + 7919 * streak)         # après un retour en arrière : d'autres textes
+    saves = 0                                                          # sauvegardes réussies pendant cette séance
 
     @torch.no_grad()
     def check():
@@ -327,23 +362,67 @@ def train(a, net=None):
               + f"  ({note['secondes']:.0f} s)", flush=True)
         return note
 
+    def back(why, error=None, before=None):
+        """Le modèle a reculé : on note pourquoi, et on laisse train() revenir à la dernière sauvegarde."""
+        seen_by["reculs"].append(dict(minutes=round(minutes(), 1), jetons=tokens, erreur=error, avant=before))
+        report("recul")
+        flux.close()
+        raise Backward(why, saves > 0)
+
+    def answer():
+        """Une question posée depuis l'application : c'est le modèle en cours d'entraînement qui répond. Renvoie les secondes passées."""
+        t = time.time()
+        try:
+            q = json.loads(ask.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            q = {}
+        ask.unlink(missing_ok=True)                         # avant de répondre : une question qui plante ne doit pas revenir en boucle
+        if not isinstance(q, dict) or not str(q.get("texte", "")).strip():
+            return 0.
+        engine.settle()
+        model.eval()
+        try:
+            with cast():
+                found = dict(reponse=reply(model, str(q["texte"]), getattr(a, "reponse", LIMIT)))
+        except torch.cuda.OutOfMemoryError:
+            torch.cuda.empty_cache()
+            found = dict(erreur="pas assez de mémoire libre dans la carte graphique pour répondre maintenant")
+        except Exception as e:
+            if broken(e):
+                raise
+            found = dict(erreur=f"{type(e).__name__} : {str(e)[:200]}")
+        model.train()
+        said.with_suffix(".tmp").write_text(json.dumps(dict(id=q.get("id"), minutes=round(minutes(), 1), jetons=tokens, **found),
+                                                       ensure_ascii=False), encoding="utf-8")
+        os.replace(said.with_suffix(".tmp"), said)
+        return time.time() - t
+
     def save():
+        nonlocal saves
         engine.settle()
         try:
-            loss, said = check()
-            print(f"      contrôle : erreur {loss:.3f} sur des textes jamais lus\n      « Bonjour ! Comment vas-tu ? » -> {said}", flush=True)
-            seen_by["controles"].append(dict(minutes=round(minutes(), 1), jetons=tokens, erreur=loss, essai=said))
+            loss, tried = check()
+            print(f"      contrôle : erreur {loss:.3f} sur des textes jamais lus\n      « Bonjour ! Comment vas-tu ? » -> {tried}", flush=True)
         except torch.cuda.OutOfMemoryError:                 # le contrôle peut attendre, la sauvegarde non
             torch.cuda.empty_cache()
             model.train()
             loss = None
             print("      contrôle remis à plus tard : pas assez de mémoire libre dans la carte graphique", flush=True)
+        if loss is not None:
+            good = [c["erreur"] for c in seen_by["controles"] if c.get("erreur") is not None]
+            if not math.isfinite(loss):
+                back("Le contrôle a donné des nombres invalides.", None, good[-1] if good else None)
+            if good and loss > good[-1] + BACK:             # mêmes textes jamais lus qu'à la dernière sauvegarde : une vraie hausse
+                back(f"Le modèle a reculé : erreur {loss:.3f} sur les textes jamais lus, contre {good[-1]:.3f} à la dernière sauvegarde.",
+                     loss, good[-1])
+            seen_by["controles"].append(dict(minutes=round(minutes(), 1), jetons=tokens, erreur=loss, essai=tried))
         weights, more = engine.weights(), engine.memory()
         save_file(dict(model=weights, config=config, tokenizer=tok.NOW.spec, taille=size, minutes=round(minutes(), 1), jetons=tokens,
                        note=dict(erreur_textes_jamais_vus=loss), exemples=None, corpus=dict(flux=dict(flux.read))), out)
         save_file(dict(methode=method, prevu=planned, vitesse=top, sequences=seqs, groupe=group, jetons=tokens,
                        minutes=round(minutes(), 2), etapes=step, **more), suite)
         flux.save()
+        saves += 1
 
     log, last, pause = [], time.time(), a.examen * 60
     saved = time.time() - max(0, a.sauver * 60 - 600)        # première sauvegarde après 10 minutes, puis à l'intervalle choisi
@@ -352,7 +431,7 @@ def train(a, net=None):
     end = "fini"
     try:
         while tokens < planned:
-            if limit and (time.time() - start) / 60 >= limit:
+            if limit is not None and (time.time() - start) / 60 >= limit:
                 end = "pause"
                 break
             try:
@@ -373,10 +452,13 @@ def train(a, net=None):
             tokens += sum(m[2] for m in made)
             step += 1
             if not math.isfinite(log[-1][0]):
-                raise RuntimeError("le calcul a donné des nombres invalides ; la dernière sauvegarde est intacte")
+                good = [c["erreur"] for c in seen_by["controles"] if c.get("erreur") is not None]
+                back("Le calcul a donné des nombres invalides.", None, good[-1] if good else None)
             if stop.exists():                               # bouton « Arrêter » de la page de pilotage
                 stop.unlink(missing_ok=True)
                 raise KeyboardInterrupt
+            if ask.exists():                                # une question posée au modèle pendant qu'il s'entraîne
+                last += answer()
             if step % a.journal == 0:
                 t = time.time()
                 speed = sum(l[2] for l in log) / (t - last)
@@ -406,6 +488,8 @@ def train(a, net=None):
     except KeyboardInterrupt:
         end = "arrêté"
         print("Arrêt demandé : je sauvegarde. Pour continuer plus tard, relance la même commande.", flush=True)
+    except Backward:
+        raise
     except Exception as e:                                  # pour comprendre un plantage : où en était la machine
         free = ram()
         print(f"Erreur après {(time.time() - start) / 60:.0f} min de séance, à l'étape {step}. Carte graphique : {temperature()} °C"
@@ -413,7 +497,12 @@ def train(a, net=None):
               + (f". Mémoire du PC libre : {free[1] / GB:.0f} Go" if free else "") + ". La dernière sauvegarde est intacte.", flush=True)
         raise
     report("sauvegarde")
-    save()
+    try:
+        save()
+    except Backward as e:                                   # la séance se termine : on ne repart pas, on garde seulement la bonne sauvegarde
+        print(f"{e} Ce dernier travail n'est pas gardé : la dernière sauvegarde reste intacte.", flush=True)
+        report(end)
+        return
     flux.close()
     report(end)
     print(f"Sauvegardé dans {out} : {step} étapes, {tokens / 1e6:.1f} millions de jetons lus "
@@ -429,6 +518,7 @@ def main():
     ap.add_argument("--sequences", type=int, help="textes lus à chaque calcul (par défaut : le réglage mesuré par jaris.vitesse, sinon 2)")
     ap.add_argument("--groupe", type=int, help="calculs avant chaque correction des poids (par défaut : mesuré, sinon 16)")
     ap.add_argument("--libres", type=int, help="couches dont on garde les calculs en mémoire, pour aller plus vite (par défaut : mesuré, sinon 0)")
+    ap.add_argument("--epingle", action=argparse.BooleanOptionalAction, help="mémoire de transfert vers la carte gardée en place, pour corriger plus vite (par défaut : mesuré)")
     ap.add_argument("--chevauche", action=argparse.BooleanOptionalAction, help="la carte continue de lire pendant que la RAM corrige les poids (par défaut : mesuré)")
     ap.add_argument("--contexte", type=int, help="longueur des textes lus (par défaut : celle de la taille choisie)")
     ap.add_argument("--lr", type=float, help="vitesse d'apprentissage la plus haute (par défaut : selon la taille)")
@@ -439,6 +529,7 @@ def main():
     ap.add_argument("--chaleur", type=float, default=83, help="température de la carte (°C) à partir de laquelle l'entraînement fait une pause ; 0 = jamais")
     ap.add_argument("--examen", type=float, default=5, help="examen à 4 niveaux au plus toutes les … minutes")
     ap.add_argument("--questions", type=int, default=examen.PER_TEST, help="questions par test de l'examen")
+    ap.add_argument("--reponse", type=int, default=LIMIT, help="longueur (en jetons) d'une réponse à une question posée pendant l'entraînement")
     ap.add_argument("--controle", type=int, default=12, help="lots de textes jamais lus pour mesurer l'erreur")
     ap.add_argument("--journal", type=int, default=5, help="une ligne de journal toutes les … étapes")
     ap.add_argument("--seed", type=int, default=1)

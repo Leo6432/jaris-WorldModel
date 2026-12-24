@@ -145,6 +145,13 @@ python -m jaris.grand --heures 12
   porte 4,13 caractères en moyenne au lieu de 3,92, soit 5 % de texte en plus pour le même calcul
   (`models/essais_jetons.json`). Un petit entraînement de comparaison montre qu'il n'apprend pas
   moins bien ; il ne montre pas de gain direct sur la qualité.
+- **Il ne garde jamais un travail qui le fait reculer.** À chaque sauvegarde, son erreur est mesurée sur les mêmes
+  textes jamais lus. Si elle a nettement monté (plus de 0,2), ce travail n'est pas sauvegardé : l'entraînement
+  revient à la dernière bonne sauvegarde et continue avec d'autres textes. Après trois retours de suite, il s'arrête.
+- **On peut lui parler pendant qu'il s'entraîne.** Une question déposée à côté du modèle (`commun.question.json`)
+  reçoit sa réponse entre deux corrections (`commun.reponse.json`). Hors entraînement, `python -m jaris.parle` garde
+  le modèle sauvegardé chargé et répond morceau par morceau. C'est ce qu'utilise la page « Entraînement » de
+  l'application Jaris.
 - **Son examen** (`jaris/examen.py`) est passé pendant l'entraînement, sans y consacrer plus de 3 %
   du temps : pour 1 milliard de paramètres sur un seul PC, cela fait environ un examen par heure.
 - **Son réglage le plus rapide se mesure** avec `python -m jaris.vitesse` : quelques minutes pour essayer

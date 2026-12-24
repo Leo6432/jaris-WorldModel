@@ -313,3 +313,82 @@ def test_list_articles_and_ready_made_refusals_are_dropped():
     assert talk("Oui.") is None
     assert talk("The house stood at the end of a long road lined with old oak trees, and nobody had been inside for many years. " * 3) is None
     assert flux.french(PROSE) and not flux.french("Hello world") and not flux.french("")
+
+
+def hooked(monkeypatch, tmp_path, at):
+    """Fait quelque chose juste avant certaines étapes de l'entraînement : `at` = {numéro de l'étape: fonction(moteur)}."""
+    real, calls = grand.Engine.step, []
+
+    def step(self, *args, **kw):
+        calls.append(1)
+        for when, act in at.items():
+            if when == len(calls) or (when < 0 and len(calls) >= -when):
+                act(self)
+        return real(self, *args, **kw)
+
+    monkeypatch.setattr(flux, "ROOM", ROOM)
+    monkeypatch.setattr(grand.Engine, "step", step)
+    return calls
+
+
+def spoil(engine):
+    """Un accident : tous les poids sont brouillés d'un coup."""
+    torch.manual_seed(len(engine.names))
+    engine.load({n: w + .5 * torch.randn_like(w) for n, w in engine.weights().items()})
+
+
+def board_of(folder):
+    return json.loads((folder / "commun.suivi.json").read_text(encoding="utf-8"))
+
+
+def test_the_model_answers_a_question_while_it_trains(tmp_path, monkeypatch):
+    ask = tmp_path / "commun.question.json"
+    hooked(monkeypatch, tmp_path, {2: lambda e: ask.write_text(json.dumps(dict(id=7, texte="Bonjour, ça va ?")), encoding="utf-8"),
+                                   4: lambda e: ask.write_text("pas du json", encoding="utf-8")})
+    ask.write_text(json.dumps(dict(id=1, texte="une vieille question")), encoding="utf-8")       # reste d'une séance précédente : oubliée
+    grand.train(options(tmp_path, jetons=1200, reponse=12), net=FakeNet())
+    told = json.loads((tmp_path / "commun.reponse.json").read_text(encoding="utf-8"))
+    assert told["id"] == 7 and isinstance(told["reponse"], str) and "erreur" not in told and told["jetons"] == 2 * 128
+    assert not ask.exists() and board_of(tmp_path)["etat"] == "fini"                             # la question illisible n'a rien cassé
+    tok.use(None)
+
+
+def test_a_model_that_gets_worse_goes_back_to_its_last_save(tmp_path, monkeypatch, capsys):
+    calls = hooked(monkeypatch, tmp_path, {5: spoil})
+    grand.train(options(tmp_path, jetons=1500, sauver=1e-9), net=FakeNet())                      # une sauvegarde après chaque étape
+    board = board_of(tmp_path)
+    back, = board["reculs"]
+    assert back["erreur"] > back["avant"] + grand.BACK and back["jetons"] == 5 * 128             # vu au premier contrôle après l'accident
+    assert board["etat"] == "fini" and board["jetons"] >= 1500 and len(calls) > 12               # reparti de l'étape 4, jusqu'au bout
+    errors = [c["erreur"] for c in board["controles"]]
+    read = [c["jetons"] for c in board["controles"]]
+    assert max(errors) < back["erreur"] - 1 and read == sorted(read) and 5 * 128 in read         # aucun contrôle abîmé n'est resté dans la courbe
+    assert all(h[0] <= board["minutes"] for h in board["historique"])
+    assert "Je reviens à la dernière sauvegarde" in capsys.readouterr().out
+    model, ck = load(tmp_path / "commun.pt")
+    assert ck["note"]["erreur_textes_jamais_vus"] == errors[-1] and ck["jetons"] == board["jetons"]
+    tok.use(None)
+
+
+def test_training_gives_up_when_every_try_gets_worse(tmp_path, monkeypatch):
+    hooked(monkeypatch, tmp_path, {-3: spoil})                                                   # à partir de la 3e étape, chaque étape abîme le modèle
+    with pytest.raises(SystemExit, match="retour en arrière de suite"):
+        grand.train(options(tmp_path, jetons=5000, sauver=1e-9), net=FakeNet())
+    board = board_of(tmp_path)
+    assert board["etat"] == "recul" and len(board["reculs"]) == grand.RETRIES + 1
+    model, ck = load(tmp_path / "commun.pt")
+    assert ck["jetons"] == 2 * 128 and len(board["controles"]) == 2                              # la bonne sauvegarde est restée
+    tok.use(None)
+
+
+def test_stopping_never_saves_a_model_that_got_worse(tmp_path, monkeypatch):
+    def accident(engine):
+        spoil(engine)
+        (tmp_path / "commun.stop").write_text("", encoding="utf-8")                              # et la personne clique sur « Arrêter »
+
+    hooked(monkeypatch, tmp_path, {4: accident})
+    grand.train(options(tmp_path, jetons=5000, sauver=1e-9), net=FakeNet())
+    board = board_of(tmp_path)
+    assert board["etat"] == "arrêté" and len(board["reculs"]) == 1 and len(board["controles"]) == 3
+    assert load(tmp_path / "commun.pt")[1]["jetons"] == 3 * 128
+    tok.use(None)

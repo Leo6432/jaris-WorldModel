@@ -148,6 +148,14 @@
         "Le vocabulaire est refait sur 132 millions de caractères de textes triés. Il reste à 32 768 jetons, donc ni la vitesse ni la mémoire ne changent.",
         "Vérifié sur un petit modèle : il apprend aussi bien qu'avant, à 0,16 % près. Ce n'est pas une preuve à 1 milliard de paramètres."
       ]
+    },
+    {
+      "titre": "Prêt pour l'application : lui parler en direct, et ne jamais reculer",
+      "points": [
+        "Le modèle répond à une question pendant qu'il s'entraîne, entre deux corrections : c'est le modèle du moment qui parle.",
+        "Si son erreur sur les textes jamais lus monte nettement, le travail n'est pas gardé : retour à la dernière bonne sauvegarde, puis d'autres textes.",
+        "La page « Entraînement » de l'application Jaris est écrite (démarrer, arrêter, courbe du niveau, essai en direct). Elle n'est pas encore publiée."
+      ]
     }
   ],
   "suite": [
