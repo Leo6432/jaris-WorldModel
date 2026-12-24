@@ -29,7 +29,7 @@ from .deporte import RAM_PER_PARAMETER, Deported, half
 from .flux import Flux
 from .mesure import GB, METHODS, ram
 from .model import SIZES, Jaris
-from .parle import LIMIT, reply
+from .parle import LIMIT, inbox
 from .train import duration, speak
 from .versions import GRAND
 
@@ -371,31 +371,9 @@ def session(a, net, streak, until):
 
     def answer():
         """Une question posée depuis l'application : c'est le modèle en cours d'entraînement qui répond. Renvoie les secondes passées."""
-        t = time.time()
-        try:
-            q = json.loads(ask.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            q = {}
-        ask.unlink(missing_ok=True)                         # avant de répondre : une question qui plante ne doit pas revenir en boucle
-        if not isinstance(q, dict) or not str(q.get("texte", "")).strip():
-            return 0.
         engine.settle()
-        model.eval()
-        try:
-            with cast():
-                found = dict(reponse=reply(model, str(q["texte"]), getattr(a, "reponse", LIMIT)))
-        except torch.cuda.OutOfMemoryError:
-            torch.cuda.empty_cache()
-            found = dict(erreur="pas assez de mémoire libre dans la carte graphique pour répondre maintenant")
-        except Exception as e:
-            if broken(e):
-                raise
-            found = dict(erreur=f"{type(e).__name__} : {str(e)[:200]}")
-        model.train()
-        said.with_suffix(".tmp").write_text(json.dumps(dict(id=q.get("id"), minutes=round(minutes(), 1), jetons=tokens, **found),
-                                                       ensure_ascii=False), encoding="utf-8")
-        os.replace(said.with_suffix(".tmp"), said)
-        return time.time() - t
+        with cast():
+            return inbox(model, ask, said, getattr(a, "reponse", LIMIT), dict(minutes=round(minutes(), 1), jetons=tokens), broken)
 
     def save():
         nonlocal saves

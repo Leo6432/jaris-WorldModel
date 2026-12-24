@@ -135,3 +135,85 @@ def test_an_outdated_program_is_told_to_update(hub, tmp_path, monkeypatch):
     monkeypatch.setattr(poste, "PROTOCOL", centre.PROTOCOL + 1)
     with pytest.raises(SystemExit, match="mettre Jaris à jour"):
         poste.work(options(hub, tmp_path / "pc1"), net=FakeNet())
+
+
+def test_the_model_answers_while_a_computer_helps_and_can_be_tried_afterwards(hub, tmp_path, monkeypatch):
+    from jaris import parle
+    folder = tmp_path / "pc1"
+    real, calls, downloads = grand.Engine.step, [], []
+
+    def step(self, *args, **kw):
+        calls.append(1)
+        if len(calls) == 2:                                   # l'application pose une question pendant un tour
+            (folder / "poste.question.json").write_text(json.dumps(dict(id=3, texte="Bonjour ?")), encoding="utf-8")
+        return real(self, *args, **kw)
+
+    fetch = poste.Web.download
+    monkeypatch.setattr(grand.Engine, "step", step)
+    monkeypatch.setattr(poste.Web, "download", lambda self, *a, **k: downloads.append(1) or fetch(self, *a, **k))
+    poste.work(options(hub, folder, tours=1, reponse=10), net=FakeNet())
+    told = json.loads((folder / "poste.reponse.json").read_text(encoding="utf-8"))
+    assert told["id"] == 3 and isinstance(told["reponse"], str) and "erreur" not in told and not (folder / "poste.question.json").exists()
+    # Le modèle reçu du centre reste sur le PC avec sa fiche : on peut l'essayer hors entraînement…
+    card = json.loads((folder / "modele.json").read_text(encoding="utf-8"))
+    assert card["config"] == CONFIG and card["version"] == 0 and len(downloads) == 1
+    model, again = parle.packed(folder / "modele.bin")
+    assert again == card and isinstance(parle.reply(model, "Bonjour", limit=6), str)
+    # … et il n'est pas retéléchargé tant que le centre n'en a pas publié un autre.
+    version = hub.status()["version"]
+    poste.work(options(hub, folder, tours=1), net=FakeNet())
+    assert len(downloads) == (1 if version == 0 else 2)
+    tok.use(Path(grand.WORDS).read_text(encoding="utf-8"))
+
+
+def test_a_round_with_invalid_numbers_is_never_sent(hub, tmp_path, monkeypatch):
+    real, calls = grand.Engine.step, []
+
+    def step(self, *args, **kw):
+        calls.append(1)
+        made = real(self, *args, **kw)
+        return [(float("nan"),) + tuple(m[1:]) for m in made] if len(calls) == 1 else made      # le tout premier calcul part en vrille
+
+    monkeypatch.setattr(grand.Engine, "step", step)
+    session = poste.work(options(hub, tmp_path / "pc1", tours=3), net=FakeNet())
+    assert session["tours"] == 3 and session["gardes"] >= 1                                     # le tour abîmé compte, mais rien n'en est parti
+    assert hub.status()["version"] == session["gardes"] <= 2 and hub.centre.refused == 0
+    board = json.loads((tmp_path / "pc1" / "poste.suivi.json").read_text(encoding="utf-8"))
+    assert board["etat"] == "arrêté"
+
+
+def test_big_transfers_say_how_far_they_are(hub, tmp_path, monkeypatch):
+    seen, write = [], Path.write_text
+
+    def spy(self, text, *a, **k):
+        if self.name == "poste.suivi.tmp":
+            d = json.loads(text)
+            seen.append((d["etat"], d.get("part")))
+        return write(self, text, *a, **k)
+
+    monkeypatch.setattr(Path, "write_text", spy)
+    poste.work(options(hub, tmp_path / "pc1", tours=1), net=FakeNet())
+    states = [s for s, _ in seen]
+    assert states[0] == "connexion" and states[-1] == "arrêté" and {"téléchargement", "en cours", "envoi", "attente"} <= set(states)
+    assert ("téléchargement", 1.0) in seen and ("envoi", 1.0) in seen                           # le dernier morceau est toujours annoncé
+    assert all(0 <= p <= 1 for s, p in seen if s in ("téléchargement", "envoi"))
+
+
+def test_the_centre_can_start_a_brand_new_model_and_tells_the_common_speed(tmp_path, monkeypatch):
+    monkeypatch.setattr(flux, "ROOM", ROOM)
+    with pytest.raises(SystemExit, match="Aucun modèle commun"):
+        centre.Hub(tmp_path / "absent.pt", tmp_path / "vide", net=FakeNet(), say=lambda line: None)
+    monkeypatch.setitem(centre.SIZES, "essai", (32, 2, 2, 32))
+    h = centre.Hub(tmp_path / "absent.pt", tmp_path / "neuf", seqs=2, batches=1, net=FakeNet(), say=lambda line: None, size="essai")
+    s = h.status()
+    assert s["version"] == 0 and s["jetons"] == 0 and s["taille"] == "essai" and s["config"]["vocab"] == 32768 and s["debit"] is None
+    assert s["vocabulaire"] == centre.mark(Path(grand.WORDS).read_text(encoding="utf-8"))
+    h.save()                                                  # relancé, il reprend ce modèle-là, pas un autre tirage
+    again = centre.Hub(tmp_path / "absent.pt", tmp_path / "neuf", seqs=2, batches=1, net=FakeNet(), say=lambda line: None, size="essai")
+    assert all(torch.equal(a, b) for a, b in zip(h.centre.model.parameters(), again.centre.model.parameters()))
+    # Le débit commun : jetons lus par seconde sur les deux dernières heures, tous les PC ensemble.
+    h.marks.clear()
+    h.marks.extend([(1000., 0), (1000. + 3 * 3600, 5_000_000), (1000. + 4 * 3600, 41_000_000), (1000. + 5 * 3600, 77_000_000)])
+    assert h.flow(now=1000. + 5 * 3600) == 10_000.0           # 72 millions de jetons en 2 heures ; la première heure est trop ancienne
+    assert h.flow(now=1000. + 9 * 3600) is None               # plus personne depuis longtemps : on ne sait plus
+    tok.use(None)

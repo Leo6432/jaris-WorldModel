@@ -10,6 +10,7 @@ Ce PC n'envoie que des nombres calculés à partir de textes publics, la note du
 identifiant tiré au hasard. Il ne reçoit jamais de programme, seulement des nombres relus avec méfiance.
 """
 import argparse
+import gc
 import json
 import math
 import os
@@ -25,11 +26,29 @@ import torch
 from . import commun, examen, tokenizer as tok
 from .centre import PROTOCOL, mark
 from .flux import Flux
-from .grand import WORDS, Calm, Engine
+from .grand import WORDS, Calm, Engine, broken
 from .mesure import METHODS
 from .model import Jaris
+from .parle import LIMIT, inbox
 
 BIGGEST_MODEL = 2_000_000_000       # un centre qui annoncerait un modèle plus gros que ça serait refusé
+NEWS = 300                          # secondes entre deux nouvelles du centre pendant un tour (combien de PC, où en est le modèle commun)
+
+
+class Reading:
+    """Un fichier qu'on envoie, et qui dit où il en est : sans ça, un envoi de 2 Go ressemble à une panne."""
+
+    def __init__(self, path, tell):
+        self.file, self.size, self.sent, self.tell = open(path, "rb"), os.path.getsize(path), 0, tell
+
+    def read(self, n=-1):
+        piece = self.file.read(n)
+        self.sent += len(piece)
+        self.tell(self.sent / max(1, self.size))
+        return piece
+
+    def close(self):
+        self.file.close()
 
 
 class Web:
@@ -65,7 +84,7 @@ class Web:
                 wait *= 3
         raise ConnectionError(f"Le centre ne répond pas ({problem}).")
 
-    def download(self, path, to, expected):
+    def download(self, path, to, expected, tell=lambda share: None):
         """Télécharge le modèle commun dans un fichier. Renvoie sa version. Refuse un fichier qui n'a pas la taille attendue."""
         tmp = Path(str(to) + ".tmp")
         with urllib.request.urlopen(self.address + path, timeout=120) as answer:
@@ -79,12 +98,13 @@ class Web:
                         raise ConnectionError("téléchargement interrompu")
                     f.write(piece)
                     left -= len(piece)
+                    tell(1 - left / expected)
         os.replace(tmp, to)
         return version
 
-    def upload(self, path, file):
+    def upload(self, path, file, tell=lambda share: None):
         size = os.path.getsize(file)
-        return self.ask(path, data=lambda: open(file, "rb"), timeout=3600,
+        return self.ask(path, data=lambda: Reading(file, tell), timeout=3600,
                         headers={"Content-Length": str(size), "Content-Type": "application/octet-stream"})
 
 
@@ -101,7 +121,9 @@ def work(a, net=None):
     folder = Path(a.dossier)
     folder.mkdir(parents=True, exist_ok=True)
     board, stop, start = folder / "poste.suivi.json", folder / "poste.stop", time.time()
-    stop.unlink(missing_ok=True)
+    ask, said, card = folder / "poste.question.json", folder / "poste.reponse.json", folder / "modele.json"
+    for old in (stop, ask, said):                           # restes d'une séance précédente
+        old.unlink(missing_ok=True)
     web, me = Web(a.centre), identity(folder)
     tok.use(Path(a.vocabulaire).read_text(encoding="utf-8"))
     hub = web.ask("/etat")
@@ -125,12 +147,22 @@ def work(a, net=None):
     def report(etat, **more):
         seen_by.update(etat=etat, minutes=round((time.time() - start) / 60, 2), maj=time.time(), jetons=session["jetons"],
                        tours=session["tours"], gardes=session["gardes"], mes_jetons=me["jetons"], **more)
-        seen_by["commun"] = {k: hub.get(k) for k in ("version", "jetons", "prevu_jetons", "avancement", "erreur", "postes", "examens")}
+        seen_by["commun"] = {k: hub.get(k) for k in ("version", "jetons", "prevu_jetons", "avancement", "erreur", "postes", "examens", "debit")}
         board.with_suffix(".tmp").write_text(json.dumps(seen_by, ensure_ascii=False), encoding="utf-8")
         os.replace(board.with_suffix(".tmp"), board)
 
     def say(line):
         print(line, flush=True)
+
+    told = [0.]
+
+    def moving(etat):
+        """Pour un gros fichier : dire où on en est, au plus toutes les 5 secondes."""
+        def tell(share):
+            if time.time() - told[0] > 5 or share >= 1:
+                told[0] = time.time()
+                report(etat, part=round(share, 3))
+        return tell
 
     report("connexion")
     flux = Flux(folder / "flux", config["context"], device, net=net,
@@ -144,17 +176,30 @@ def work(a, net=None):
         while not over():
             loan = web.ask("/pret", dict(qui=me["qui"]))
             if version != loan["version"]:
-                report("téléchargement")
-                say(f"Je télécharge le modèle commun (version {loan['version']}, {expected / 2 ** 30:.2f} Go)…")
-                version = web.download("/modele", folder / "modele.bin", expected)
-                base = commun.opened(folder / "modele.bin")
+                have = folder / "modele.bin"
+                try:                                        # déjà là depuis la dernière séance, et toujours la bonne version ?
+                    kept = json.loads(card.read_text(encoding="utf-8")).get("version") if have.exists() else None
+                except (OSError, ValueError):
+                    kept = None
+                if kept == loan["version"] and have.stat().st_size == expected:
+                    version = kept
+                else:
+                    report("téléchargement", part=0.)
+                    say(f"Je télécharge le modèle commun (version {loan['version']}, {expected / 2 ** 30:.2f} Go)…")
+                    card.unlink(missing_ok=True)
+                    version = web.download("/modele", have, expected, moving("téléchargement"))
+                base = commun.opened(have)
                 if base.shapes != sizes:
                     raise ValueError("le modèle reçu n'a pas la forme annoncée")
+                # La fiche du modèle reçu : pour ne pas le retélécharger, et pour l'essayer hors entraînement (jaris/parle.py).
+                card.with_suffix(".tmp").write_text(json.dumps(dict(config=config, version=version, jetons=hub.get("jetons", 0),
+                                                                    taille=hub.get("taille", ""))), encoding="utf-8")
+                os.replace(card.with_suffix(".tmp"), card)
             if engine is None:
                 with torch.no_grad():
                     for name, p in model.named_parameters():
                         p.copy_(base[name])
-                engine = Engine(model, a.methode, loan["vitesse"], device)
+                engine = Engine(model, a.methode, loan["vitesse"], device, pinned=bool(getattr(a, "epingle", False)) and device == "cuda")
                 report("textes")
                 flux.wait(say)
             else:
@@ -171,7 +216,7 @@ def work(a, net=None):
                 examined = time.time()
 
             report("en cours", version=version)
-            finish, tokens, log, last = time.time() + loan["minutes"] * 60, 0, [], time.time()
+            finish, tokens, log, last, heard, spoiled = time.time() + loan["minutes"] * 60, 0, [], time.time(), time.time(), False
             while time.time() < finish and not over():
                 try:
                     made = engine.step(lambda: flux.batch(seqs, rng), group, loan["vitesse"], a.monde, calm)
@@ -185,7 +230,18 @@ def work(a, net=None):
                 log += made
                 tokens += sum(m[2] for m in made)
                 if not math.isfinite(made[-1][0]):
-                    raise RuntimeError("le calcul a donné des nombres invalides")
+                    spoiled = True                          # ce tour est perdu : on ne l'envoie pas, on repart du modèle commun
+                    break
+                if ask.exists():                            # une question posée au modèle pendant qu'il s'entraîne
+                    engine.settle()
+                    with engine.cast():
+                        finish += inbox(engine.model, ask, said, getattr(a, "reponse", LIMIT), dict(jetons=hub.get("jetons", 0)), broken)
+                if time.time() - heard > NEWS:              # des nouvelles du modèle commun pendant le tour
+                    heard = time.time()
+                    try:
+                        hub = web.ask("/etat")
+                    except ConnectionError:
+                        pass
                 if time.time() - last > a.journal:
                     error, speed = sum(l[0] for l in log) / len(log), sum(l[2] for l in log) / (time.time() - last)
                     seen_by["historique"] = (seen_by["historique"] + [[round((time.time() - start) / 60, 2), round(error, 4)]])[-600:]
@@ -194,14 +250,22 @@ def work(a, net=None):
                            temperature=calm.last, puissance=calm.power)
                     session["jetons"] -= sum(l[2] for l in log)
                     log, last = [], time.time()
+            if spoiled:
+                say("      le calcul a donné des nombres invalides : ce tour n'est pas envoyé, je repars du modèle commun")
+                engine = None                               # avec un optimiseur neuf : l'ancien garde la trace des nombres invalides
+                gc.collect()
+                if device == "cuda":
+                    torch.cuda.empty_cache()
+                session["tours"] += 1
+                continue
             if not tokens:
                 break
             session["jetons"] += tokens
-            report("envoi")
+            report("envoi", part=0.)
             weights = engine.weights()
             size = commun.pack_to(folder / "travail.bin", commun.Lazy(sizes, lambda name: weights[name] - base[name]))
             say(f"Tour fini : {tokens / 1e6:.2f} millions de jetons lus. J'envoie mon travail ({size / 2 ** 30:.2f} Go)…")
-            answer = web.upload(f"/travail?version={version}&jetons={tokens}&qui={me['qui']}", folder / "travail.bin")
+            answer = web.upload(f"/travail?version={version}&jetons={tokens}&qui={me['qui']}", folder / "travail.bin", moving("envoi"))
             (folder / "travail.bin").unlink(missing_ok=True)
             session["tours"] += 1
             me["tours"] += 1
@@ -242,10 +306,12 @@ def main():
     ap.add_argument("--sequences", type=int, default=2)
     ap.add_argument("--groupe", type=int, default=16)
     ap.add_argument("--monde", type=float, default=.2)
+    ap.add_argument("--epingle", action="store_true", help="mémoire de transfert vers la carte gardée en place, pour corriger plus vite")
     ap.add_argument("--puissance", type=float, default=1., help="part du temps où la carte graphique travaille (0.5 = chauffe moins, deux fois plus lent)")
     ap.add_argument("--chaleur", type=float, default=83, help="température de la carte (°C) à partir de laquelle on fait une pause ; 0 = jamais")
     ap.add_argument("--examen", type=float, default=5, help="examen du modèle commun au plus toutes les … minutes")
     ap.add_argument("--questions", type=int, default=examen.PER_TEST)
+    ap.add_argument("--reponse", type=int, default=LIMIT, help="longueur (en jetons) d'une réponse à une question posée pendant l'entraînement")
     ap.add_argument("--journal", type=float, default=60, help="écrire où j'en suis toutes les … secondes")
     ap.add_argument("--patience", type=float, default=1800, help="secondes d'attente du verdict du centre")
     ap.add_argument("--pause", type=float, default=3, help="secondes entre deux questions au centre pendant l'attente")

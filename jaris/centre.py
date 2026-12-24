@@ -12,6 +12,7 @@ Il ne reçoit et n'envoie jamais de programme : seulement des nombres et de peti
 lancent jaris/poste.py.
 """
 import argparse
+import collections
 import hashlib
 import json
 import os
@@ -27,12 +28,23 @@ import torch
 
 from . import commun, tokenizer as tok
 from .flux import PARTS, Flux
-from .grand import PER_PARAMETER, rate, save_file, top_rate
-from .model import Jaris
+from .grand import PER_PARAMETER, WORDS, rate, save_file, top_rate
+from .model import SIZES, Jaris
 
 PROTOCOL = 1                    # change quand les PC et le centre ne se comprendraient plus
 SMALL = 64_000                  # taille maximale d'une petite fiche reçue, en octets
 QUEUE = 32                      # travaux en attente au plus
+RECENT = 2 * 3600               # le débit annoncé (jetons par seconde, tous les PC ensemble) est celui des 2 dernières heures
+
+
+def fresh(size, seed=1):
+    """Un modèle tout neuf (poids tirés au hasard), quand le centre démarre sans base : la sauvegarde qu'un seul PC aurait écrite."""
+    spec = WORDS.read_text(encoding="utf-8")
+    tok.use(spec)
+    dim, layers, heads, context = SIZES[size]
+    torch.manual_seed(seed)
+    model = Jaris(tok.VOCAB, dim, layers, heads, context, horizon=8)
+    return dict(model=model.state_dict(), config=model.config, tokenizer=spec, taille=size, jetons=0, version=0)
 
 
 def mark(spec):
@@ -41,11 +53,16 @@ def mark(spec):
 
 
 class Hub:
-    def __init__(self, model, folder, minutes=30., window=30., seqs=4, batches=4, planned=None, top=None, net=None, say=print):
+    def __init__(self, model, folder, minutes=30., window=30., seqs=4, batches=4, planned=None, top=None, net=None, say=print, size=None):
         self.folder, self.minutes, self.window, self.say = Path(folder), minutes, window, say
         (self.folder / "travaux").mkdir(parents=True, exist_ok=True)
         kept = self.folder / "commun.pt"
-        ck = torch.load(kept if kept.exists() else model, map_location="cpu", weights_only=True)
+        if kept.exists() or (model and Path(model).exists()):
+            ck = torch.load(kept if kept.exists() else model, map_location="cpu", weights_only=True)
+        elif size:
+            ck = fresh(size)                                    # aucun modèle nulle part : l'entraînement commun commence ici
+        else:
+            raise SystemExit(f"Aucun modèle commun : ni {kept}, ni {model}. Donne --taille pour en commencer un.")
         tok.use(ck["tokenizer"])
         self.spec, self.size = ck["tokenizer"], ck.get("taille", "")
         net_model = Jaris(**ck["config"])
@@ -59,6 +76,7 @@ class Hub:
         self.params, self.lock, self.busy = params, threading.Lock(), threading.Lock()
         self.leases, self.exams, self.pending, self.results, self.seen, self.first = {s: 0 for s in PARTS}, [], set(), {}, {}, None
         self.limit = commun.packed_size({n: tuple(p.shape) for n, p in net_model.named_parameters()}) + 4096
+        self.marks = collections.deque([(time.time(), self.centre.tokens)], maxlen=500)      # (quand, jetons lus) à chaque fusion
         state = self.folder / "etat.json"
         if state.exists():
             old = json.loads(state.read_text(encoding="utf-8"))
@@ -89,13 +107,21 @@ class Hub:
         tmp.write_text(json.dumps(dict(version=c.version, morceaux=self.leases, examens=self.exams[-5000:])), encoding="utf-8")
         os.replace(tmp, self.folder / "etat.json")
 
+    def flow(self, now=None):
+        """Jetons lus par seconde, tous les PC ensemble, sur les deux dernières heures (None tant qu'on ne sait pas)."""
+        now = now or time.time()
+        recent = [m for m in self.marks if now - m[0] <= RECENT]
+        if len(recent) < 2 or recent[-1][0] - recent[0][0] < 60:
+            return None
+        return round((recent[-1][1] - recent[0][1]) / (recent[-1][0] - recent[0][0]), 1)
+
     def status(self):
         c, now = self.centre, time.time()
         return dict(protocole=PROTOCOL, version=c.version, jetons=c.tokens, prevu_jetons=c.planned, avancement=round(c.tokens / c.planned, 6),
                     erreur=round(c.error, 4), taille=self.size, parametres=self.params, config=c.model.config, vocabulaire=mark(self.spec),
                     minutes=self.minutes, vitesse=rate(c.top, c.tokens, c.planned), attente=len(c.waiting), ecartes=c.refused,
                     postes=sum(now - t < 2 * self.minutes * 60 + 600 for t in self.seen.values()), examens=self.exams[-300:],
-                    journal=c.journal[-20:], taille_modele=self.file.stat().st_size)
+                    journal=c.journal[-20:], taille_modele=self.file.stat().st_size, debit=self.flow(now))
 
     def lend(self, who):
         with self.lock:
@@ -162,6 +188,7 @@ class Hub:
                 w.pop("change", None)
             if self.centre.version != before:
                 self.publish()
+                self.marks.append((time.time(), self.centre.tokens))
             self.save()
             for w, part in zip(works, parts):                       # le verdict, une fois le nouveau modèle écrit sur le disque
                 self.results[w["ticket"]] = dict(etat="garde" if part else "ecarte", part=part, version=self.centre.version)
@@ -275,14 +302,17 @@ def serve(hub, port, host="0.0.0.0"):
 
 def main():
     ap = argparse.ArgumentParser(description="Le centre de l'entraînement à plusieurs")
-    ap.add_argument("--modele", default="models/commun.pt", help="la base commune, déjà un peu entraînée par un seul PC")
+    ap.add_argument("--modele", default="models/commun.pt", help="la base commune, si un PC en a déjà entraîné une")
+    ap.add_argument("--taille", choices=SIZES, help="sans base : commencer un modèle neuf de cette taille")
+    ap.add_argument("--sequences", type=int, default=4, help="textes jamais lus par lot, pour vérifier chaque fusion")
+    ap.add_argument("--lots", type=int, default=4, help="lots de textes jamais lus (moins = fusion plus rapide, mesure moins fine)")
     ap.add_argument("--dossier", default="data/centre")
     ap.add_argument("--port", type=int, default=7860)
     ap.add_argument("--minutes", type=float, default=30, help="durée d'un tour sur chaque PC")
     ap.add_argument("--attente", type=float, default=30, help="secondes d'attente d'autres travaux avant de fusionner")
     ap.add_argument("--jetons", type=float, help="plan complet, en jetons (par défaut : 20 par paramètre)")
     a = ap.parse_args()
-    hub = Hub(a.modele, a.dossier, a.minutes, a.attente, planned=int(a.jetons) if a.jetons else None)
+    hub = Hub(a.modele, a.dossier, a.minutes, a.attente, a.sequences, a.lots, planned=int(a.jetons) if a.jetons else None, size=a.taille)
     server = serve(hub, a.port)
     s = hub.status()
     print(f"Centre prêt sur le port {a.port} : version {s['version']}, {s['parametres'] / 1e6:.0f} millions de paramètres, "
