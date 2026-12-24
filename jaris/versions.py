@@ -61,8 +61,10 @@ def main():
     if not versions:
         raise SystemExit("Aucune version notée. Lance d'abord : python -m jaris.evaluate")
     data = json.dumps(versions, ensure_ascii=False).replace("</", "<\\/")
+    big = PAGE / "grand.json"                         # la préparation du grand modèle, écrite à la main
+    grand = json.dumps(json.loads(big.read_text(encoding="utf-8")) if big.exists() else None, ensure_ascii=False).replace("</", "<\\/")
     out = PAGE / "index.html"
-    out.write_text((PAGE / "page.html").read_text(encoding="utf-8").replace('"__VERSIONS__"', data), encoding="utf-8")
+    out.write_text((PAGE / "page.html").read_text(encoding="utf-8").replace('"__VERSIONS__"', data).replace('"__GRAND__"', grand), encoding="utf-8")
     print(out, ":", len(versions), "version(s)")
 
 

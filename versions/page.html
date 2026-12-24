@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Versions de Jaris</title>
-<meta name="claude:search" content="Carnet des versions de Jaris, un petit modèle créé de zéro qui écrit des petits programmes Python et imagine ce qu'ils affichent. On peut lui parler directement dans la page, puis lire la note de chaque version à un examen officiel et à un contrôle maison. Page aux bandes corail et crème avec une zone de discussion et des barres de score. Journal de versions, changelog, démo de modèle, tableau de résultats.">
+<meta name="claude:search" content="Carnet des versions de Jaris, un petit modèle créé de zéro qui écrit des petits programmes Python et imagine ce qu'ils affichent. On peut lui parler directement dans la page, puis lire la note de chaque version à un examen officiel et à un contrôle maison. Elle suit aussi la préparation du grand modèle de 990 millions de paramètres : sa vitesse d'entraînement avant et maintenant. Page aux bandes corail et crème avec une zone de discussion et des barres de score. Journal de versions, changelog, démo de modèle, tableau de résultats.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap">
 <style>
@@ -52,6 +52,13 @@ button:disabled{opacity:.5;cursor:default}:focus-visible{outline:3px solid #5ec4
 .ideas{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.ideas button{background:var(--panel);color:var(--ink);font-weight:400;font-size:15px;text-align:left;padding:8px 14px}
 #labstate{color:var(--dim);font-size:14px;margin:10px 0 0;max-width:none}
 .alt{background:var(--panel)}.alt .bar i{background:var(--bg)}
+.alt .figures div{border-top-color:var(--ink)}.figures small{display:block;color:var(--dim);font-size:14px;font-weight:400;margin-top:2px}
+.sub{font-size:19px;font-weight:700;margin:30px auto 12px}.state{font-weight:500}
+.steps{list-style:none;padding:0;margin:0 auto;counter-reset:step;display:grid;gap:0}
+.steps>li{counter-increment:step;display:grid;grid-template-columns:2.6rem minmax(0,1fr);gap:0 12px;padding:14px 0;border-top:1px solid var(--line);max-width:none;margin:0}
+.steps>li::before{content:counter(step);font:700 24px/1.2 Rubik,system-ui,sans-serif}
+.steps h3{margin-bottom:2px}.steps ul{margin-top:4px}
+#bigdate{margin-top:18px}
 .version{border-top:2px solid var(--ink);padding:16px 0 20px;display:grid;grid-template-columns:minmax(0,11rem) minmax(0,1fr);gap:8px 24px}
 .version .n{font:700 34px/1 Rubik,system-ui,sans-serif}.version .when{color:var(--dim);font-size:15px}
 ul{margin:8px 0 0;padding-left:22px}li{margin-bottom:4px;max-width:70ch}
@@ -76,6 +83,15 @@ footer{color:var(--dim);font-size:15px}
   </div>
   <dl class="figures" id="figures"></dl>
 </header>
+<section class="band alt" id="s-big"><h2>Le grand modèle : avant et maintenant</h2>
+  <p class="lead"><span>La prochaine version vise 990 millions de paramètres, entraînés de zéro sur une carte graphique de 8 Go. Voici où en est sa préparation, et ce que chaque étape a changé.</span></p>
+  <p class="lead state" id="bigstate"></p>
+  <dl class="figures" id="bigfigures"></dl>
+  <p class="sub">Sa vitesse d'entraînement, en jetons par seconde</p><div class="bars" id="bigspeed"></div>
+  <p class="sub">Le plus gros modèle qui tient dans la carte, en millions de paramètres</p><div class="bars" id="bigsize"></div>
+  <p class="sub">Ce qui a été fait, dans l'ordre</p><ol class="steps" id="bigsteps"></ol>
+  <p class="sub">Ce qui reste à faire</p><ul id="bignext"></ul>
+  <p class="later" id="bigdate"></p></section>
 <section class="band" id="s-exam"><h2 id="t-exam">L'examen officiel</h2>
   <p class="lead"><span>Ce sont les vrais tests de lm-evaluation-harness, avec leurs questions et leur notation. Le modèle seul peut gagner 65 points. Les 35 autres demandent un agent complet, avec ses outils et Internet : ils ne sont pas encore testés.</span></p>
   <div class="bars" id="exam"></div><p class="legend" id="chance"></p><p class="legend" id="remark"></p>
@@ -90,6 +106,7 @@ footer{color:var(--dim);font-size:15px}
 <script>
 {
 const V = "__VERSIONS__";
+const G = "__GRAND__";                              // la préparation du grand modèle (versions/grand.json), ou null
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pct = x => (100 * x).toLocaleString('fr-FR', { maximumFractionDigits: x < .1 ? 1 : 0 }) + ' %';
@@ -212,6 +229,18 @@ $('all').innerHTML = [...V].reverse().map(v => `<div class="version"><div><div c
   + (v.examen ? `<div class="bar ${v === last ? 'main' : ''}"><div>Examen officiel<small>modèle seul, sur ${v.examen.modele_seul.sur} points</small></div><i><u style="width:${(100 * v.examen.modele_seul.points / v.examen.modele_seul.sur).toFixed(1)}%"></u></i><strong>${pts(v.examen.modele_seul.points)}</strong></div>` : '')
   + bar('Contrôle maison', `${(v.parametres / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} M de paramètres, ${Math.round(v.minutes)} min d'entraînement`, main(v))
   + `<ul>${(v.nouveau ?? []).map(t => `<li>${esc(t)}</li>`).join('')}</ul></div></div>`).join('');
+
+if (G) {
+  const tidy = t => esc(t).replace(/(\d) (?=\d{3}(?!\d))/g, '$1\u202f');      // « 2 974 » ne se coupe pas en fin de ligne
+  const row = (top, unit) => r => `<div class="bar ${r.retenu ? 'main' : ''}"><div>${esc(r.nom)}<small>${esc(r.detail)}</small></div><i><u style="width:${(100 * r[unit] / top).toFixed(1)}%"></u></i><strong>${num(r[unit])}</strong></div>`;
+  $('bigstate').textContent = G.etat;
+  $('bigfigures').innerHTML = G.chiffres.map(([k, v, more]) => `<div><dt>${esc(k)}</dt><dd>${tidy(v)}<small>${tidy(more)}</small></dd></div>`).join('');
+  $('bigspeed').innerHTML = G.vitesses.map(row(Math.max(...G.vitesses.map(r => r.jetons)), 'jetons')).join('');
+  $('bigsize').innerHTML = G.tailles.map(row(Math.max(...G.tailles.map(r => r.millions)), 'millions')).join('');
+  $('bigsteps').innerHTML = G.etapes.map(e => `<li><div><h3>${tidy(e.titre)}</h3><ul>${e.points.map(t => `<li>${tidy(t)}</li>`).join('')}</ul></div></li>`).join('');
+  $('bignext').innerHTML = G.suite.map(t => `<li>${tidy(t)}</li>`).join('');
+  $('bigdate').textContent = `Mis à jour le ${day(G.maj)}. Les vitesses et les tailles sont mesurées sur une GeForce RTX 3070 de 8 Go.`;
+} else $('s-big').remove();
 
 $('total').textContent = num(Object.values(n).reduce((a, k) => a + k.exemples, 0));
 if (last.suite?.length) $('next').innerHTML = last.suite.map(t => `<li>${esc(t)}</li>`).join(''); else $('s-next').remove();
