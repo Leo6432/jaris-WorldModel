@@ -139,6 +139,15 @@
         "Conversations : 61 % des réponses ont été écrites par des chatbots, et la plupart sont traduites de l'anglais par une machine. Les refus tout faits et les réponses expédiées sont écartés (205 896 gardées sur 275 600).",
         "Ce qui reste imparfait : des pages de publicité bien rédigées passent encore, et Wikipédia a des phrases où une date ou un nom manque."
       ]
+    },
+    {
+      "titre": "Un tokenizer qui gaspille moins de jetons",
+      "points": [
+        "Quatre coupures inutiles sont retirées : « l'homme » tient en 2 jetons au lieu de 3, « est-il » en 2 au lieu de 3, et l'espace reste avec le chiffre qui le suit.",
+        "Sur des textes jamais vus, un jeton porte 4,13 caractères en moyenne au lieu de 3,92 : 5 % de texte en plus pour le même calcul, et 5 % de texte en plus dans la mémoire du modèle.",
+        "Le vocabulaire est refait sur 132 millions de caractères de textes triés. Il reste à 32 768 jetons, donc ni la vitesse ni la mémoire ne changent.",
+        "Vérifié sur un petit modèle : il apprend aussi bien qu'avant, à 0,16 % près. Ce n'est pas une preuve à 1 milliard de paramètres."
+      ]
     }
   ],
   "suite": [

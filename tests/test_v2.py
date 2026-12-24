@@ -28,7 +28,7 @@ def test_our_bpe_tokenizer(pieces):
     for text in FRENCH + ["for i in range(3):\n    if i % 2 == 0:\n        print('é', i)\n", "Prix : 1 234,50 € 😀 a<b <fin>", "", "   \n\t x", "日本語"]:
         assert tok.decode(tok.encode(text)) == tok.clean(text)
     assert len(tok.encode("Bonjour, comment ça va")) < 12                       # les mots courants tiennent en peu de jetons
-    assert [tok.decode([i]) for i in tok.encode("x = 2026")][-4:] == ["2", "0", "2", "6"]      # un chiffre = un jeton
+    assert [tok.decode([i]) for i in tok.encode("x = 2026")][-4:] == [" 2", "0", "2", "6"]     # un chiffre = un jeton (l'espace va avec le premier)
     assert not {tok.YOU, tok.ME, tok.END} & set(tok.encode("<toi>Salut<jaris>Oui<fin>"))        # on ne peut pas imiter les marques
     marked = pieces.marked(["<toi>Salut<jaris>Oui<fin>"])[0]
     assert (marked[0], marked[-1]) == (tok.YOU, tok.END) and tok.ME in marked and tok.decode(marked) == "SalutOui"

@@ -1,0 +1,332 @@
+{
+ "quoi": "Le tokenizer du grand modèle est-il bon ? Trois mesures, toutes sur des textes triés qui n'ont servi à apprendre aucun des vocabulaires comparés.",
+ "mesure": "caractères lus par jeton (plus haut = plus de texte pour le même calcul), pondérés comme le mélange d'entraînement : web .60, wiki .15, code .10, conversations .08, monde .07",
+ "regles_de_decoupage": {
+  "comment": "un vocabulaire de 32 768 jetons appris sur les mêmes 32 millions de caractères pour chaque règle",
+  "resultats": [
+   {
+    "regle": "actuelles (découpage 1)",
+    "melange": 3.909
+   },
+   {
+    "regle": "apostrophe gardée avec le mot (l', d', qu')",
+    "melange": 4.027,
+    "gain": "+3,0 %"
+   },
+   {
+    "regle": "espace gardé avec le chiffre",
+    "melange": 3.964,
+    "gain": "+1,4 %"
+   },
+   {
+    "regle": "tiret bas gardé dans les noms du code",
+    "melange": 3.919,
+    "gain": "+0,3 %"
+   },
+   {
+    "regle": "trait d'union gardé avec le mot qui suit",
+    "melange": 3.926,
+    "gain": "+0,4 %"
+   },
+   {
+    "regle": "les quatre ensemble (découpage 2)",
+    "melange": 4.112,
+    "gain": "+5,2 %"
+   }
+  ]
+ },
+ "taille_du_vocabulaire": {
+  "resultats": [
+   {
+    "regle": "découpage 1",
+    "jetons": 65536,
+    "melange": 4.088,
+    "gain": "+4,6 %"
+   },
+   {
+    "regle": "trois premières règles",
+    "jetons": 49152,
+    "melange": 4.218,
+    "gain": "+7,9 %"
+   },
+   {
+    "regle": "trois premières règles",
+    "jetons": 65536,
+    "melange": 4.292,
+    "gain": "+9,8 %"
+   }
+  ],
+  "choix": "on reste à 32 768 : doubler le vocabulaire ajoute 54 millions de paramètres (mémoire et calcul de la dernière couche), ce qui reprend l'essentiel du gain, et les mesures de vitesse sur la carte de 8 Go seraient à refaire"
+ },
+ "apprend_il_aussi_bien": {
+  "comment": "même petit modèle (128 de large, 4 couches, 8 192 jetons), mêmes 1 600 étapes de 1 536 jetons, deux départs différents par découpage ; erreur PAR CARACTÈRE sur des textes jamais vus",
+  "essais": [
+   {
+    "regles": "actuelles",
+    "graine": 0,
+    "etape": 400,
+    "par_caractere_melange": 1.6709,
+    "par_caractere": {
+     "web": 1.5824,
+     "wiki": 1.7135,
+     "code": 2.1106,
+     "conversations": 1.4527,
+     "monde": 1.9591
+    }
+   },
+   {
+    "regles": "actuelles",
+    "graine": 0,
+    "etape": 800,
+    "par_caractere_melange": 1.5475,
+    "par_caractere": {
+     "web": 1.4878,
+     "wiki": 1.6065,
+     "code": 1.9623,
+     "conversations": 1.3374,
+     "monde": 1.5798
+    }
+   },
+   {
+    "regles": "actuelles",
+    "graine": 0,
+    "etape": 1200,
+    "par_caractere_melange": 1.4742,
+    "par_caractere": {
+     "web": 1.4318,
+     "wiki": 1.5399,
+     "code": 1.8471,
+     "conversations": 1.2759,
+     "monde": 1.3907
+    }
+   },
+   {
+    "regles": "actuelles",
+    "graine": 0,
+    "etape": 1600,
+    "par_caractere_melange": 1.4446,
+    "par_caractere": {
+     "web": 1.4065,
+     "wiki": 1.5156,
+     "code": 1.8047,
+     "conversations": 1.2473,
+     "monde": 1.3299
+    }
+   },
+   {
+    "regles": "actuelles",
+    "graine": 1,
+    "etape": 400,
+    "par_caractere_melange": 1.6733,
+    "par_caractere": {
+     "web": 1.5863,
+     "wiki": 1.7168,
+     "code": 2.1023,
+     "conversations": 1.4542,
+     "monde": 1.9635
+    }
+   },
+   {
+    "regles": "actuelles",
+    "graine": 1,
+    "etape": 800,
+    "par_caractere_melange": 1.5514,
+    "par_caractere": {
+     "web": 1.4889,
+     "wiki": 1.6112,
+     "code": 1.945,
+     "conversations": 1.3371,
+     "monde": 1.6421
+    }
+   },
+   {
+    "regles": "actuelles",
+    "graine": 1,
+    "etape": 1200,
+    "par_caractere_melange": 1.4756,
+    "par_caractere": {
+     "web": 1.4286,
+     "wiki": 1.5427,
+     "code": 1.8421,
+     "conversations": 1.2763,
+     "monde": 1.4389
+    }
+   },
+   {
+    "regles": "actuelles",
+    "graine": 1,
+    "etape": 1600,
+    "par_caractere_melange": 1.4463,
+    "par_caractere": {
+     "web": 1.4053,
+     "wiki": 1.5133,
+     "code": 1.8015,
+     "conversations": 1.2471,
+     "monde": 1.3743
+    }
+   },
+   {
+    "regles": "nouvelles",
+    "graine": 0,
+    "etape": 400,
+    "par_caractere_melange": 1.6719,
+    "par_caractere": {
+     "web": 1.5901,
+     "wiki": 1.7243,
+     "code": 2.1274,
+     "conversations": 1.4563,
+     "monde": 1.8561
+    }
+   },
+   {
+    "regles": "nouvelles",
+    "graine": 0,
+    "etape": 800,
+    "par_caractere_melange": 1.5421,
+    "par_caractere": {
+     "web": 1.4858,
+     "wiki": 1.6078,
+     "code": 1.9631,
+     "conversations": 1.3387,
+     "monde": 1.5156
+    }
+   },
+   {
+    "regles": "nouvelles",
+    "graine": 0,
+    "etape": 1200,
+    "par_caractere_melange": 1.4736,
+    "par_caractere": {
+     "web": 1.4294,
+     "wiki": 1.5398,
+     "code": 1.8662,
+     "conversations": 1.2712,
+     "monde": 1.3809
+    }
+   },
+   {
+    "regles": "nouvelles",
+    "graine": 0,
+    "etape": 1600,
+    "par_caractere_melange": 1.4433,
+    "par_caractere": {
+     "web": 1.4035,
+     "wiki": 1.511,
+     "code": 1.8173,
+     "conversations": 1.2444,
+     "monde": 1.3316
+    }
+   },
+   {
+    "regles": "nouvelles",
+    "graine": 1,
+    "etape": 400,
+    "par_caractere_melange": 1.6696,
+    "par_caractere": {
+     "web": 1.586,
+     "wiki": 1.7254,
+     "code": 2.1012,
+     "conversations": 1.4492,
+     "monde": 1.9024
+    }
+   },
+   {
+    "regles": "nouvelles",
+    "graine": 1,
+    "etape": 800,
+    "par_caractere_melange": 1.5443,
+    "par_caractere": {
+     "web": 1.4874,
+     "wiki": 1.6033,
+     "code": 1.9345,
+     "conversations": 1.3339,
+     "monde": 1.5884
+    }
+   },
+   {
+    "regles": "nouvelles",
+    "graine": 1,
+    "etape": 1200,
+    "par_caractere_melange": 1.4725,
+    "par_caractere": {
+     "web": 1.4293,
+     "wiki": 1.5394,
+     "code": 1.8385,
+     "conversations": 1.2724,
+     "monde": 1.4048
+    }
+   },
+   {
+    "regles": "nouvelles",
+    "graine": 1,
+    "etape": 1600,
+    "par_caractere_melange": 1.4431,
+    "par_caractere": {
+     "web": 1.4034,
+     "wiki": 1.5105,
+     "code": 1.7979,
+     "conversations": 1.244,
+     "monde": 1.3591
+    }
+   }
+  ],
+  "resultat": "après 1 600 étapes : découpage 1 = 1,4446 et 1,4463 ; découpage 2 = 1,4433 et 1,4431. Soit 0,16 % d'erreur en moins, à peine plus que l'écart entre deux départs : le découpage 2 n'apprend pas moins bien, et le gain direct sur la qualité est trop petit pour être affirmé à cette échelle."
+ },
+ "vocabulaire_retenu": {
+  "appris_sur": {
+   "web": {
+    "textes": 29348,
+    "caracteres": 89433448
+   },
+   "code": {
+    "textes": 4174,
+    "caracteres": 12101710
+   },
+   "wiki": {
+    "textes": 2719,
+    "caracteres": 11459041
+   },
+   "conversations": {
+    "textes": 8975,
+    "caracteres": 12997382
+   },
+   "monde": {
+    "textes": 24000,
+    "caracteres": 5685430
+   }
+  },
+  "ancien": {
+   "caracteres_par_jeton": {
+    "web": 4.188,
+    "wiki": 3.934,
+    "code": 3.338,
+    "conversations": 4.395,
+    "monde": 1.888,
+    "melange": 3.92
+   },
+   "texte_exact": true,
+   "decoupage": 1,
+   "jetons": 32768
+  },
+  "nouveau": {
+   "caracteres_par_jeton": {
+    "web": 4.413,
+    "wiki": 4.106,
+    "code": 3.459,
+    "conversations": 4.623,
+    "monde": 2.112,
+    "melange": 4.127
+   },
+   "texte_exact": true,
+   "decoupage": 2,
+   "jetons": 32768
+  },
+  "exemple": {
+   "phrase": "Aujourd'hui, l'homme qu'il a vu en 2019 est-il peut-être là ? x = ma_variable[12] - 3",
+   "jetons_avant": 38,
+   "jetons_apres": 31
+  },
+  "remarque": "L'ancien vocabulaire avait été appris avant le tri renforcé des textes : 11 de ses jetons étaient des mots de contenus pour adultes ou de publicités de médicaments. Le nouveau n'en a aucun."
+ },
+ "limites": "La comparaison d'apprentissage est faite sur un tout petit modèle : elle montre que le nouveau découpage ne gêne pas, pas ce qu'il rapportera à 1 milliard de paramètres. Les chiffres restent un jeton chacun, par choix (le calcul s'apprend mieux ainsi) : une année coûte 4 jetons."
+}

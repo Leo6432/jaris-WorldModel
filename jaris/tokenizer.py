@@ -18,8 +18,15 @@ CHARS = "\n" + "".join(map(chr, range(32, 127))) + "àâäçéèêëîïôöùû
 FIX = str.maketrans({"’": "'", "‘": "'", "“": '"', "”": '"', "\t": "    ", "\r": "", "\u00a0": " ", "\u202f": " "})
 MARK = re.compile("|".join(re.escape(n) for n in NAMES))
 FIRST = 8 + 256                                              # premier jeton appris par BPE (après les octets)
-WORD = r"\d| ?[^\W\d_]+| ?[^\s\w<]+|\s+|_|<"                  # chiffre seul, mot, ponctuation, espaces
-SPLIT, MARKED = re.compile(WORD), re.compile(MARK.pattern + "|" + WORD)
+# Avant d'apprendre les collages, le texte est découpé en « mots » : un collage ne traverse jamais une coupure.
+# Découpage 1 (versions 2 du petit modèle) : chiffre seul, mot, ponctuation, espaces.
+# Découpage 2 : quatre coupures inutiles en moins, pour lire environ 5 % de texte en plus avec le même nombre de jetons
+#   (mesuré : models/essais_jetons.json). L'apostrophe reste avec le mot qui la précède (« l' », « d' », « qu' ») ;
+#   l'espace reste avec le chiffre qui le suit ; le tiret bas reste dans les noms du code (« ma_variable ») ;
+#   le trait d'union reste avec le mot qui le suit (« -ce », « -il », « -être »). Les chiffres restent un par un.
+WORDS = {1: r"\d| ?[^\W\d_]+| ?[^\s\w<]+|\s+|_|<",
+         2: r" ?\d| ?[^\W\d]+'(?=[^\W\d_])| ?[^\W\d]+|-[^\W\d]+| ?[^\s\w<]+|\s+|<"}
+CUTS = {k: (re.compile(w), re.compile(MARK.pattern + "|" + w)) for k, w in WORDS.items()}
 
 
 def clean(text):
@@ -56,13 +63,16 @@ class Pieces:
 
     Au départ, un jeton par octet (256). Puis on colle la paire de jetons la plus fréquente pour en faire un
     nouveau jeton, et on recommence : les mots courants finissent par tenir en un seul jeton.
-    `spec` est la liste de ces collages, en JSON.
+    `spec` est la liste de ces collages, en JSON, avec le numéro du découpage en mots (`split`, 1 s'il n'est pas écrit) :
+    un modèle garde ainsi pour toujours le découpage avec lequel il a appris.
     """
     words = True
 
     def __init__(self, spec):
         self.spec = spec
-        self.merges = [tuple(m) for m in json.loads(spec)["merges"]]
+        told = json.loads(spec)
+        self.split, self.split_marked = CUTS[told.get("split", 1)]
+        self.merges = [tuple(m) for m in told["merges"]]
         self.rank = {m: i for i, m in enumerate(self.merges)}
         self.bytes = [b""] * 8 + [bytes([i]) for i in range(256)]
         for a, b in self.merges:
@@ -84,7 +94,7 @@ class Pieces:
 
     def encode(self, text, marked=False):
         out, cache = [], self.cache
-        for w in (MARKED if marked else SPLIT).findall(clean(text)):
+        for w in (self.split_marked if marked else self.split).findall(clean(text)):
             ids = cache.get(w)
             if ids is None:
                 ids = cache[w] = [NAMES.index(w)] if marked and w in NAMES else self.word(w)
@@ -122,11 +132,11 @@ def glue(s, pair, new):
     return out
 
 
-def learn(texts, vocab, keep=200_000):
+def learn(texts, vocab, keep=200_000, split=2):
     """Apprend un tokenizer BPE sur des textes. Renvoie son `spec` (JSON)."""
-    words = collections.Counter()
+    words, cut = collections.Counter(), CUTS[split][0]
     for t in texts:
-        words.update(SPLIT.findall(clean(t)))
+        words.update(cut.findall(clean(t)))
     words = words.most_common(keep)
     seqs, freqs = [[b + 8 for b in w.encode("utf-8")] for w, _ in words], [f for _, f in words]
     pairs, where = collections.Counter(), collections.defaultdict(set)
@@ -160,7 +170,7 @@ def learn(texts, vocab, keep=200_000):
                 heapq.heappush(heap, (-pairs[p], p))
             else:
                 del pairs[p]
-    return json.dumps(dict(type="bpe", merges=merges))
+    return json.dumps(dict(type="bpe", merges=merges) if split == 1 else dict(type="bpe", split=split, merges=merges))
 
 
 NOW = Chars()

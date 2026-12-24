@@ -139,8 +139,12 @@ python -m jaris.grand --heures 12
   le code qui n'est pas du Python 3 correct, les refus tout faits. Ce n'est pas parfait : des
   publicités bien rédigées passent encore, et la plupart des conversations sont traduites de
   l'anglais par une machine.
-- **Son tokenizer est fixé** dans `jaris/vocabulaire.json` (32 768 jetons, appris sur un échantillon
-  de ce mélange). Il sera le même sur tous les PC.
+- **Son tokenizer est fixé** dans `jaris/vocabulaire.json` (32 768 jetons, appris sur 132 millions de
+  caractères de ce mélange, après le tri). Il sera le même sur tous les PC. Son découpage garde
+  ensemble « l' », « qu' », « -il », l'espace et le chiffre qui le suit, les noms du code : un jeton
+  porte 4,13 caractères en moyenne au lieu de 3,92, soit 5 % de texte en plus pour le même calcul
+  (`models/essais_jetons.json`). Un petit entraînement de comparaison montre qu'il n'apprend pas
+  moins bien ; il ne montre pas de gain direct sur la qualité.
 - **Son examen** (`jaris/examen.py`) est passé pendant l'entraînement, sans y consacrer plus de 3 %
   du temps : pour 1 milliard de paramètres sur un seul PC, cela fait environ un examen par heure.
 - **Son réglage le plus rapide se mesure** avec `python -m jaris.vitesse` : quelques minutes pour essayer
