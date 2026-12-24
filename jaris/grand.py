@@ -1,0 +1,300 @@
+"""L'entraînement du grand Jaris (jusqu'à 1 milliard de paramètres) sur une seule carte graphique.
+
+    python -m jaris.grand                  démarre, ou reprend là où il s'était arrêté
+    python -m jaris.grand --heures 12      s'arrête tout seul au bout de 12 heures ; on reprend quand on veut
+
+Ce qui change par rapport à la version 2 :
+- les textes arrivent d'Internet au fil de l'eau (jaris/flux.py), avec un tokenizer fixé une fois pour toutes
+  (jaris/vocabulaire.json) : il sera le même sur tous les PC ;
+- la façon d'entraîner dépend de la place dans la carte (jaris/mesure.py). Pour 1 milliard sur 8 Go, c'est
+  « deporte » : l'optimiseur vit dans la mémoire du PC ;
+- le plan se compte en jetons lus, pas en heures. On peut arrêter et reprendre autant de fois qu'on veut,
+  l'entraînement suit le même plan.
+"""
+import argparse
+import contextlib
+import json
+import math
+import os
+import time
+from pathlib import Path
+
+import numpy as np
+import torch
+
+from . import examen, tokenizer as tok
+from .deporte import RAM_PER_PARAMETER, Deported, half
+from .flux import Flux
+from .mesure import GB, METHODS, ram
+from .model import SIZES, Jaris
+from .train import duration, speak
+
+WORDS = Path(__file__).with_name("vocabulaire.json")      # le tokenizer du grand modèle, le même pour tout le monde
+PER_PARAMETER = 20                                         # jetons à lire par paramètre pour un entraînement correct
+WARM = 30_000_000                                          # jetons lus pendant la montée en vitesse du début
+
+
+def top_rate(params):
+    """La vitesse d'apprentissage la plus haute : plus le modèle est gros, plus elle est basse."""
+    return min(2e-3, 3e-4 * (1e9 / params) ** .25)
+
+
+def rate(top, tokens, planned):
+    """Montée douce au début, puis descente lente jusqu'à un dixième à la fin du plan."""
+    done = min(1., tokens / planned)
+    return top * min(1., (tokens + 1) / min(WARM, .01 * planned + 1)) * (.1 + .9 * .5 * (1 + math.cos(math.pi * done)))
+
+
+def save_file(thing, path):
+    """Écrit à côté, puis remplace d'un coup : une coupure de courant ne laisse jamais un fichier à moitié écrit."""
+    tmp = Path(str(path) + ".tmp")
+    torch.save(thing, tmp)
+    os.replace(tmp, path)
+
+
+def train(a, net=None):
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    fast = device == "cuda"
+    out = Path(a.out)
+    suite, board, stop = out.with_suffix(".suite.pt"), out.with_suffix(".suivi.json"), out.with_suffix(".stop")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    stop.unlink(missing_ok=True)
+    resume = out.exists() and suite.exists()
+    if resume:
+        ck = torch.load(out, map_location="cpu", weights_only=True)
+        rest = torch.load(suite, map_location="cpu", weights_only=True)
+        tok.use(ck["tokenizer"])
+        model = Jaris(**ck["config"])
+        model.load_state_dict(ck["model"])
+        size, method = ck["taille"], rest["methode"]
+        del ck
+    else:
+        tok.use(Path(a.vocabulaire).read_text(encoding="utf-8"))
+        size, method, rest = a.taille, a.methode, {}
+        dim, layers, heads, context = SIZES[size]
+        torch.manual_seed(a.seed)
+        model = Jaris(tok.VOCAB, dim, layers, heads, a.contexte or context, horizon=a.horizon)
+    config, params = model.config, sum(p.numel() for p in model.parameters())
+    names = [n for n, _ in model.named_parameters()]
+    planned = rest.get("prevu") or a.jetons or PER_PARAMETER * params
+    top = rest.get("vitesse") or a.lr or top_rate(params)
+    seqs, group = rest.get("sequences") or a.sequences, rest.get("groupe") or a.groupe
+    done = {k: rest.get(k, 0) for k in ("jetons", "minutes", "etapes")}
+
+    if method == "deporte":
+        memory = ram()
+        need = params * RAM_PER_PARAMETER + 2 * GB
+        if fast and memory and need > memory[1] + 4 * params:      # les poids déjà chargés comptent dans ce besoin
+            raise SystemExit(f"Il faut environ {need / GB:.0f} Go de mémoire (RAM) libre pour ce modèle, il y en a {memory[1] / GB:.0f}. "
+                             "Ferme d'autres programmes, ou choisis une taille plus petite.")
+        opt = Deported(model, top)                          # il garde les poids exacts dans la RAM…
+        if rest:
+            opt.slow, opt.wide, opt.steps = rest["lent"], rest["large"], rest["pas"]
+        model = half(model, device) if fast else model      # … et la carte reçoit leur copie en demi-précision
+    else:
+        model.to(device)
+        if method == "leger":
+            opt = torch.optim.Adafactor(model.parameters(), lr=top, foreach=False)
+        else:
+            opt = torch.optim.AdamW([dict(params=[p for p in model.parameters() if p.ndim > 1], weight_decay=.1),
+                                     dict(params=[p for p in model.parameters() if p.ndim <= 1], weight_decay=0)],
+                                    lr=top, betas=(.9, .95), fused=fast)
+        if rest:
+            opt.load_state_dict(rest["opt"])
+    model.thrifty = method != "classique"
+    model.train()
+    kind = torch.bfloat16 if fast and torch.cuda.is_bf16_supported() else torch.float16
+    mixed = fast and method != "deporte"
+    cast = (lambda: torch.autocast("cuda", dtype=kind)) if mixed else contextlib.nullcontext
+    scaler = torch.amp.GradScaler(enabled=mixed and kind == torch.float16)
+    if fast:
+        torch.backends.cuda.matmul.allow_tf32 = torch.backends.cudnn.allow_tf32 = True
+
+    card = torch.cuda.get_device_name(0) if fast else "processeur"
+    limit = a.heures * 60 if a.heures else None
+    print(f"Jaris « {size} » : {params / 1e6:.0f} millions de paramètres, façon « {method} », sur {card}.", flush=True)
+    print(f"Plan : {planned / 1e9:.1f} milliards de jetons à lire, dont {done['jetons'] / 1e9:.2f} déjà lus. "
+          f"Cette fois : {duration(limit) if limit else 'jusqu’à ce que tu arrêtes'}. Fichier : {out}", flush=True)
+
+    old = json.loads(board.read_text(encoding="utf-8")) if resume and board.exists() else {}
+    seen_by = dict(sortie=str(out), taille=size, parametres=params, methode=method, appareil=card, sequences=seqs,
+                   prevu=round(done["minutes"] + limit, 2) if limit else None,      # la minute (depuis le tout début) où cette séance finit
+                   prevu_jetons=planned, historique=old.get("historique", []), controles=old.get("controles", []),
+                   examens=old.get("examens", []))
+    start = time.time()
+    tokens, step = done["jetons"], done["etapes"]
+
+    def minutes():
+        return done["minutes"] + (time.time() - start) / 60
+
+    def report(etat="en cours", **more):
+        """Écrit où en est l'entraînement, pour la page de pilotage (studio.py)."""
+        seen_by.update(etat=etat, minutes=round(minutes(), 2), seance=round((time.time() - start) / 60, 2), etape=step, jetons=tokens,
+                       avancement=round(tokens / planned, 6), maj=time.time(), **more)
+        board.with_suffix(".tmp").write_text(json.dumps(seen_by, ensure_ascii=False), encoding="utf-8")
+        os.replace(board.with_suffix(".tmp"), board)
+
+    report("textes")
+    print("Je vais chercher les premiers textes…", flush=True)
+    flux = Flux(a.textes, config["context"], device, net=net)
+    flux.wait(lambda line: print(line, flush=True))
+    rng = np.random.default_rng(a.seed + step)
+
+    @torch.no_grad()
+    def check():
+        """L'erreur sur des textes jamais lus, et un petit essai de conversation."""
+        model.eval()
+        fixed = np.random.default_rng(0)
+        with cast():
+            loss = sum(model.words(model.read(x), y).item()
+                       for x, y in (flux.batch(seqs, fixed, "val") for _ in range(a.controle))) / a.controle
+        try:
+            said = speak(model, "Bonjour ! Comment vas-tu ?")
+        except Exception as e:
+            said = f"({type(e).__name__})"
+        model.train()
+        return round(loss, 4), said
+
+    def exam():
+        """L'examen à 4 niveaux. S'il ne peut pas se passer (pas d'Internet pour ses questions), on continue sans lui."""
+        try:
+            with cast():
+                note = examen.take(model, device, per=a.questions)
+        except Exception as e:
+            print(f"      examen impossible pour l'instant : {type(e).__name__} : {str(e)[:150]}", flush=True)
+            return None
+        seen_by["examens"].append(dict(minutes=round(minutes(), 1), jetons=tokens, note=note["note"], niveaux=note["niveaux"],
+                                       secondes=note["secondes"]))
+        print(f"      examen : {note['note']} sur 100  " + "  ".join(f"{k} {v}" for k, v in note["niveaux"].items())
+              + f"  ({note['secondes']:.0f} s)", flush=True)
+        return note
+
+    def save():
+        loss, said = check()
+        print(f"      contrôle : erreur {loss:.3f} sur des textes jamais lus\n      « Bonjour ! Comment vas-tu ? » -> {said}", flush=True)
+        seen_by["controles"].append(dict(minutes=round(minutes(), 1), jetons=tokens, erreur=loss, essai=said))
+        if method == "deporte":
+            weights = dict(zip(names, opt.exact))
+            more = dict(lent=opt.slow, large=opt.wide, pas=opt.steps)
+        else:
+            weights, more = {n: p.detach().float().cpu() for n, p in model.named_parameters()}, dict(opt=opt.state_dict())
+        save_file(dict(model=weights, config=config, tokenizer=tok.NOW.spec, taille=size, minutes=round(minutes(), 1), jetons=tokens,
+                       note=dict(erreur_textes_jamais_vus=loss), exemples=None, corpus=dict(flux=dict(flux.read))), out)
+        save_file(dict(methode=method, prevu=planned, vitesse=top, sequences=seqs, groupe=group, jetons=tokens,
+                       minutes=round(minutes(), 2), etapes=step, **more), suite)
+        flux.save()
+
+    log, last, saved, pause = [], time.time(), time.time(), a.examen * 60
+    examined = time.time() - pause + 60              # premier examen après une minute d'entraînement
+    end = "fini"
+    try:
+        while tokens < planned:
+            if limit and (time.time() - start) / 60 >= limit:
+                end = "pause"
+                break
+            now = rate(top, tokens, planned)
+            if method == "deporte":
+                opt.lr = now
+            else:
+                for g in opt.param_groups:
+                    g["lr"] = now
+            try:
+                if method != "deporte":
+                    opt.zero_grad(set_to_none=True)
+                for _ in range(group):
+                    x, y = flux.batch(seqs, rng)
+                    with cast():
+                        state = model.read(x)
+                        words = model.words(state, y)
+                        world = model.foresight(state) if config["horizon"] else words.new_zeros(())
+                        loss = (words + a.monde * world) / group
+                    scaler.scale(loss).backward()
+                    log.append((words.item(), world.item(), x.numel()))
+                    tokens += x.numel()
+                if method == "deporte":
+                    opt.step()
+                else:
+                    scaler.unscale_(opt)
+                    torch.nn.utils.clip_grad_norm_(model.parameters(), 1.)
+                    scaler.step(opt)
+                    scaler.update()
+            except torch.cuda.OutOfMemoryError:             # la carte graphique est pleine : on réduit et on continue
+                if seqs == 1:
+                    raise
+                seqs, group = max(1, seqs // 2), group * 2
+                for p in model.parameters():
+                    p.grad = None
+                torch.cuda.empty_cache()
+                print(f"      mémoire de la carte graphique pleine : je passe à {seqs} séquence(s) par calcul", flush=True)
+                seen_by["sequences"] = seqs
+                continue
+            step += 1
+            if not math.isfinite(log[-1][0]):
+                raise RuntimeError("le calcul a donné des nombres invalides ; la dernière sauvegarde est intacte")
+            if stop.exists():                               # bouton « Arrêter » de la page de pilotage
+                stop.unlink(missing_ok=True)
+                raise KeyboardInterrupt
+            if step % a.journal == 0:
+                t = time.time()
+                speed = sum(l[2] for l in log) / (t - last)
+                error = sum(l[0] for l in log) / len(log)
+                left = (planned - tokens) / max(1., speed) / 60
+                history = seen_by["historique"]
+                history.append([round(minutes(), 2), round(error, 4)])
+                if len(history) > 2400:                     # sur des mois : on garde toute la courbe, en moins fin
+                    history[:] = [[round((a[0] + b[0]) / 2, 2), round((a[1] + b[1]) / 2, 4)] for a, b in zip(history[::2], history[1::2])]
+                report(erreur=round(error, 4), monde=round(sum(l[1] for l in log) / len(log), 4), vitesse=round(speed),
+                       reste=round(left), textes=dict(lus=dict(flux.read), souci=flux.trouble))
+                print(f"{minutes():8.1f} min  étape {step:7d}  erreur {error:.3f}  {speed:,.0f} jetons/s  "
+                      f"{100 * tokens / planned:.3f} % du plan  reste {left / 1440:.1f} jours à ce rythme"
+                      + (f"  (textes : {flux.trouble})" if flux.trouble else ""), flush=True)
+                log, last = [], t
+            if time.time() - examined > pause:
+                note = exam()
+                examined = time.time()                      # l'examen ne doit pas prendre plus de 3 % du temps
+                pause = max(a.examen * 60, min(3600, (note["secondes"] if note else 30) / .03))
+                last += note["secondes"] if note else 0
+            if time.time() - saved > a.sauver * 60:
+                report("sauvegarde")
+                save()
+                report()
+                saved = time.time()
+    except KeyboardInterrupt:
+        end = "arrêté"
+        print("Arrêt demandé : je sauvegarde. Pour continuer plus tard, relance la même commande.", flush=True)
+    report("sauvegarde")
+    save()
+    flux.close()
+    report(end)
+    print(f"Sauvegardé dans {out} : {step} étapes, {tokens / 1e6:.1f} millions de jetons lus "
+          f"({100 * tokens / planned:.3f} % du plan).", flush=True)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--taille", choices=SIZES, default="milliard")
+    ap.add_argument("--methode", choices=METHODS, default="deporte", help="voir python -m jaris.mesure")
+    ap.add_argument("--heures", type=float, help="durée de cette séance (sans : jusqu'à l'arrêt)")
+    ap.add_argument("--jetons", type=float, help="nombre de jetons à lire en tout (par défaut : 20 par paramètre)")
+    ap.add_argument("--sequences", type=int, default=2, help="textes lus à chaque calcul")
+    ap.add_argument("--groupe", type=int, default=16, help="calculs avant chaque correction des poids")
+    ap.add_argument("--contexte", type=int, help="longueur des textes lus (par défaut : celle de la taille choisie)")
+    ap.add_argument("--lr", type=float, help="vitesse d'apprentissage la plus haute (par défaut : selon la taille)")
+    ap.add_argument("--horizon", type=int, default=8)
+    ap.add_argument("--monde", type=float, default=.2)
+    ap.add_argument("--sauver", type=float, default=60, help="sauvegarde toutes les … minutes")
+    ap.add_argument("--examen", type=float, default=5, help="examen à 4 niveaux au plus toutes les … minutes")
+    ap.add_argument("--questions", type=int, default=examen.PER_TEST, help="questions par test de l'examen")
+    ap.add_argument("--controle", type=int, default=12, help="lots de textes jamais lus pour mesurer l'erreur")
+    ap.add_argument("--journal", type=int, default=5, help="une ligne de journal toutes les … étapes")
+    ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--textes", default="data/flux", help="dossier où le flux garde ses textes")
+    ap.add_argument("--vocabulaire", default=str(WORDS))
+    ap.add_argument("--out", default="models/commun.pt")
+    a = ap.parse_args()
+    a.jetons = int(a.jetons) if a.jetons else None
+    train(a)
+
+
+if __name__ == "__main__":
+    main()

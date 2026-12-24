@@ -1,0 +1,196 @@
+"""Le flux de textes (jaris/flux.py), le tokenizer du grand modèle et son entraînement (jaris/grand.py)."""
+import argparse
+import json
+from pathlib import Path
+
+import numpy as np
+import pytest
+import torch
+
+from jaris import flux, grand, tokenizer as tok
+from jaris.model import load
+
+PROSE = "".join(f"Chapitre {i}. La maison se trouvait au bout d'un long chemin bordé de vieux chênes, et personne n'y était entré depuis "
+                f"des années. Les voisins racontaient que son dernier habitant était parti un matin d'hiver sans rien emporter.\n" for i in range(5))
+SCRIPT = "import os\n\n\ndef total(values):\n    count = 0\n    for value in values:\n        count += value\n    return count\n\n\n" * 3
+
+
+class FakeNet:
+    """De faux fichiers : deux par source, trois groupes de lignes chacun."""
+
+    def __init__(self, broken=0):
+        self.asked, self.broken = [], broken
+
+    def files(self, repo, folder):
+        return [f"{folder}/a.parquet", f"{folder}/b.parquet"]
+
+    def rows(self, repo, path, group, columns):
+        if self.broken:
+            self.broken -= 1
+            raise ConnectionError("plus d'Internet")
+        self.asked.append((repo, path, group % 3))
+        tag = f"{path} {group % 3}"
+        if "fineweb" in repo:
+            return [dict(text=f"{tag} {i}. " + PROSE, language_score=1.) for i in range(6)], 3
+        if "wikipedia" in repo:
+            return [dict(title=f"Article {tag} {i}", text=PROSE + "\nNotes et références\nà couper") for i in range(6)], 3
+        return [dict(code=f"# {tag} {i}\n" + SCRIPT, repo_name="moi/outil", path=f"x{i}.py", language="Python", license="mit") for i in range(6)], 3
+
+    def talk_rows(self, k):
+        self.asked.append(("conversations", k))
+        return [dict(conversation=[dict(role="user", text=f"Question {k} {i} ?"), dict(role="assistant", text="Voici une réponse assez longue. " * 3)],
+                     context=None, author="human", source="essai") for i in range(8)]
+
+
+ROOM = {s: 3_000 for s in flux.PARTS}
+
+
+@pytest.fixture(autouse=True)
+def small(monkeypatch):
+    """De petites réserves vite pleines, pour que les essais ne passent pas leur temps à aller chercher des textes."""
+    monkeypatch.setattr(flux, "WORLD_ROWS", 40)
+
+
+@pytest.fixture
+def words():
+    spec = Path(grand.WORDS).read_text(encoding="utf-8")
+    yield tok.use(spec)
+    tok.use(None)
+
+
+def test_the_shared_vocabulary_is_fixed_and_exact(words):
+    assert words.vocab == 32768
+    for text in ("Bonjour ! Comment vas-tu aujourd'hui ?", "def f(x):\n    return x * 2  # œuf, Noël, 日本 🎄", "1 234,56 €"):
+        assert words.decode(words.encode(text)) == tok.clean(text)
+    marked = words.encode("<toi>Salut<jaris>Bonjour<fin>", marked=True)
+    assert marked[0] == tok.YOU and marked[-1] == tok.END and tok.ME in marked
+
+
+def test_web_pages_made_of_menus_or_too_short_are_dropped():
+    assert flux.web(dict(text=PROSE, language_score=1.)).endswith("<fin>")
+    assert flux.web(dict(text=PROSE, language_score=.5)) is None
+    assert flux.web(dict(text="Accueil\nContact\nPanier\n" * 80, language_score=1.)) is None
+    assert flux.web(dict(text="Trop court.", language_score=1.)) is None
+    twice = flux.web(dict(text="Menu du site\n" + PROSE + "Menu du site\n", language_score=1.))
+    assert twice.count("Menu du site") == 1
+    long = "".join(f"Ligne {i} : " + PROSE.replace("\n", " ") + "\n" for i in range(40))
+    assert len(flux.web(dict(text=long, language_score=1.))) <= flux.LONGEST + 5
+
+
+def test_only_handwritten_python_under_a_free_licence_is_kept():
+    row = dict(code=SCRIPT, repo_name="moi/outil", path="a.py", language="Python", license="mit")
+    assert flux.code(row).endswith("<fin>")
+    assert flux.code({**row, "license": "gpl-3.0"}) is None and flux.code({**row, "language": "Java"}) is None
+    assert flux.code({**row, "path": "tests/HumanEval_12.py"}) is None and flux.code({**row, "repo_name": "x/mbpp-solutions"}) is None
+    assert flux.code({**row, "code": "x = [" + "1," * 400 + "]\n" * 10}) is None and flux.code({**row, "code": "x = 1\n"}) is None
+
+
+def test_articles_and_conversations_are_written_the_usual_way():
+    assert flux.wiki(dict(title="Chêne", text=PROSE + "\nNotes et références\nà couper")) == f"Chêne\n\n{PROSE.strip()}<fin>"
+    assert flux.wiki(dict(title="Vide", text="court")) is None
+    talk = flux.talk(FakeNet().talk_rows(0)[0])
+    assert talk.startswith("<toi>Question 0 0 ?<jaris>Voici") and talk.endswith("<fin>")
+    assert flux.talk(dict(conversation=[], context=None, author="human", source="essai")) is None
+
+
+def test_the_piece_kept_for_checking_is_never_read_by_training(words):
+    net = FakeNet()
+    assert len(flux.piece("wiki", 0, net)) == 6 and len(flux.piece("wiki", 3, net)) == 6      # fichier b, groupes 0 et 1
+    assert flux.piece("wiki", 5, net) == [] and flux.piece("code", 5, net) == []              # fichier b, dernier groupe
+    assert len(flux.piece("wiki", -1, net)) == 6 and len(flux.piece("web", 5, net)) == 6
+    flux.piece("web", -1, net)
+    assert net.asked[-1][1].startswith(flux.UNSEEN[1]) and net.asked[-2][1].startswith(flux.REPOS["web"][1])
+    assert flux.piece("monde", 3, net) == flux.piece("monde", 3, net) != flux.piece("monde", 4, net)
+
+
+def test_a_pool_replaces_its_oldest_tokens():
+    pool = flux.Pool(10)
+    assert pool.hungry()
+    pool.add(np.arange(1, 7, dtype=np.uint16))
+    pool.add(np.arange(7, 13, dtype=np.uint16))
+    assert pool.size == 10 and list(pool.data) == [11, 12, 3, 4, 5, 6, 7, 8, 9, 10] and not pool.hungry()
+    rows = pool.draw(3, 4, np.random.default_rng(0))
+    assert rows.shape == (3, 5) and pool.hungry()
+    pool.add(np.arange(50, dtype=np.uint16))
+    assert sorted(pool.data) == list(range(40, 50)) and not pool.hungry()
+
+
+def test_flux_gives_batches_and_resumes_where_it_stopped(words, tmp_path):
+    net = FakeNet()
+    f = flux.Flux(tmp_path, 32, room=ROOM, net=net)
+    f.wait(lambda line: None, limit=60)
+    x, y = f.batch(8, np.random.default_rng(0))
+    assert x.shape == y.shape == (8, 32) and x.dtype == torch.int64 and torch.equal(x[:, 1:], y[:, :-1]) and int(x.max()) < 32768
+    vx, _ = f.batch(4, np.random.default_rng(0), "val")
+    assert vx.shape == (4, 32) and (tmp_path / "controle.npy").exists()
+    f.close()
+    f.save()
+    again = flux.Flux(tmp_path, 32, room=ROOM, net=FakeNet())
+    assert again.cursor == f.cursor and again.ready() and all(c > 0 for c in f.cursor.values())
+    assert all(np.array_equal(again.pools[s].data, f.pools[s].data) for s in flux.PARTS)
+
+
+def test_flux_keeps_going_when_the_internet_fails(words, tmp_path, monkeypatch):
+    monkeypatch.setattr(flux.time, "sleep", lambda s: None)
+    f = flux.Flux(tmp_path, 32, room=ROOM, net=FakeNet(broken=3))
+    f.wait(lambda line: None, limit=60)
+    f.close()
+    assert f.ready()
+
+
+def test_someone_else_can_hand_out_the_pieces(words, tmp_path):
+    given = []
+    f = flux.Flux(tmp_path, 32, room=ROOM, net=FakeNet(), lease=lambda source: given.append(source) or 1)
+    f.fetch("wiki")
+    assert given == ["wiki"] and f.pools["wiki"].size > 0 and f.cursor["wiki"] == 0
+
+
+def options(folder, **more):
+    a = dict(taille="mini", methode="deporte", heures=None, jetons=3000, sequences=2, groupe=2, contexte=32, lr=None, horizon=8, monde=.2,
+             sauver=999, examen=9999, questions=5, controle=2, journal=2, seed=1, textes=str(folder / "flux"),
+             vocabulaire=str(grand.WORDS), out=str(folder / "commun.pt"))
+    return argparse.Namespace(**{**a, **more})
+
+
+@pytest.mark.parametrize("method", ["deporte", "econome", "leger"])
+def test_long_training_stops_and_resumes_on_the_same_plan(method, tmp_path, monkeypatch):
+    monkeypatch.setattr(flux, "ROOM", ROOM)
+    grand.train(options(tmp_path, methode=method, jetons=1200), net=FakeNet())
+    board = json.loads((tmp_path / "commun.suivi.json").read_text(encoding="utf-8"))
+    assert board["etat"] == "fini" and board["jetons"] >= 1200 and board["methode"] == method and board["avancement"] >= 1
+    first = torch.load(tmp_path / "commun.suite.pt", weights_only=True)
+    assert first["prevu"] == 1200 and first["etapes"] == board["etape"] > 0
+    model, ck = load(tmp_path / "commun.pt")
+    assert model.embed.weight.dtype == torch.float32 and ck["taille"] == "mini" and ck["jetons"] == board["jetons"]
+    assert tok.NOW.vocab == 32768 and len(board["controles"]) == 1 and board["controles"][0]["erreur"] > 0
+
+    first["prevu"] = 2400                                     # le plan était plus long : on reprend
+    torch.save(first, tmp_path / "commun.suite.pt")
+    grand.train(options(tmp_path, methode="classique", jetons=None), net=FakeNet())
+    board = json.loads((tmp_path / "commun.suivi.json").read_text(encoding="utf-8"))
+    assert board["methode"] == method and board["jetons"] >= 2400 and board["etape"] > first["etapes"] and len(board["controles"]) == 2
+    tok.use(None)
+
+
+def test_long_training_stops_when_asked(tmp_path, monkeypatch):
+    monkeypatch.setattr(flux, "ROOM", ROOM)
+    real = grand.Flux.batch
+
+    def batch(self, n, rng, part="train"):
+        if part == "train":
+            Path(tmp_path / "commun.stop").touch()           # comme le bouton « Arrêter » de la page
+        return real(self, n, rng, part)
+
+    monkeypatch.setattr(grand.Flux, "batch", batch)
+    grand.train(options(tmp_path, jetons=10 ** 9), net=FakeNet())
+    board = json.loads((tmp_path / "commun.suivi.json").read_text(encoding="utf-8"))
+    assert board["etat"] == "arrêté" and board["etape"] == 1 and (tmp_path / "commun.pt").exists() and not (tmp_path / "commun.stop").exists()
+    tok.use(None)
+
+
+def test_the_plan_slows_down_gently():
+    top = grand.top_rate(990e6)
+    assert 2.5e-4 < top < 3.5e-4 and top < grand.top_rate(47e6) < grand.top_rate(3e6) < grand.top_rate(1e3) == 2e-3
+    planned = 20e9
+    assert grand.rate(top, 0, planned) < top / 1000 and grand.rate(top, grand.WARM, planned) == pytest.approx(top, rel=.01)
+    assert grand.rate(top, planned / 2, planned) == pytest.approx(.55 * top, rel=.01) and grand.rate(top, planned, planned) == pytest.approx(.1 * top)

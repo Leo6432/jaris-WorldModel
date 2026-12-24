@@ -2,6 +2,8 @@
 
     python studio.py
 
+    python studio.py --grand       le grand modèle (jaris/grand.py), entraîné par séances
+
 La page prépare le corpus, démarre et arrête l'entraînement, et montre le temps restant.
 Tout se passe sur ton ordinateur : la page ne parle qu'à ce programme.
 """
@@ -37,8 +39,8 @@ def tail(path, lines=1):
 
 
 class Studio:
-    def __init__(self):
-        self.jobs, self.lock, self._pc = {}, threading.Lock(), None
+    def __init__(self, grand=False):
+        self.jobs, self.lock, self._pc, self.grand = {}, threading.Lock(), None, grand
 
     def alive(self, name):
         job = self.jobs.get(name)
@@ -63,6 +65,8 @@ class Studio:
         return dict(self._pc, disque=round(shutil.disk_usage(ROOT).free / 2 ** 30))
 
     def corpus(self):
+        if self.grand:                                        # ses textes arrivent d'Internet pendant l'entraînement
+            return dict(en_cours=False, pret=True, flux=True, tailles=SIZES)
         info = CORPUS / "info.json"
         state = dict(en_cours=self.alive("corpus"), pret=info.exists() and not self.alive("corpus"), tailles=SIZES)
         if state["pret"]:
@@ -78,21 +82,29 @@ class Studio:
         crashed = not alive and "train" in self.jobs and self.jobs["train"].returncode != 0
         boards = sorted((p for p in MODELS.glob("v*.suivi.json") if p.name.split(".")[0][1:].isdigit()),
                         key=lambda p: int(p.name.split(".")[0][1:]))
+        if self.grand:
+            boards = [p for p in [MODELS / "commun.suivi.json"] if p.exists()]
         try:
             run = json.loads(boards[-1].read_text(encoding="utf-8"))
         except (IndexError, ValueError):                      # pas encore de suivi : rien de lancé, ou démarrage
             return dict(etat="erreur" if crashed else "aucun", demarre=alive, journal=tail(MODELS / "journal.log", 14) if crashed else "")
         run["version"] = boards[-1].name.split(".")[0]
         run["reprenable"] = (MODELS / f"{run['version']}.suite.pt").exists()
-        run["historique"] = run["historique"][-600:]
+        history = run["historique"]
+        run["historique"] = history[-600:] if not self.grand else history[::max(1, len(history) // 600)]      # grand modèle : toute la courbe
         if crashed:
             run["etat"], run["journal"] = "erreur", tail(MODELS / "journal.log", 14)
-        elif not alive and run["etat"] in ("en cours", "sauvegarde"):      # le programme a été coupé sans prévenir
+        elif not alive and run["etat"] in ("en cours", "sauvegarde", "textes"):      # le programme a été coupé sans prévenir
             run["etat"] = "arrêté" if run["reprenable"] else "aucun"
+        elif run["etat"] == "textes":                         # grand modèle : il va chercher ses premiers textes
+            run["demarre"] = True
+        elif run["etat"] == "pause":                          # grand modèle : la séance est finie, pas le plan
+            run["etat"] = "arrêté"
         return run
 
     def state(self):
-        return dict(pc=self.pc(), corpus=self.corpus(), entrainement=self.run(), discussion=self.alive("chat"), maintenant=time.time())
+        return dict(pc=self.pc(), corpus=self.corpus(), entrainement=self.run(), discussion=self.alive("chat"), maintenant=time.time(),
+                    grand=self.grand)
 
     def make_corpus(self, size):
         if size in SIZES:
@@ -101,6 +113,8 @@ class Studio:
     def start(self, hours):
         """Démarre un entraînement, ou reprend celui qui a été arrêté."""
         run = self.run()
+        if self.grand:                                        # il reprend tout seul là où il s'était arrêté
+            return self.launch("train", ["-m", "jaris.grand", "--heures", str(hours), "--out", str(MODELS / "commun.pt")], MODELS / "journal.log")
         if run.get("reprenable") and run["etat"] in ("arrêté", "erreur", "fini"):
             minutes = max(hours * 60, run["minutes"] + 1) if run["etat"] != "fini" else run["minutes"] + hours * 60
             args = ["-m", "jaris.train", "--reprendre", str(MODELS / f"{run['version']}.pt"), "--minutes", str(round(minutes, 1))]
@@ -116,8 +130,9 @@ class Studio:
             (MODELS / f"{run['version']}.stop").touch()              # l'entraînement le voit, sauvegarde et s'arrête
 
     def talk(self, port):
-        if latest() and not self.alive("chat"):
-            self.launch("chat", ["chat.py", "--sans-navigateur", "--port", str(port)], ROOT / "data" / "discussion.log")
+        model = MODELS / "commun.pt" if self.grand else latest()
+        if model and model.exists() and not self.alive("chat") and not self.alive("train"):
+            self.launch("chat", ["chat.py", "--sans-navigateur", "--port", str(port), "--modele", str(model)], ROOT / "data" / "discussion.log")
 
     def close(self):
         self.stop()
@@ -191,8 +206,9 @@ def main():
     ap = argparse.ArgumentParser(description="Le poste de pilotage de l'entraînement de Jaris")
     ap.add_argument("--port", type=int, default=8090)
     ap.add_argument("--sans-navigateur", action="store_true")
+    ap.add_argument("--grand", action="store_true", help="piloter le grand modèle (jaris/grand.py) au lieu de la version 2")
     a = ap.parse_args()
-    studio = Studio()
+    studio = Studio(a.grand)
     server = ThreadingHTTPServer(("127.0.0.1", a.port), make_handler(studio, a.port))
     print(f"Poste de pilotage : http://localhost:{a.port}   (Ctrl+C pour tout arrêter proprement)")
     if not a.sans_navigateur:

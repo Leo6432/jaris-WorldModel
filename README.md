@@ -110,6 +110,39 @@ version 1. Chaque entraînement crée la version suivante (`models/v2.pt`, puis 
 python -m jaris.train --minutes 50
 ```
 
+## Le grand modèle : 1 milliard de paramètres sur une carte de 8 Go
+
+```bash
+python studio.py --grand
+```
+
+La page pilote l'entraînement du grand Jaris (990 millions de paramètres). Il avance par séances :
+on choisit une durée, on arrête et on reprend quand on veut, et le plan complet se compte en jetons
+lus (environ 20 milliards, soit des mois de calcul sur un seul PC). Sans la page :
+
+```bash
+python -m jaris.grand --heures 12
+```
+
+- **Il tient dans 8 Go** parce que son optimiseur vit dans la mémoire du PC (`jaris/deporte.py`) :
+  la carte ne garde que le modèle en demi-précision. Il faut environ 15 Go de RAM libres.
+- **Ses textes arrivent d'Internet pendant l'entraînement** (`jaris/flux.py`), par morceaux de
+  quelques Mo : pages web triées (FineWeb-2), Wikipédia, code Python sous licence permissive,
+  conversations et mini-Python. Il faut donc rester connecté.
+- **Son tokenizer est fixé** dans `jaris/vocabulaire.json` (32 768 jetons, appris sur un échantillon
+  de ce mélange). Il sera le même sur tous les PC.
+- **Son examen** (`jaris/examen.py`) est passé pendant l'entraînement, sans y consacrer plus de 3 %
+  du temps : pour 1 milliard de paramètres sur un seul PC, cela fait environ un examen par heure.
+
+Ce qui a été vérifié, et ce qui ne l'a pas été :
+
+| Vérifié | Comment |
+|---|---|
+| 990 millions tiennent dans 8 Go | mesuré sur une RTX 3070 : 4,3 Go, 1 762 jetons par seconde |
+| la demi-précision apprend aussi bien | petit modèle, 2 000 étapes : erreur 4,41 contre 4,42 en précision normale |
+| arrêt, reprise, textes au fil de l'eau | petit modèle sur processeur, avec les vrais textes |
+| **pas encore vérifié** | un vrai entraînement de 990 millions sur une carte graphique, même court |
+
 ## L'entraînement à plusieurs (en construction)
 
 Le but : que plusieurs PC entraînent le même Jaris. Pour l'instant, seul le cœur existe, et il n'a
@@ -188,6 +221,7 @@ La façon « deporte » n'a encore jamais tourné sur une vraie carte graphique.
 | `jaris/official.py` | l'examen officiel (lm-evaluation-harness) |
 | `jaris/commun.py`, `jaris/examen.py` | l'entraînement à plusieurs (cœur seulement) et l'examen à 4 niveaux |
 | `jaris/mesure.py`, `jaris/deporte.py` | mesure le plus gros modèle que ta carte graphique peut entraîner ; l'optimiseur qui vit dans la RAM |
+| `jaris/grand.py`, `jaris/flux.py`, `jaris/vocabulaire.json` | l'entraînement du grand modèle, ses textes au fil de l'eau, son tokenizer |
 | `jaris/versions.py`, `versions/` | le carnet des versions, avec Jaris qui tourne dans la page (`versions/jaris.js`) |
 | `models/` | les versions entraînées et leurs notes |
 | `chat.py`, `web/` | la page de discussion |

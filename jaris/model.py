@@ -20,6 +20,7 @@ SIZES = {                                   # dim, couches, têtes, contexte    
     "moyen": (512, 12, 8, 1024),            # 47 millions : carte graphique de 6 à 8 Go
     "grand": (768, 12, 12, 1024),           # 98 millions : carte graphique de 10 à 12 Go
     "tres_grand": (1024, 16, 16, 1024),     # 219 millions : carte graphique de 16 à 24 Go
+    "milliard": (1664, 28, 26, 1024),       # 990 millions avec 32 768 jetons : voir jaris/grand.py et jaris/mesure.py
 }
 
 

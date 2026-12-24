@@ -39,6 +39,7 @@ FILES = {
 LEVELS = [("Français", ["grammaire", "vocabulaire"]), ("Compréhension", ["lecture", "suite"]),
           ("Savoir et raisonner", ["sciences", "culture"]), ("Code", ["programmes", "execution"])]
 PER_TEST, SEED = 100, 2026                  # figés : toutes les versions passent les mêmes questions
+PACK = 2048                                 # jetons dont on calcule les scores à la fois
 
 
 def rows(test):
@@ -149,15 +150,19 @@ def pieces(q):
 
 @torch.no_grad()
 def likely(model, pairs, device, budget):
-    """Pour chaque (début, suite) : à quel point le modèle s'attend à cette suite (somme des log-probabilités)."""
+    """Pour chaque (début, suite) : à quel point le modèle s'attend à cette suite (somme des log-probabilités).
+
+    Les scores de tout le vocabulaire ne sont calculés qu'aux jetons de la suite, par petits paquets :
+    avec un grand vocabulaire, les calculer partout ne tiendrait pas en mémoire.
+    """
     context, scores = model.config["context"], [0.] * len(pairs)
     todo = []
     for k, (start, end) in enumerate(pairs):
         end = end[-(context - 1):]
         ids = (start + end)[-context:]
-        todo.append((k, ids, len(end)))
+        todo.append((k, ids, min(len(end), len(ids) - 1)))      # le tout premier jeton n'est deviné par personne
     todo.sort(key=lambda t: len(t[1]))
-    at = 0
+    words, at = model.embed.weight, 0
     while at < len(todo):
         group = [todo[at]]
         while at + len(group) < len(todo) and (len(group) + 1) * len(todo[at + len(group)][1]) <= budget:
@@ -165,11 +170,15 @@ def likely(model, pairs, device, budget):
         at += len(group)
         width = len(group[-1][1])
         x = torch.tensor([ids + [tok.PAD] * (width - len(ids)) for _, ids, _ in group], device=device)
-        logp = model(x)[0].float().log_softmax(-1)
-        for row, (k, ids, n) in enumerate(group):
-            n = min(n, len(ids) - 1)                    # le tout premier jeton n'est deviné par personne
-            where = torch.arange(len(ids) - n, len(ids), device=device)
-            scores[k] = logp[row, where - 1, x[row, where]].sum().item()
+        state = model.read(x)
+        rows = torch.cat([torch.full((n,), r, device=device) for r, (_, _, n) in enumerate(group)])
+        cols = torch.cat([torch.arange(len(ids) - n, len(ids), device=device) for _, ids, n in group])
+        marks = torch.cat([(state[rows[i:i + PACK], cols[i:i + PACK] - 1] @ words.T).float().log_softmax(-1)
+                           .gather(1, x[rows[i:i + PACK], cols[i:i + PACK]][:, None])[:, 0] for i in range(0, len(rows), PACK)])
+        start = 0
+        for k, _, n in group:
+            scores[k] = marks[start:start + n].sum().item()
+            start += n
     return scores
 
 

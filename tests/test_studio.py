@@ -88,7 +88,7 @@ def test_only_the_page_can_drive(desk):
     try:
         assert "Entraînement de Jaris" in call("GET", "/")[1]
         state = json.loads(call("GET", "/api/etat")[1])
-        assert set(state) == {"pc", "corpus", "entrainement", "discussion", "maintenant"}
+        assert set(state) == {"pc", "corpus", "entrainement", "discussion", "maintenant", "grand"} and not state["grand"]
         assert call("POST", "/api/arreter", {}, Origin="https://site-louche.example")[0] == 403
         assert call("GET", "/api/etat", Host="site-louche.example")[0] == 403
         assert call("GET", "/../studio.py")[0] == 404 and call("POST", "/api/autre", {})[0] == 404
@@ -97,3 +97,32 @@ def test_only_the_page_can_drive(desk):
         assert call("POST", "/api/demarrer", dict(heures=2))[0] == 200 and "train" not in desk.jobs          # pas de corpus : rien n'est lancé
     finally:
         server.shutdown()
+
+
+def test_the_large_model_is_driven_by_sessions(desk, monkeypatch):
+    desk.grand, started = True, []
+    monkeypatch.setattr(desk, "launch", lambda name, args, log: started.append((name, args)))
+    assert desk.corpus()["pret"] and desk.state()["grand"] and desk.run()["etat"] == "aucun"       # pas de corpus à préparer
+    desk.start(12)
+    assert started[-1][0] == "train" and started[-1][1][:4] == ["-m", "jaris.grand", "--heures", "12"]
+    board("en cours", version="v7")                                               # une ancienne version ne compte pas ici
+    assert desk.run()["etat"] == "aucun"
+    desk.jobs["train"] = Job(None)
+    board("textes", version="commun", prevu_jetons=1000, jetons=0)
+    assert desk.run()["demarre"] and desk.run()["version"] == "commun"            # il va chercher ses premiers textes
+    board("en cours", version="commun", prevu_jetons=1000, jetons=10)
+    desk.stop()
+    assert (studio.MODELS / "commun.stop").exists()
+    (studio.MODELS / "commun.suite.pt").touch()
+    board("pause", version="commun", prevu_jetons=1000, jetons=400)               # la séance est finie, pas le plan
+    desk.jobs["train"] = Job(0)
+    assert desk.run()["etat"] == "arrêté" and desk.run()["reprenable"]
+    desk.start(6)                                                                 # reprendre = la même commande
+    assert started[-1][1][:4] == ["-m", "jaris.grand", "--heures", "6"] and str(studio.MODELS / "commun.pt") in started[-1][1]
+    long = dict(etat="pause", minutes=9, prevu=None, historique=[[i, 5.] for i in range(2000)], controles=[], prevu_jetons=1000, jetons=5)
+    (studio.MODELS / "commun.suivi.json").write_text(json.dumps(long), encoding="utf-8")
+    shown = desk.run()["historique"]
+    assert len(shown) <= 700 and shown[0][0] == 0 and shown[-1][0] > 1900          # toute la courbe, en moins fin
+    (studio.MODELS / "commun.pt").touch()
+    desk.talk(9000)
+    assert started[-1][0] == "chat" and started[-1][1][-2:] == ["--modele", str(studio.MODELS / "commun.pt")]
