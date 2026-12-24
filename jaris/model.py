@@ -91,6 +91,33 @@ class Jaris(nn.Module):
         scores = x @ self.embed.weight.T
         return (scores, memory, x) if state else (scores, memory)
 
+    def read(self, ids):
+        """ids [B,T] -> l'état interne à chaque jeton, sans calculer les scores des mots (pour l'entraînement)."""
+        turn = self.turn[:, :ids.shape[1]]
+        x = self.embed(ids)
+        for block in self.blocks:
+            if self.thrifty and self.training:
+                x = checkpoint(lambda x, block=block: block(x, turn)[0], x, use_reentrant=False)
+            else:
+                x = block(x, turn)[0]
+        return self.norm(x)
+
+    def words(self, x, targets, pieces=4):
+        """L'erreur sur le mot suivant, depuis l'état interne.
+
+        En mode économe, les scores de tout le vocabulaire sont calculés morceau par morceau : ils sont de loin
+        le plus gros tableau de l'entraînement, et ainsi ils ne tiennent jamais tous en mémoire à la fois.
+        """
+        def part(h, y):
+            return F.cross_entropy((h @ self.embed.weight.T).flatten(0, 1).float(), y.flatten(), reduction="sum")
+
+        if not (self.thrifty and self.training):
+            return part(x, targets) / targets.numel()
+        total = 0.
+        for h, y in zip(x.chunk(pieces, 1), targets.chunk(pieces, 1)):
+            total = total + checkpoint(lambda h, y=y: part(h, y), h, use_reentrant=False)
+        return total / targets.numel()
+
     def foresight(self, x):
         """L'erreur du world model : depuis l'état au jeton t, deviner l'état au jeton t + horizon.
 

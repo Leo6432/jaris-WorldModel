@@ -154,14 +154,25 @@ python -m jaris.mesure
 ```
 
 Ce test de quelques minutes essaie des modèles de 110 millions à 1 milliard de paramètres, avec
-trois façons d'entraîner, et s'arrête dès que la carte est pleine. Il n'a encore jamais tourné sur
-une vraie carte graphique : son résultat est justement ce qu'on cherche.
+quatre façons d'entraîner, et s'arrête dès que la carte (ou la mémoire du PC) est pleine.
 
 | Façon | Ce qu'elle change |
 |---|---|
 | classique | comme la version 2 |
 | econome | refait les calculs intermédiaires au lieu de les garder en mémoire (un peu plus lent) |
 | leger | économe, avec en plus l'optimiseur Adafactor, qui prend deux fois moins de place |
+| deporte | économe, avec l'optimiseur dans la mémoire du PC (RAM) et le modèle en demi-précision sur la carte (`jaris/deporte.py`) |
+
+Première mesure, sur une GeForce RTX 3070 de 8 Go sous Windows (environ 6 Go libres), avant
+l'ajout de la façon « deporte » et du calcul des scores par morceaux :
+
+| Façon | Plus gros modèle qui tient | Mémoire | Vitesse |
+|---|---|---|---|
+| classique | 237 millions | 5,9 Go | 9 238 jetons par seconde |
+| econome | 237 millions | 4,7 Go | 10 290 jetons par seconde |
+| leger | 438 millions | 5,0 Go | 5 095 jetons par seconde |
+
+La façon « deporte » n'a encore jamais tourné sur une vraie carte graphique.
 
 ## Les fichiers
 
@@ -176,7 +187,7 @@ une vraie carte graphique : son résultat est justement ce qu'on cherche.
 | `jaris/evaluate.py`, `jaris/controle.json` | la note, sur 600 exemples jamais vus |
 | `jaris/official.py` | l'examen officiel (lm-evaluation-harness) |
 | `jaris/commun.py`, `jaris/examen.py` | l'entraînement à plusieurs (cœur seulement) et l'examen à 4 niveaux |
-| `jaris/mesure.py` | mesure le plus gros modèle que ta carte graphique peut entraîner |
+| `jaris/mesure.py`, `jaris/deporte.py` | mesure le plus gros modèle que ta carte graphique peut entraîner ; l'optimiseur qui vit dans la RAM |
 | `jaris/versions.py`, `versions/` | le carnet des versions, avec Jaris qui tourne dans la page (`versions/jaris.js`) |
 | `models/` | les versions entraînées et leurs notes |
 | `chat.py`, `web/` | la page de discussion |

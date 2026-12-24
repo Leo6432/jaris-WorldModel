@@ -72,3 +72,92 @@ def test_planned_sizes_are_valid_and_grow():
     sizes = [mesure.count(d, l) for d, l, h in mesure.SHAPES]
     assert sizes == sorted(sizes) and 100e6 < sizes[0] < 130e6 and 950e6 < sizes[-1] < 1050e6
     assert all(d % h == 0 and (d // h) % 2 == 0 for d, l, h in mesure.SHAPES)
+
+
+def step_loss(model, x):
+    state = model.read(x[:, :-1])
+    return model.words(state, x[:, 1:]) + .2 * model.foresight(state)
+
+
+def test_reading_then_scoring_in_pieces_gives_the_same_corrections():
+    from jaris.model import Jaris
+    x = torch.randint(0, 50, (4, 17), generator=torch.Generator().manual_seed(1))
+    results = []
+    for thrifty, pieced in ((False, False), (False, True), (True, True)):
+        torch.manual_seed(0)
+        model = Jaris(50, 32, 3, 2, 24, horizon=4)
+        for b in model.blocks:
+            torch.nn.init.normal_(b.mix.weight, std=.05)
+            torch.nn.init.normal_(b.down.weight, std=.05)
+        model.thrifty = thrifty
+        if pieced:
+            loss = step_loss(model, x)
+        else:
+            scores, _, state = model(x[:, :-1], state=True)
+            loss = F.cross_entropy(scores.flatten(0, 1), x[:, 1:].flatten()) + .2 * model.foresight(state)
+        loss.backward()
+        results.append((loss.item(), {n: p.grad.clone() for n, p in model.named_parameters()}))
+    for loss, grads in results[1:]:
+        assert abs(loss - results[0][0]) < 1e-5
+        assert all(torch.allclose(grads[n], g, atol=1e-6) for n, g in results[0][1].items())
+
+
+def test_deported_optimizer_computes_the_same_as_adamw():
+    from jaris.deporte import Deported
+    from jaris.model import Jaris
+    models = []
+    for _ in range(2):
+        torch.manual_seed(0)
+        model = Jaris(50, 32, 2, 2, 24, horizon=4)
+        for b in model.blocks:                               # sans ça, certaines corrections valent exactement zéro au départ,
+            torch.nn.init.normal_(b.mix.weight, std=.05)     # et le moindre arrondi y change tout
+            torch.nn.init.normal_(b.down.weight, std=.05)
+        models.append(model)
+    usual, mine = models
+    reference = torch.optim.AdamW([dict(params=[p for p in usual.parameters() if p.ndim > 1], weight_decay=.1),
+                                   dict(params=[p for p in usual.parameters() if p.ndim <= 1], weight_decay=0)], lr=3e-3, betas=(.9, .95))
+    deported = Deported(mine, 3e-3)
+    gen = torch.Generator().manual_seed(2)
+    for i in range(6):
+        x = torch.randint(0, 50, (4, 17), generator=gen)
+        reference.zero_grad()
+        step_loss(usual, x).backward()
+        torch.nn.utils.clip_grad_norm_(usual.parameters(), 1.)
+        reference.step()
+        step_loss(mine, x).backward()
+        deported.step()
+    for (n, a), b in zip(usual.named_parameters(), mine.parameters()):
+        assert torch.allclose(a, b, atol=2e-6), n
+    assert all(p.grad is None for p in mine.parameters())
+
+
+def test_half_precision_model_trains_with_the_deported_optimizer():
+    import pytest
+    from jaris.deporte import Deported, half
+    from jaris.model import Jaris
+    torch.manual_seed(0)
+    model = half(Jaris(40, 32, 2, 2, 24, horizon=4), "cpu")
+    model.thrifty = True
+    assert model.embed.weight.dtype == torch.bfloat16 and model.turn.dtype == torch.float32
+    opt = Deported(model, 1e-2)
+    assert opt.exact[0].dtype == torch.float32
+    errors = []
+    try:
+        for i in range(40):
+            x = (torch.randint(0, 40, (8, 1)) + torch.arange(25)) % 40
+            loss = step_loss(model, x)
+            loss.backward()
+            opt.step()
+            errors.append(loss.item())
+    except RuntimeError as e:
+        if "not implemented" in str(e).lower() or "bfloat16" in str(e).lower():
+            pytest.skip(f"ce processeur ne calcule pas en bfloat16 : {e}")
+        raise
+    assert errors[-1] == errors[-1] and errors[-1] < errors[0] - .3
+
+
+def test_deported_method_checks_the_pc_memory_first():
+    r = mesure.attempt(1664, 28, 26, "deporte", "cpu", room=4 * mesure.GB)
+    assert not r["tient"] and "RAM" in r["pourquoi"]
+    memory = mesure.ram()
+    assert memory is None or 0 < memory[1] <= memory[0]
