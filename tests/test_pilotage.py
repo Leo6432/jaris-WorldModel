@@ -41,11 +41,14 @@ def board(home, etat, now, free=False, exams=10):
     (home / "journal.log").write_text("étape 4321  erreur 5.004\n<b>pas du HTML</b>\n", encoding="utf-8")
 
 
-def look(tmp_path, monkeypatch, etat, alive=True, question="", pick="24", free=False, exams=10, colab=None):
+def look(tmp_path, monkeypatch, etat, alive=True, question="", pick="24", free=False, exams=10, colab=None, relay=None, news=None):
     """Sert le tableau de bord sur un faux entraînement et renvoie ce que le navigateur y lit."""
     monkeypatch.setattr(studio, "GRAND", tmp_path)
     now = time.time()
-    desk = studio.Studio(True, colab)
+    desk = studio.Studio(True, colab, relay)
+    if news:
+        desk.far.update(news=news, baton=dict(jetons=1_600_000_000, avancement=.0808, machine="Colab", envoi=now - 600))
+        monkeypatch.setattr(studio, "machine", lambda: "PC")
     desk._pc = dict(carte="NVIDIA GeForce RTX 3070", memoire=8, taille="milliard", nvidia_sans_pytorch=False)
     desk.launched = []
     monkeypatch.setattr(desk, "launch", lambda name, args, log: desk.launched.append(args))
@@ -157,6 +160,26 @@ def test_between_two_rounds_on_a_lent_card_the_page_says_the_save_is_travelling(
     safe.mkdir()
     seen, _ = look(tmp_path, monkeypatch, "pause", colab=str(safe))
     assert seen["errors"] == [] and seen["pill"] == "Copie de la sauvegarde…" and seen["clock"] == "Copie de la sauvegarde…"
-    assert seen["session"].startswith("Entre deux tours | Elle passe entre ton Google Drive et cette machine")
+    assert seen["session"] == "Entre deux tours | Elle est copiée en lieu sûr, puis l’entraînement repart tout seul."
     assert seen["main"] == "Arrêter après la copie" and seen["pickers"] == 0 and (tmp_path / "commun.stop").exists()
     assert "Carte prêtée sauvegarde copiée dans Google Drive toutes les 2 heures" in seen["facts"]
+
+
+def test_from_the_pc_you_watch_the_lent_card_train(tmp_path, monkeypatch):
+    """Léo : « ou regarder avancer Google Colab ». Le PC ne s'entraîne pas : il montre les chiffres de l'autre machine, en direct."""
+    news = dict(modele="Jaris", etat="en cours", machine="Colab", maj=time.time() - 120, jetons=1_690_000_000, prevu_jetons=19_800_000_000, avancement=.0854,
+                parametres=990_510_976, vitesse=4156, erreur=5.4, reste=72_000,
+                examens=[dict(avancement=m / 1000, note=round(m / 6, 1), niveaux=[12.7, 9.3, 7.1, 4.4]) for m in range(10, 90, 10)])
+    seen, desk = look(tmp_path, monkeypatch, "arrêté", alive=False, relay="moi/modele", news=news)
+    assert seen["errors"] == [] and seen["pill"] == "Google Colab entraîne" and seen["percent"] == "8,54 %"
+    assert seen["session"].startswith("Google Colab entraîne en ce moment | Dernières nouvelles il y a 2 min.") and seen["clock"] == "En direct"
+    assert seen["tiles"][0].startswith("Vitesse de Google Colab 4 156 jetons / s") and "Encore 50 jours à ce rythme" in seen["plan"]
+    assert seen["score"] == "13,3 sur 100" and seen["charts"]["examplot"]["line"] == 8 and seen["here"] == ["5 à 6 Des mots qui vont ensemble, pas encore de phrases"]
+    assert seen["errempty"] == "La courbe de l’erreur se voit sur la machine qui entraîne." and "°C" in seen["tipKeys"]
+    assert "Machine qui entraîne Google Colab" in seen["facts"] and "Sauvegarde en ligne 8,08 %, envoyée il y a 10 min par Colab" in seen["facts"]
+    assert not seen["askable"] and seen["main"] == "" and seen["pickers"] == 0 and desk.launched == []      # rien à lancer ici tant que l'autre entraîne
+    paused, desk = look(tmp_path, monkeypatch, "arrêté", alive=False, relay="moi/modele", news=dict(news, etat="pause"))     # elle s'est arrêtée : le PC peut reprendre
+    assert paused["pill"] == "En pause" and paused["main"] == "Reprendre l’entraînement" and desk.launched[-1][:4] == ["-m", "jaris.colab", "--depot", "moi/modele"]
+    sending, _ = look(tmp_path, monkeypatch, "arrêté", relay="moi/modele")                        # le PC vient de s'arrêter : sa sauvegarde part en ligne
+    assert sending["pill"] == "Copie de la sauvegarde…" and sending["session"].startswith("Sauvegarde en route | Elle voyage entre ce PC et le dépôt en ligne")
+    assert sending["main"] == "" and "Sauvegarde en ligne pas encore envoyée" in sending["facts"]

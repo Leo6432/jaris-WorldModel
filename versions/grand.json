@@ -188,7 +188,8 @@
       "points": [
         "L'entraînement peut passer d'une carte prêtée par Google (Colab) au PC et revenir : la mémoire de l'optimiseur est rangée autrement, les poids au bout sont les mêmes.",
         "Sur la carte prêtée : le même tableau de bord, des tours de 2 heures, et chaque sauvegarde recopiée dans Google Drive.",
-        "Mesuré sur une carte L4 de 24 Go : 4 156 jetons par seconde (le PC : 2 974). Les deux ne peuvent pas entraîner le même modèle en même temps."
+        "Mesuré sur une carte L4 de 24 Go : 4 156 jetons par seconde (le PC : 2 974). Les deux ne peuvent pas entraîner le même modèle en même temps.",
+        "Le relais : la sauvegarde est gardée en ligne, dans un dépôt privé. Le PC et la carte prêtée se la passent tout seuls, et le PC peut regarder l'autre machine entraîner."
       ]
     }
   ],

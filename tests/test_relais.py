@@ -1,0 +1,187 @@
+"""Le relais (jaris/relais.py) : la sauvegarde gardée en ligne, que le PC et la carte prêtée se passent tout seuls."""
+import hashlib
+import json
+import shutil
+import time
+import types
+from pathlib import Path
+
+import huggingface_hub
+import pytest
+from huggingface_hub.utils import EntryNotFoundError
+
+from jaris import colab, relais
+
+
+class Hub:
+    """Un faux Hugging Face : un dépôt privé, ses envois d'un seul paquet, ses gros fichiers gardés tant qu'on ne fait pas le ménage."""
+
+    token = "jeton-d-essai"
+
+    def __init__(self, tmp_path):
+        self.root, self.files, self.heavy, self.light, self.commits, self.down, self.calls = tmp_path / "en-ligne", {}, {}, {}, 0, False, []
+
+    def whoami(self):
+        if self.down:
+            raise ConnectionError("pas d'Internet")
+        return dict(name="quelqu'un")
+
+    def create_repo(self, repo, repo_type, private, exist_ok):
+        assert private and repo_type == "model"
+
+    def create_commit(self, repo, repo_type, commit_message, operations):
+        if self.down:
+            raise ConnectionError("pas d'Internet")
+        new = dict(self.files)
+        for op in operations:                               # tout ou rien : rien n'est visible avant la fin
+            data = op.path_or_fileobj if isinstance(op.path_or_fileobj, bytes) else Path(op.path_or_fileobj).read_bytes()
+            oid = hashlib.sha256(data).hexdigest()
+            (self.light if op.path_in_repo == relais.BATON else self.heavy)[oid] = data      # le petit témoin n'est pas un « gros fichier »
+            new[op.path_in_repo] = oid
+        self.files, self.commits = new, self.commits + 1
+
+    def super_squash_history(self, repo, repo_type):
+        self.calls.append("squash")
+
+    def list_repo_tree(self, repo, repo_type, recursive):
+        return [types.SimpleNamespace(path=name, lfs=types.SimpleNamespace(sha256=oid) if name != relais.BATON else None) for name, oid in self.files.items()]
+
+    def list_lfs_files(self, repo, repo_type):
+        return [types.SimpleNamespace(file_oid=oid) for oid in self.heavy]
+
+    def permanently_delete_lfs_files(self, repo, files, rewrite_history, repo_type):
+        assert rewrite_history is False
+        for f in files:
+            del self.heavy[f.file_oid]
+
+    def repo_info(self, repo, repo_type):
+        return types.SimpleNamespace(sha=f"envoi-{self.commits}")
+
+    def download(self, repo, name, repo_type="model", revision=None, local_dir=None, token=None):
+        assert token == self.token and repo_type == "model"
+        if name not in self.files:
+            raise EntryNotFoundError(f"{name} absent")
+        target = Path(local_dir or self.root / "cache") / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes({**self.light, **self.heavy}[self.files[name]])
+        return str(target)
+
+
+@pytest.fixture
+def hub(tmp_path, monkeypatch):
+    far = Hub(tmp_path)
+    monkeypatch.setattr(huggingface_hub, "hf_hub_download", far.download)
+    return far
+
+
+def save(folder, tokens, mark, ahead=0):
+    """Une sauvegarde comme en écrit l'entraînement : `tokens` jetons sauvegardés, le suivi `ahead` jetons plus loin."""
+    (folder / "flux").mkdir(parents=True, exist_ok=True)
+    for name in ("commun.pt", "commun.suite.pt", "flux/flux.npz", "flux/controle.npy"):
+        (folder / name).write_text(f"{name} {mark}", encoding="utf-8")
+    (folder / "commun.suivi.json").write_text(json.dumps(dict(sauve=tokens, jetons=tokens + ahead, prevu_jetons=10_000, methode="deporte", etat="pause",
+                                                             avancement=(tokens + ahead) / 10_000)), encoding="utf-8")
+    return folder
+
+
+def test_a_save_goes_online_in_one_piece_and_comes_back_identical(tmp_path, hub):
+    relay = relais.Relay("moi/modele", hub, say=lambda line: None)
+    assert relay.missing() is None and relay.state() == {}                                    # rien en ligne pour l'instant
+    pc = save(tmp_path / "pc", 1000, "du PC", ahead=50)
+    sent = relay.send(pc, "PC")
+    baton = relay.state()
+    assert sent == sum((pc / n).stat().st_size for n in relais.FILES)
+    assert (baton["jetons"], baton["avancement"], baton["machine"], baton["methode"]) == (1000, .1, "PC", "deporte")       # les jetons SAUVEGARDÉS, pas ceux du suivi
+    assert set(baton["fichiers"]) == set(relais.FILES) and hub.commits == 1                    # tout dans le même envoi
+    other = tmp_path / "colab"
+    assert relay.fetch(other)["jetons"] == 1000
+    assert all((other / n).read_bytes() == (pc / n).read_bytes() for n in relais.FILES) and not (other / ".relais").exists()
+    assert relais.kept(other) == 1000 and relais.kept(tmp_path / "vide") == 0
+
+    save(other, 3000, "de Colab")
+    relay.send(other, "Colab")
+    assert relay.state()["machine"] == "Colab" and hub.calls == ["squash", "squash"]
+    assert len(hub.heavy) == len(relais.FILES)                                                 # le ménage : seule la dernière sauvegarde reste en ligne
+    relay.fetch(pc)
+    assert (pc / "commun.pt").read_text(encoding="utf-8") == "commun.pt de Colab"
+
+
+def test_a_cut_during_a_download_leaves_the_old_save_in_place(tmp_path, hub, monkeypatch):
+    relay = relais.Relay("moi/modele", hub, say=lambda line: None)
+    relay.send(save(tmp_path / "colab", 3000, "de Colab"), "Colab")
+    pc = save(tmp_path / "pc", 1000, "du PC")
+    real = hub.download
+
+    def cut(repo, name, **more):
+        if name == "commun.suite.pt":
+            raise ConnectionError("coupure")
+        return real(repo, name, **more)
+    monkeypatch.setattr(huggingface_hub, "hf_hub_download", cut)
+    with pytest.raises(ConnectionError):
+        relay.fetch(pc)
+    assert (pc / "commun.pt").read_text(encoding="utf-8") == "commun.pt du PC" and not (pc / ".relais").exists()      # ni mélange, ni restes
+
+
+def test_the_public_news_say_whether_the_other_machine_is_training():
+    now = 1_800_000_000
+    live = dict(etat="en cours", machine="Colab", maj=now - 600)
+    assert relais.busy("PC", live, now) == "Colab" and relais.busy("Colab", live, now) is None           # la même sorte de machine peut reprendre (machine coupée)
+    assert relais.busy("PC", dict(live, maj=now - 3600), now) is None                                   # plus de nouvelles depuis une heure : elle a été coupée
+    assert relais.busy("PC", dict(live, etat="arrêté"), now) is None and relais.busy("PC", dict(live, etat="pause"), now) is None
+    assert relais.busy("PC", None, now) is None and relais.busy("PC", dict(etat="en cours"), now) is None and relais.busy("PC", dict(live, maj="hier"), now) is None
+    assert relais.news("http://127.0.0.1:9/absent", wait=1) is None                                     # illisible : on ne sait pas, on ne bloque pas
+
+
+class Lent:
+    def __init__(self, tmp_path, hub, rounds, name):
+        self.local, self.rounds, self.said, self.commands, self.now, self.relay = tmp_path / name, list(rounds), [], [], 0., relais.Relay("moi/modele", hub, say=lambda line: None)
+
+    def launch(self, command):
+        self.commands.append(command)
+        return types.SimpleNamespace(wait=lambda: self.train(command))
+
+    def train(self, command):
+        what, tokens = self.rounds.pop(0), relais.kept(self.local) + 2000
+        save(self.local, tokens, f"à {tokens}")
+        if what == "arrêté":
+            seen = relais.board(self.local)
+            (self.local / "commun.suivi.json").write_text(json.dumps(dict(seen, etat="arrêté")), encoding="utf-8")
+        self.now += 7200
+        return 0
+
+    def run(self, *more, news=lambda: None, machine="PC", monkeypatch=None):
+        monkeypatch.setattr(colab, "machine", lambda: machine)
+        return colab.main(["--depot", "moi/modele", "--local", str(self.local), "--sans-mesure", *more], launch=self.launch, card=lambda: "carte",
+                          clock=lambda: self.now, say=self.said.append, store=self.relay, news=news)
+
+
+def test_the_pc_and_the_lent_card_hand_the_training_to_each_other(tmp_path, hub, monkeypatch):
+    """Léo : « je peux soit entraîner moi quand je peux pour économiser des crédits, ou regarder avancer Google Colab »."""
+    pc = Lent(tmp_path, hub, ["arrêté"], "pc")
+    assert pc.run("--tour", "100000", monkeypatch=monkeypatch) == 0                              # sur le PC : une séance, arrêtée au bouton, envoyée en ligne
+    assert len(pc.commands) == 1 and pc.relay.state()["jetons"] == 2000 and pc.relay.state()["machine"] == "PC"
+    assert "Une autre machine peut reprendre de là" in "\n".join(pc.said)
+    lent = Lent(tmp_path, hub, ["bien", "bien"], "colab")
+    assert lent.run("--heures", "4", machine="Colab", monkeypatch=monkeypatch) == 0              # la carte prêtée reprend là, deux tours
+    assert "Je reprends la sauvegarde gardée dans le dépôt en ligne" in "\n".join(lent.said) and lent.relay.state()["jetons"] == 6000
+    busy = lambda: dict(etat="en cours", machine="Colab", maj=time.time() - 120)
+    pc.rounds = ["jamais lancé"]
+    assert pc.run(news=busy, monkeypatch=monkeypatch) == 3 and "Colab entraîne en ce moment" in pc.said[-1] and pc.rounds == ["jamais lancé"]
+    pc.rounds = ["arrêté"]
+    assert pc.run(news=lambda: dict(etat="pause", machine="Colab", maj=time.time()), monkeypatch=monkeypatch) == 0      # Colab s'est arrêté : le PC reprend SA suite
+    assert relais.kept(pc.local) == 8000 and pc.relay.state()["jetons"] == 8000 and pc.relay.state()["machine"] == "PC"
+
+
+def test_without_internet_the_save_stays_on_the_machine_and_it_says_so(tmp_path, hub, monkeypatch):
+    pc = Lent(tmp_path, hub, ["arrêté"], "pc")
+    hub.down = True
+    assert pc.run(monkeypatch=monkeypatch) == 2 and "n'est pas connectée à Hugging Face" in pc.said[-1] and pc.rounds == ["arrêté"]
+    hub.down, real = False, hub.create_commit
+
+    def cut(*a, **k):
+        raise ConnectionError("coupure pendant l'envoi")
+    hub.create_commit = cut
+    assert pc.run(monkeypatch=monkeypatch) == 4                                                   # l'entraînement s'est fait, l'envoi non
+    assert "La sauvegarde reste sur cette machine" in "\n".join(pc.said) and relais.kept(pc.local) == 2000 and pc.relay.state() == {}
+    hub.create_commit, pc.rounds = real, ["arrêté"]
+    assert pc.run(monkeypatch=monkeypatch) == 0 and pc.relay.state()["jetons"] == 4000            # la fois suivante, tout part

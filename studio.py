@@ -9,8 +9,12 @@ Pour le grand modèle, c'est un tableau de bord (web/pilotage.html) : avancement
 mémoire de la machine, erreur, note à l'examen, et une question à poser au modèle pendant qu'il s'entraîne.
 Tout se passe sur ton ordinateur : la page ne parle qu'à ce programme.
 
-    python studio.py --colab       sur une carte prêtée par Google Colab : le même tableau de bord, et l'entraînement
-                                   tourne par tours, sa sauvegarde recopiée dans Google Drive (jaris/colab.py)
+    python studio.py --grand --relais     la sauvegarde est aussi gardée en ligne (dépôt privé Hugging Face) : elle
+                                   ne peut plus se perdre, et une carte prêtée peut reprendre là où le PC s'arrête
+
+    python studio.py --colab --relais     sur une carte prêtée par Google Colab : le même tableau de bord, l'entraînement
+                                   par tours (jaris/colab.py), sa sauvegarde envoyée en ligne (ou, sans --relais,
+                                   recopiée dans Google Drive)
 """
 import argparse
 import json
@@ -23,6 +27,8 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from jaris import relais
+from jaris.annonce import machine
 from jaris.colab import DRIVE
 from jaris.machine import Watch
 from jaris.prevision import forecast
@@ -34,6 +40,7 @@ TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".s
 SIZES = {"petit": "1,5 Go", "moyen": "3 Go", "grand": "5 Go"}          # corpus : ce qu'il faut télécharger
 LIVE = ("en cours", "sauvegarde", "textes", "refroidit", "recul")      # ce que dit un entraînement qui tourne
 PATIENCE = 180                                                         # secondes d'attente, au plus, pour une réponse du modèle
+LEVELS = ("Français", "Compréhension", "Savoir et raisonner", "Code")    # les quatre niveaux de l'examen, dans l'ordre de l'annonce
 
 
 def tail(path, lines=1):
@@ -49,9 +56,12 @@ def tail(path, lines=1):
 
 
 class Studio:
-    def __init__(self, grand=False, colab=None):
-        self.jobs, self.lock, self._pc, self.grand = {}, threading.Lock(), None, grand or bool(colab)
-        self.colab = colab                                    # sur une carte prêtée : le dossier sûr (Google Drive) où recopier la sauvegarde
+    def __init__(self, grand=False, colab=None, relay=None, away=False):
+        self.jobs, self.lock, self._pc, self.grand = {}, threading.Lock(), None, grand or bool(colab or relay or away)
+        self.colab = colab                                    # un dossier sûr (Google Drive) où recopier la sauvegarde
+        self.relay = relay                                    # ou le dépôt en ligne du relais (jaris/relais.py)
+        self.away = away or bool(colab)                       # sur une carte prêtée : tours de 2 heures, page vue à travers le relais de Colab
+        self.far = dict(news=None, baton={})                  # ce qu'on sait de l'autre machine et de la sauvegarde en ligne
         self.watch, self.asking = Watch(pace=self.pace), threading.Lock()
 
     def home(self):
@@ -95,7 +105,10 @@ class Studio:
     def run(self):
         """L'entraînement à montrer : le dernier commencé (en cours, arrêté ou fini)."""
         alive = self.alive("train")
-        crashed = not alive and "train" in self.jobs and self.jobs["train"].returncode != 0
+        crashed = not alive and "train" in self.jobs and self.jobs["train"].returncode not in (0, 3)     # 3 : refusé, une autre machine entraîne
+        other = relais.busy(machine(), self.far["news"]) if self.relay and not alive else None
+        if other:                                             # l'autre machine entraîne : on montre ses chiffres, en direct
+            return self.elsewhere(self.far["news"])
         boards = sorted((p for p in MODELS.glob("v*.suivi.json") if p.name.split(".")[0][1:].isdigit()),
                         key=lambda p: int(p.name.split(".")[0][1:]))
         if self.grand:                                        # sur une machine prêtée toute neuve : la sauvegarde qui attend dans le dossier sûr
@@ -110,7 +123,7 @@ class Studio:
         run["historique"] = history[-600:] if not self.grand else history[::max(1, len(history) // 600)]      # grand modèle : toute la courbe
         if crashed:
             run["etat"], run["journal"] = "erreur", tail(self.home() / "journal.log", 14)
-        elif self.colab and alive and run["etat"] in ("pause", "arrêté", "fini"):     # entre deux tours : la sauvegarde part dans le dossier sûr
+        elif (self.colab or self.relay) and alive and run["etat"] in ("pause", "arrêté", "fini"):     # la sauvegarde voyage (dossier sûr ou dépôt en ligne)
             run["etat"] = "copie"
         elif not alive and run["etat"] in LIVE:               # le programme a été coupé sans prévenir
             run["etat"] = "arrêté" if run["reprenable"] else "aucun"
@@ -119,6 +132,30 @@ class Studio:
         elif run["etat"] == "pause":                          # grand modèle : la séance est finie, pas le plan
             run["etat"] = "arrêté"
         return run
+
+    def elsewhere(self, news):
+        """Ce que l'autre machine dit d'elle dans l'annonce publique, mis sous la forme d'un suivi, pour le montrer tel quel."""
+        planned = max(1, int(news.get("prevu_jetons") or 1))
+        exams = [dict(jetons=round(float(e["avancement"]) * planned), note=e["note"], niveaux=dict(zip(LEVELS, e["niveaux"])))
+                 for e in news.get("examens") or [] if isinstance(e, dict) and "note" in e and len(e.get("niveaux") or []) == len(LEVELS)]
+        return dict(etat="ailleurs", machine=news.get("machine"), jetons=news.get("jetons"), prevu_jetons=planned, avancement=news.get("avancement"),
+                    parametres=news.get("parametres"), vitesse=news.get("vitesse"), erreur=news.get("erreur"), reste=news.get("reste"), maj=news.get("maj"),
+                    examens=exams, historique=[], controles=[], version="commun", reprenable=False)
+
+    def hear(self, relay=None):
+        """Un coup d'oreille : l'annonce publique (qui entraîne ?) et le témoin de la sauvegarde en ligne. Ne lève jamais."""
+        try:
+            self.far["news"] = relais.news() or self.far["news"]
+            self.far["baton"] = (relay or relais.Relay(self.relay, say=lambda line: None)).state() or self.far["baton"]
+        except Exception:                                     # pas d'Internet : on garde ce qu'on savait
+            pass
+
+    def listen(self, every=60):
+        def loop():
+            while True:
+                self.hear()
+                time.sleep(every)
+        threading.Thread(target=loop, daemon=True).start()
 
     def pace(self):
         """La vitesse de l'entraînement (jetons par seconde) à noter avec chaque relevé de la machine ; None s'il ne tourne pas."""
@@ -136,7 +173,8 @@ class Studio:
         if self.grand:                                        # le tableau de bord : la machine maintenant, et sa dernière heure
             run = seen["entrainement"]
             seen.update(machine=self.watch.now, mesures=list(self.watch.past), journal=tail(GRAND / "journal.log", 14),
-                        tourne=self.alive("train"), prevision=forecast(run.get("examens"), run.get("prevu_jetons")), pret=bool(self.colab))
+                        tourne=self.alive("train"), prevision=forecast(run.get("examens"), run.get("prevu_jetons")), pret=self.away,
+                        relais=dict(en_ligne=self.far["baton"]) if self.relay else None)
         return seen
 
     def ask(self, text, patience=PATIENCE, sleep=time.sleep):
@@ -173,9 +211,11 @@ class Studio:
     def start(self, hours, power=1.):
         """Démarre un entraînement, ou reprend celui qui a été arrêté."""
         run = self.run()
-        if self.colab:                                        # carte prêtée : par tours, la sauvegarde recopiée dans le dossier sûr
+        if self.colab or self.relay:                          # la sauvegarde part en lieu sûr : après chaque tour (carte prêtée) ou à l'arrêt (PC)
+            where = ["--depot", self.relay] if self.relay else ["--drive", str(self.colab)]
+            rounds = [] if self.away else ["--tour", "100000"]
             limit = ["--heures", str(hours)] if hours is not None else []
-            return self.launch("train", ["-m", "jaris.colab", "--drive", str(self.colab), "--local", str(GRAND), *limit, "--puissance", str(power)],
+            return self.launch("train", ["-m", "jaris.colab", *where, "--local", str(GRAND), *rounds, *limit, "--puissance", str(power)],
                                GRAND / "journal.log")
         if self.grand:                                        # il reprend tout seul là où il s'était arrêté
             limit = ["--heures", str(hours)] if hours is not None else []       # séance libre : sans durée, jusqu'à ce qu'on l'arrête
@@ -229,7 +269,7 @@ def make_handler(studio, port):
 
         def allowed(self):
             """Seule cette page peut piloter l'entraînement, pas un autre site ouvert dans le navigateur."""
-            if studio.colab:                                  # sur Colab, la page passe par le relais de Google, réservé au compte
+            if studio.away:                                   # sur Colab, la page passe par le relais de Google, réservé au compte
                 return True                                   # qui a ouvert la machine : son adresse n'est pas « localhost »
             hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
             origin = self.headers.get("Origin")
@@ -280,11 +320,15 @@ def main():
     ap.add_argument("--grand", action="store_true", help="piloter le grand modèle (jaris/grand.py) au lieu de la version 2")
     ap.add_argument("--colab", nargs="?", const=DRIVE, metavar="DOSSIER", help="sur une carte prêtée (Google Colab) : le grand modèle, par tours, "
                     "sa sauvegarde recopiée dans ce dossier (par défaut : JarisModele dans Google Drive)")
+    ap.add_argument("--relais", nargs="?", const=relais.REPO, metavar="DÉPÔT", help="garder aussi la sauvegarde en ligne (dépôt privé Hugging Face) : "
+                    "elle ne peut plus se perdre, et l'entraînement passe tout seul du PC à une carte prêtée et retour")
     a = ap.parse_args()
-    a.grand, a.sans_navigateur = a.grand or bool(a.colab), a.sans_navigateur or bool(a.colab)
-    studio = Studio(a.grand, a.colab)
+    a.grand, a.sans_navigateur = a.grand or bool(a.colab or a.relais), a.sans_navigateur or bool(a.colab)
+    studio = Studio(a.grand, None if a.relais else a.colab, a.relais, away=bool(a.colab))
     if a.grand:
         studio.watch.start()                                  # relève la machine toutes les 5 secondes, pour les courbes
+    if a.relais:
+        studio.listen()                                       # écoute l'autre machine et la sauvegarde en ligne, une fois par minute
     server = ThreadingHTTPServer(("127.0.0.1", a.port), make_handler(studio, a.port))
     print(f"Poste de pilotage : http://localhost:{a.port}   (Ctrl+C pour tout arrêter proprement)")
     if not a.sans_navigateur:

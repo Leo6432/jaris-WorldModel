@@ -4,11 +4,15 @@
                                    (il n'est jamais affiché) et envoie l'état actuel, pour vérifier que ça marche
 
 Ensuite, pendant l'entraînement (jaris/grand.py), le fichier est renvoyé tout seul, au plus toutes les 10 minutes.
-Il ne contient que des nombres : l'avancement sur 100, la taille du modèle et ses notes à l'examen à 4 niveaux.
+Il ne contient que des nombres (l'avancement sur 100, la taille du modèle, sa vitesse, son erreur, ses notes à l'examen
+à 4 niveaux), son état et la sorte de machine qui l'entraîne (« PC » ou « Colab »). Ce dernier point sert au relais
+(jaris/relais.py) : une autre machine sait ainsi qu'il ne faut pas entraîner en même temps.
 Un envoi qui échoue (pas d'Internet, pas de jeton) ne gêne jamais l'entraînement.
 """
 import io
 import json
+import math
+import os
 import sys
 import threading
 import time
@@ -21,6 +25,11 @@ FILE = "suivi.json"
 EVERY = 600                                     # secondes entre deux envois, au plus
 SHOWN = 200                                     # examens gardés pour la courbe, bien répartis
 LEVELS = ("Français", "Compréhension", "Savoir et raisonner", "Code")
+
+
+def machine():
+    """La sorte de machine qui entraîne : « Colab » sur une carte prêtée par Google, « PC » sinon (ou ce que dit JARIS_MACHINE)."""
+    return os.environ.get("JARIS_MACHINE") or ("Colab" if "COLAB_RELEASE_TAG" in os.environ or os.path.isdir("/content") else "PC")
 
 
 def spread(items, limit):
@@ -42,8 +51,13 @@ def summary(board, now=None):
             exams.append(dict(avancement=round(min(1., max(0, int(e.get("jetons") or 0)) / planned), 6), note=round(float(e["note"]), 1), niveaux=levels))
         except (KeyError, TypeError, ValueError):
             continue
+    def number(key):
+        value = board.get(key)
+        return round(float(value), 4) if isinstance(value, (int, float)) and math.isfinite(value) else None
     return dict(modele="Jaris", parametres=int(board.get("parametres") or 0), avancement=round(min(1., tokens / planned), 6),
-                jetons=tokens, prevu_jetons=planned, maj=round(now or time.time()), examens=spread(exams, SHOWN))
+                jetons=tokens, prevu_jetons=planned, maj=round(now or time.time()), examens=spread(exams, SHOWN),
+                etat=str(board.get("etat") or "")[:20], machine=str(board.get("machine") or "")[:20],
+                vitesse=number("vitesse"), erreur=number("erreur"), reste=number("reste"))
 
 
 class Announcer:
@@ -77,7 +91,10 @@ class Announcer:
         thread = threading.Thread(target=self.send, args=(json.loads(json.dumps(board)),), daemon=True)      # une copie : le suivi continue de changer
         thread.start()
         if wait:
-            thread.join(wait)
+            try:
+                thread.join(wait)
+            except KeyboardInterrupt:                       # on n'attend plus, c'est tout : l'envoi finit ou non, sans rien casser
+                pass
         return thread
 
 

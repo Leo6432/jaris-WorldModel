@@ -9,7 +9,7 @@ const [url, question, pick = '24'] = process.argv.slice(2);
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
     page.on('pageerror', e => out.errors.push(String(e)));
     await page.goto(url);
-    await page.waitForFunction(() => document.querySelector('#percent')?.textContent.includes('%') && document.querySelector('#errplot svg'));
+    await page.waitForFunction(() => document.querySelector('#percent')?.textContent.includes('%') && document.querySelector('#errplot svg, #errplot .empty'));
     const text = sel => page.locator(sel).first().innerText();
     const clean = s => s.replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim();
     out.pill = clean(await text('#pill')); out.percent = clean(await text('#percent')); out.plan = clean(await text('#plan1')) + ' | ' + clean(await text('#plan2'));
@@ -23,15 +23,16 @@ const [url, question, pick = '24'] = process.argv.slice(2);
     out.charts = {};
     for (const id of ['errplot', 'examplot', 'tempplot']) out.charts[id] = await page.locator(`#${id}`).evaluate(e => ({ line: (e.querySelector('.ln')?.getAttribute('d') || '').split('L').length, dots: e.querySelectorAll('.d2').length, ref: !!e.querySelector('.ref'), end: e.querySelector('text.end')?.textContent }));
     // le survol : la bulle dit la valeur à cet endroit, et les flèches du clavier font pareil
-    const box = await page.locator('#errplot svg').boundingBox();
-    await page.mouse.move(box.x + box.width * .5, box.y + box.height * .5);
-    out.tip = clean(await text('#errplot .tip'));
-    await page.mouse.move(5, 5);
-    out.tipGone = await page.locator('#errplot .tip').isHidden();
+    if (await page.locator('#errplot svg').count()) {
+      const box = await page.locator('#errplot svg').boundingBox();
+      await page.mouse.move(box.x + box.width * .5, box.y + box.height * .5);
+      out.tip = clean(await text('#errplot .tip'));
+      await page.mouse.move(5, 5);
+      out.tipGone = await page.locator('#errplot .tip').isHidden();
+    } else out.errempty = clean(await text('#errplot .empty'));
     await page.locator('#tempplot svg').focus(); await page.keyboard.press('ArrowLeft');
     out.tipKeys = clean(await text('#tempplot .tip'));
-    await page.locator('#errtable summary').click();
-    out.table = await page.locator('#errtable tr').count();
+    if (await page.locator('#errtable summary').isVisible()) { await page.locator('#errtable summary').click(); out.table = await page.locator('#errtable tr').count(); }
     // une question pendant l'entraînement
     out.askable = await page.locator('#askform').isVisible();
     if (out.askable && question) {
@@ -40,9 +41,9 @@ const [url, question, pick = '24'] = process.argv.slice(2);
       out.answer = clean(await text('#asked')) + ' -> ' + clean(await text('#said'));
     }
     // les boutons
-    out.main = clean(await text('#main')); out.pickers = await page.locator('#hours button').count();
+    out.main = (await page.locator('#main').isVisible()) ? clean(await text('#main')) : ''; out.pickers = await page.locator('#hours button').count();
     if (out.pickers) { out.durations = await page.locator('#hours button').allInnerTexts(); await page.click(`#hours button[data-v="${pick}"]`); await page.click('#power button[data-v="0.5"]'); out.hint = clean(await text('#hourslabel')); }
-    await page.click('#main'); await page.waitForTimeout(400);
+    if (out.main) { await page.click('#main'); await page.waitForTimeout(400); }
     out.overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
     await page.setViewportSize({ width: 400, height: 800 }); await page.waitForTimeout(1300);
     out.narrow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);

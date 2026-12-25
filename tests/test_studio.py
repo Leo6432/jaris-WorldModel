@@ -204,7 +204,7 @@ def test_on_a_lent_card_the_same_dashboard_drives_rounds_saved_in_a_safe_folder(
     """Léo, sur une carte prêtée par Google Colab : « je pourrais avoir l'écran que j'avais sur mon PC ? »"""
     safe = tmp_path / "drive" / "JarisModele"
     safe.mkdir(parents=True)
-    desk.grand, desk.colab, started = True, str(safe), []
+    desk.grand, desk.colab, desk.away, started = True, str(safe), True, []
     monkeypatch.setattr(studio, "GRAND", studio.MODELS)
     monkeypatch.setattr(desk, "launch", lambda name, args, log: started.append((name, args, log)))
     assert desk.run()["etat"] == "aucun" and desk.state()["pret"]
@@ -229,11 +229,45 @@ def test_on_a_lent_card_the_same_dashboard_drives_rounds_saved_in_a_safe_folder(
     server.RequestHandlerClass = studio.make_handler(desk, server.server_port)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
-        def call(colab):
-            desk.colab = colab
+        def call(away):
+            desk.away = away
             c = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=10)
             c.request("GET", "/api/etat", headers=dict(Host="abc-8090-colab.googleusercontent.com", Origin="https://abc-8090-colab.googleusercontent.com"))
             return c.getresponse().status
-        assert call(str(safe)) == 200 and call(None) == 403                                   # le relais de Colab n'est accepté que dans ce mode
+        assert call(True) == 200 and call(False) == 403                                       # le relais de Colab n'est accepté que dans ce mode
     finally:
         server.shutdown()
+
+
+def test_with_the_relay_the_pc_sends_its_save_online_and_watches_the_other_machine(desk, monkeypatch):
+    """Léo : « je peux soit entraîner moi quand je peux, ou regarder avancer Google Colab », et « que le modèle soit sur Hugging Face pour ne pas le perdre »."""
+    desk.grand, desk.relay, started = True, "moi/modele", []
+    monkeypatch.setattr(studio, "GRAND", studio.MODELS)
+    monkeypatch.setattr(studio, "machine", lambda: "PC")
+    monkeypatch.setattr(desk, "launch", lambda name, args, log: started.append(args))
+    desk.start(None, 1.)                                                          # sur le PC : une seule séance, envoyée en ligne à l'arrêt
+    assert started[-1] == ["-m", "jaris.colab", "--depot", "moi/modele", "--local", str(studio.GRAND), "--tour", "100000", "--puissance", "1.0"]
+    desk.away = True
+    desk.start(4)                                                                 # sur la carte prêtée : des tours de 2 heures
+    assert started[-1] == ["-m", "jaris.colab", "--depot", "moi/modele", "--local", str(studio.GRAND), "--heures", "4", "--puissance", "1.0"]
+    desk.away = False
+    board("arrêté", "commun", jetons=5, prevu_jetons=10)
+    desk.jobs["train"] = Job(None)
+    assert desk.run()["etat"] == "copie"                                          # il tourne sans entraîner : la sauvegarde part en ligne
+    desk.jobs["train"] = Job(3)                                                   # refusé parce que l'autre machine entraîne : ce n'est pas une erreur
+    assert desk.run()["etat"] == "arrêté"
+
+    news = dict(modele="Jaris", etat="en cours", machine="Colab", maj=time.time() - 120, jetons=1_690_000_000, prevu_jetons=19_800_000_000, avancement=.0854,
+                parametres=990, vitesse=4156, erreur=5.1, reste=72_000, examens=[dict(avancement=.05, note=7.5, niveaux=[10, 8, 7, 5]), dict(note="abîmé")])
+    monkeypatch.setattr(studio.relais, "news", lambda: news)
+    desk.hear(relay=type("R", (), dict(state=lambda self: dict(jetons=1_600_000_000, avancement=.08, machine="Colab", envoi=1)))())
+    far = desk.run()
+    assert (far["etat"], far["machine"], far["vitesse"], far["avancement"]) == ("ailleurs", "Colab", 4156, .0854)       # ses chiffres, en direct
+    assert far["examens"] == [dict(jetons=990_000_000, note=7.5, niveaux={"Français": 10, "Compréhension": 8, "Savoir et raisonner": 7, "Code": 5})]
+    state = desk.state()
+    assert state["relais"]["en_ligne"]["machine"] == "Colab" and not state["tourne"] and not state["pret"]
+    news["etat"] = "pause"                                                        # elle s'est arrêtée : le PC retrouve son propre suivi, et peut reprendre
+    assert desk.run()["etat"] == "arrêté" and desk.run()["jetons"] == 5
+    monkeypatch.setattr(studio.relais, "news", lambda: (_ for _ in ()).throw(OSError("pas d'Internet")))
+    desk.hear()                                                                   # sans Internet : on garde ce qu'on savait, sans planter
+    assert desk.far["news"] is news

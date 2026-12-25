@@ -17,6 +17,7 @@ import gc
 import json
 import math
 import os
+import signal
 import subprocess
 import time
 from pathlib import Path
@@ -25,7 +26,7 @@ import numpy as np
 import torch
 
 from . import examen, tokenizer as tok
-from .annonce import Announcer
+from .annonce import Announcer, machine
 from .deporte import RAM_PER_PARAMETER, Deported, half
 from .flux import Flux
 from .mesure import GB, METHODS, ram
@@ -118,6 +119,17 @@ def adam(opt, memory, model):
     state["state"] = {where[id(p)]: dict(step=torch.tensor(float(memory["pas"])), exp_avg=slow, exp_avg_sq=wide)
                       for p, slow, wide in zip(model.parameters(), memory["lent"], memory["large"])}
     return state
+
+
+def deaf(back=None):
+    """Rend le programme sourd à Ctrl+C (et renvoie ce qu'il faisait avant), ou lui rend l'ouïe avec `back`.
+
+    Vu chez Léo : un second Ctrl+C pendant la toute fin de l'arrêt faisait planter le programme juste après sa sauvegarde.
+    """
+    try:
+        return signal.signal(signal.SIGINT, back if back is not None else signal.SIG_IGN)
+    except (ValueError, OSError):                           # hors du fil principal : Ctrl+C n'y arrive pas de toute façon
+        return None
 
 
 def save_file(thing, path):
@@ -471,12 +483,14 @@ def session(a, net, streak, until):
                        minutes=round(minutes(), 2), etapes=step, **more), suite)
         flux.save()
         saves += 1
+        seen_by["sauve"] = tokens                           # jetons lus à la dernière sauvegarde (le suivi, lui, continue d'avancer)
 
     log, last, pause = [], time.time(), a.examen * 60
     saved = time.time() - max(0, a.sauver * 60 - 600)        # première sauvegarde après 10 minutes, puis à l'intervalle choisi
     calm = Calm(a.puissance, a.chaleur if fast else 0, lambda line: print(line, flush=True), stop.exists,
                 state=lambda hot: report("refroidit" if hot else "en cours", temperature=calm.last))
     seen_by["chaleur"] = calm.limit                         # la température où l'entraînement fait une pause (0 : jamais)
+    seen_by["machine"] = machine()                        # « PC » ou « Colab » : qui entraîne en ce moment (pour le relais)
     examined = time.time() - pause + 60              # premier examen après une minute d'entraînement
     end = "fini"
     try:
@@ -551,17 +565,22 @@ def session(a, net, streak, until):
               + (f", {torch.cuda.max_memory_allocated() / GB:.1f} Go utilisés au plus" if fast and not broken(e) else "")
               + (f". Mémoire du PC libre : {free[1] / GB:.0f} Go" if free else "") + ". La dernière sauvegarde est intacte.", flush=True)
         raise
-    report("sauvegarde")
+    before = deaf()                                         # un second Ctrl+C ne doit ni couper la sauvegarde de fin, ni planter après elle
     try:
-        save()
-    except Backward as e:                                   # la séance se termine : on ne repart pas, on garde seulement la bonne sauvegarde
-        print(f"{e} Ce dernier travail n'est pas gardé : la dernière sauvegarde reste intacte.", flush=True)
+        report("sauvegarde")
+        try:
+            save()
+        except Backward as e:                               # la séance se termine : on ne repart pas, on garde seulement la bonne sauvegarde
+            print(f"{e} Ce dernier travail n'est pas gardé : la dernière sauvegarde reste intacte.", flush=True)
+            report(end)
+            return
+        flux.close()
         report(end)
-        return
-    flux.close()
-    report(end)
-    print(f"Sauvegardé dans {out} : {step} étapes, {tokens / 1e6:.1f} millions de jetons lus "
-          f"({100 * tokens / planned:.3f} % du plan).", flush=True)
+        print(f"Sauvegardé dans {out} : {step} étapes, {tokens / 1e6:.1f} millions de jetons lus "
+              f"({100 * tokens / planned:.3f} % du plan).", flush=True)
+    finally:
+        if before is not None:
+            deaf(before)
 
 
 def main():

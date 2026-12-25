@@ -24,7 +24,10 @@ class FakeHub:
 def test_only_numbers_go_public():
     s = annonce.summary(BOARD, now=1_800_000_000)
     assert s == dict(modele="Jaris", parametres=990_000_000, avancement=.1, jetons=1_980_000_000, prevu_jetons=19_800_000_000, maj=1_800_000_000,
-                     examens=[dict(avancement=.05, note=21.4, niveaux=[30.0, 20.3, 25.0, 10.0]), dict(avancement=.1, note=24.0, niveaux=[34.0, 0.0, 0.0, 12.0])])
+                     examens=[dict(avancement=.05, note=21.4, niveaux=[30.0, 20.3, 25.0, 10.0]), dict(avancement=.1, note=24.0, niveaux=[34.0, 0.0, 0.0, 12.0])],
+                     etat="en cours", machine="", vitesse=None, erreur=None, reste=None)
+    live = annonce.summary(dict(BOARD, machine="Colab", vitesse=4156, erreur=5.12345678, reste=float("inf")))
+    assert (live["machine"], live["vitesse"], live["erreur"], live["reste"]) == ("Colab", 4156.0, 5.1235, None)       # qui entraîne, pour le relais
     text = json.dumps(s)
     assert "quelquun" not in text and "RTX" not in text and "Bonjour" not in text          # ni dossier, ni matériel, ni phrase du modèle
     assert annonce.summary({})["avancement"] == 0 and annonce.summary({})["examens"] == []  # avant tout entraînement

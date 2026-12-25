@@ -1,0 +1,137 @@
+"""Le relais : la sauvegarde du grand modèle gardée en ligne, pour que l'entraînement passe tout seul d'un PC à une
+carte prêtée (Google Colab) et retour, sans rien recopier à la main.
+
+La sauvegarde vit dans un dépôt PRIVÉ sur Hugging Face. Chaque envoi est un seul paquet : soit toute la nouvelle
+sauvegarde est en ligne, soit l'ancienne y est encore, jamais un mélange. Une seule machine entraîne à la fois : avant
+de commencer, chacune lit le petit fichier public de l'annonce (jaris/annonce.py) pour savoir si l'autre entraîne.
+
+Il faut être connecté à Hugging Face sur chaque machine (python -m jaris.annonce sur le PC ; le secret HF_TOKEN sur Colab).
+"""
+import json
+import os
+import shutil
+import time
+import urllib.request
+from pathlib import Path
+
+from .annonce import FILE as NEWS, REPO as PUBLIC
+
+REPO = "Jaris53/jaris-commun-modele"                        # le dépôt privé où vit la sauvegarde
+BATON = "relais.json"                                       # le témoin : ce que contient la sauvegarde en ligne, et qui l'a envoyée
+SAVE = ("commun.pt", "commun.suite.pt")                     # les deux fichiers sans lesquels on ne peut pas reprendre
+FILES = SAVE + ("commun.suivi.json", "flux/flux.npz", "flux/controle.npy")
+LIVE = ("textes", "en cours", "sauvegarde", "refroidit", "recul")      # ce que dit une machine qui entraîne
+ALIVE = 30 * 60                                             # secondes sans nouvelles : la machine a sans doute été coupée
+
+
+def board(folder):
+    try:
+        return json.loads((Path(folder) / "commun.suivi.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def kept(folder):
+    """Les jetons lus à la dernière SAUVEGARDE de ce dossier (le suivi, lui, peut être en avance après un plantage). 0 sans sauvegarde."""
+    if not all((Path(folder) / name).is_file() for name in SAVE):
+        return 0
+    seen = board(folder)
+    return int(seen.get("sauve") or seen.get("jetons") or 0)
+
+
+def news(url=f"https://huggingface.co/datasets/{PUBLIC}/resolve/main/{NEWS}", wait=10):
+    """Le fichier public de l'annonce : où en est le modèle, et quelle machine l'entraîne. None si on ne peut pas le lire."""
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"Accept": "application/json"}), timeout=wait) as reply:
+            seen = json.loads(reply.read(200_000).decode("utf-8"))
+        return seen if isinstance(seen, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def busy(me, seen, now=None):
+    """Le nom de l'AUTRE machine si elle entraîne en ce moment (d'après l'annonce publique), sinon None."""
+    if not seen or seen.get("etat") not in LIVE or not seen.get("machine") or seen["machine"] == me:
+        return None
+    try:
+        fresh = (now or time.time()) - float(seen["maj"]) < ALIVE
+    except (KeyError, TypeError, ValueError):
+        return None
+    return seen["machine"] if fresh else None
+
+
+class Relay:
+    """La sauvegarde en ligne. Même usage qu'un dossier sûr : state(), fetch(dossier), send(dossier, machine)."""
+
+    def __init__(self, repo=REPO, api=None, say=print):
+        self.repo, self.api, self.say, self.name = repo, api, say, f"le dépôt en ligne {repo}"
+
+    def hub(self):
+        if self.api is None:
+            from huggingface_hub import HfApi
+            self.api = HfApi()
+        return self.api
+
+    def missing(self):
+        """Pourquoi le relais ne peut pas servir sur cette machine (une phrase), ou None si tout va bien."""
+        try:
+            self.hub().whoami()
+        except Exception as e:
+            return (f"Cette machine n'est pas connectée à Hugging Face ({type(e).__name__}). Sur le PC : python -m jaris.annonce. "
+                    "Sur Colab : ajoute ton jeton dans les secrets, sous le nom HF_TOKEN.")
+        return None
+
+    def state(self):
+        """Le témoin de la sauvegarde en ligne ({} s'il n'y en a pas encore)."""
+        from huggingface_hub import hf_hub_download
+        from huggingface_hub.utils import EntryNotFoundError, RepositoryNotFoundError
+        try:
+            path = hf_hub_download(self.repo, BATON, repo_type="model", token=getattr(self.hub(), "token", None))
+            return json.loads(Path(path).read_text(encoding="utf-8"))
+        except (EntryNotFoundError, RepositoryNotFoundError):
+            return {}
+
+    def send(self, local, who):
+        """Envoie la sauvegarde de ce dossier, en un seul paquet, puis fait le ménage des anciennes. Renvoie les octets envoyés."""
+        from huggingface_hub import CommitOperationAdd
+        api, local, seen = self.hub(), Path(local), board(local)
+        files = {name: (local / name).stat().st_size for name in FILES if (local / name).is_file()}
+        tokens, planned = kept(local), max(1, int(seen.get("prevu_jetons") or 1))
+        baton = dict(jetons=tokens, avancement=round(min(1., tokens / planned), 6), prevu_jetons=planned, machine=who, envoi=round(time.time()),
+                     methode=seen.get("methode"), fichiers=files)
+        api.create_repo(self.repo, repo_type="model", private=True, exist_ok=True)
+        api.create_commit(self.repo, repo_type="model", commit_message=f"sauvegarde à {baton['avancement']:.4%} ({who})",
+                          operations=[CommitOperationAdd(name, str(local / name)) for name in files]
+                          + [CommitOperationAdd(BATON, json.dumps(baton, ensure_ascii=False).encode("utf-8"))])
+        self.tidy()
+        return sum(files.values())
+
+    def tidy(self):
+        """Ne garde en ligne que la dernière sauvegarde : sans ce ménage, 12 Go de plus resteraient à chaque envoi."""
+        api = self.hub()
+        try:
+            api.super_squash_history(self.repo, repo_type="model")
+            wanted = {f.lfs.sha256 for f in api.list_repo_tree(self.repo, repo_type="model", recursive=True) if getattr(f, "lfs", None)}
+            old = [f for f in api.list_lfs_files(self.repo, repo_type="model") if f.file_oid not in wanted]
+            if old:
+                api.permanently_delete_lfs_files(self.repo, old, rewrite_history=False, repo_type="model")
+        except Exception as e:                              # le ménage peut attendre : la sauvegarde, elle, est bien envoyée
+            self.say(f"      ménage en ligne remis à plus tard ({type(e).__name__})")
+
+    def fetch(self, local):
+        """Télécharge la sauvegarde en ligne dans ce dossier. Chaque fichier prend sa place d'un coup, une fois tout arrivé."""
+        from huggingface_hub import hf_hub_download
+        api, local = self.hub(), Path(local)
+        version = api.repo_info(self.repo, repo_type="model").sha          # tous les fichiers du même envoi
+        baton = self.state()
+        coming = local / ".relais"
+        shutil.rmtree(coming, ignore_errors=True)
+        try:
+            for name in baton.get("fichiers") or FILES:
+                hf_hub_download(self.repo, name, repo_type="model", revision=version, local_dir=coming, token=getattr(api, "token", None))
+            for name in baton.get("fichiers") or FILES:
+                (local / name).parent.mkdir(parents=True, exist_ok=True)
+                os.replace(coming / name, local / name)
+        finally:
+            shutil.rmtree(coming, ignore_errors=True)
+        return baton

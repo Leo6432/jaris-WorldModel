@@ -143,6 +143,10 @@ La page ne charge rien depuis Internet et ne parle qu'à ce programme. Sans la p
 python -m jaris.grand --heures 12
 ```
 
+- **Sa sauvegarde peut vivre en ligne** (`jaris/relais.py`, `python studio.py --grand --relais`) : à chaque arrêt, elle
+  part en un seul paquet dans un dépôt privé Hugging Face. Elle ne peut plus se perdre avec le PC, et une autre machine
+  peut reprendre de là toute seule. Une seule machine entraîne à la fois : chacune lit l'annonce publique pour savoir si
+  l'autre entraîne, et le tableau de bord montre alors ses chiffres en direct au lieu de proposer de démarrer.
 - **Il peut aussi s'entraîner sur une carte prêtée** (Google Colab), puis revenir sur le PC. `python studio.py --colab`
   y ouvre le même tableau de bord ; l'entraînement tourne par tours de 2 heures (`jaris/colab.py`), et chaque
   sauvegarde est recopiée dans Google Drive : une machine coupée ne fait perdre que le tour en cours. Une grosse carte

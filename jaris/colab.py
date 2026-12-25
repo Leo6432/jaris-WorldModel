@@ -19,6 +19,8 @@ import sys
 import time
 from pathlib import Path
 
+from .annonce import machine
+from .relais import REPO, Relay, busy, kept, news
 from .versions import GRAND
 
 SAVE = ("commun.pt", "commun.suite.pt")                     # les deux fichiers sans lesquels on ne peut pas reprendre
@@ -60,35 +62,67 @@ def board(folder):
         return {}
 
 
+class Folder:
+    """Un dossier sûr (Google Drive, sur Colab). Même usage que le relais en ligne (jaris/relais.py)."""
+
+    def __init__(self, path):
+        self.path, self.name = Path(path), str(path)
+
+    def missing(self):
+        if self.path.parent.is_dir():
+            return None
+        return (f"Le dossier {self.path.parent} n'existe pas. Dans Colab, lance d'abord, dans une case à part :\n"
+                "    from google.colab import drive\n    drive.mount('/content/drive')")
+
+    def state(self):
+        return dict(board(self.path), jetons=kept(self.path)) if saved(self.path) else {}
+
+    def fetch(self, local):
+        carry(self.path, local, back=True)
+
+    def send(self, local, who):
+        self.path.mkdir(parents=True, exist_ok=True)
+        return carry(local, self.path)
+
+
 def card():
     """Le nom de la carte graphique de cette machine, ou None s'il n'y en a pas d'utilisable."""
     import torch
     return torch.cuda.get_device_name(0) if torch.cuda.is_available() else None
 
 
-def main(argv=None, launch=subprocess.Popen, card=card, clock=time.time, say=print):
-    ap = argparse.ArgumentParser(description="Entraîner Jaris sur une carte prêtée, par tours, avec la sauvegarde dans un dossier sûr")
+def main(argv=None, launch=subprocess.Popen, card=card, clock=time.time, say=print, store=None, news=news):
+    ap = argparse.ArgumentParser(description="Entraîner Jaris par tours, avec la sauvegarde gardée dans un endroit sûr")
     ap.add_argument("--drive", default=DRIVE, help="le dossier sûr où garder la sauvegarde (par défaut : JarisModele dans Google Drive)")
+    ap.add_argument("--depot", nargs="?", const=REPO, metavar="DÉPÔT", help="garder la sauvegarde en ligne plutôt que dans un dossier : le relais "
+                    "(jaris/relais.py), que le PC et la carte prêtée se passent tout seuls")
     ap.add_argument("--local", default=str(GRAND), help="le dossier de travail, sur le disque rapide de la machine")
-    ap.add_argument("--tour", type=float, default=2, help="heures d'entraînement entre deux copies dans le dossier sûr")
-    ap.add_argument("--heures", type=float, help="durée totale (sans : jusqu'à ce qu'on arrête la case, ou la fin de l'entraînement)")
+    ap.add_argument("--tour", type=float, default=2, help="heures d'entraînement entre deux copies de la sauvegarde")
+    ap.add_argument("--heures", type=float, help="durée totale (sans : jusqu'à ce qu'on arrête, ou la fin de l'entraînement)")
     ap.add_argument("--sans-mesure", action="store_true", help="ne pas chercher le réglage le plus rapide de cette carte avant de commencer")
+    ap.add_argument("--forcer", action="store_true", help="entraîner même si l'annonce publique dit qu'une autre machine entraîne")
     ap.add_argument("--essai", action="store_true", help="vérifie l'outil lui-même sur une machine sans carte graphique")
     a, extra = ap.parse_known_args(argv)                    # le reste va tel quel à l'entraînement (jaris/grand.py)
-    safe, local = Path(a.drive), Path(a.local)
-    if not safe.parent.is_dir():
-        say(f"Le dossier {safe.parent} n'existe pas. Dans Colab, lance d'abord, dans une case à part :\n"
-            "    from google.colab import drive\n    drive.mount('/content/drive')")
+    local, me = Path(a.local), machine()
+    store = store or (Relay(a.depot, say=say) if a.depot else Folder(a.drive))
+    problem = store.missing()
+    if problem:
+        say(problem)
         return 2
     name = card() or ("processeur" if a.essai else None)
     if not name:
         say("Pas de carte graphique sur cette machine : dans Colab, choisis un GPU dans « Modifier le type d'exécution », puis relance.")
         return 2
+    other = busy(me, news()) if a.depot and not a.forcer else None
+    if other:                                               # une seule machine à la fois : deux entraînements du même modèle ne se recollent pas
+        say(f"{other} entraîne en ce moment. Arrête l'entraînement là-bas d'abord : sa sauvegarde arrivera ici toute seule. "
+            "(S'il a été coupé sans prévenir, réessaie dans une demi-heure.)")
+        return 3
     local.mkdir(parents=True, exist_ok=True)
-    safe.mkdir(parents=True, exist_ok=True)
-    if saved(safe) and (not saved(local) or board(safe).get("jetons", 0) > board(local).get("jetons", 0)):
-        say(f"Je reprends la sauvegarde gardée dans {safe} ({100 * board(safe).get('avancement', 0):.3f} % de l'entraînement fait)…")
-        carry(safe, local, back=True)
+    online = store.state()
+    if online and int(online.get("jetons") or 0) > kept(local):
+        say(f"Je reprends la sauvegarde gardée dans {store.name} ({100 * float(online.get('avancement') or 0):.3f} % de l'entraînement fait)…")
+        store.fetch(local)
     elif not saved(local):
         say("Pas encore de sauvegarde : je commence un nouveau modèle.")
     try:
@@ -99,7 +133,7 @@ def main(argv=None, launch=subprocess.Popen, card=card, clock=time.time, say=pri
         say(f"Je cherche d'abord le réglage le plus rapide de cette carte ({name})…")
         launch([sys.executable, "-m", "jaris.vitesse", "--methode", "auto", "--out", str(local / "vitesse.json")]).wait()
 
-    start, stopped, tour = clock(), False, 0
+    start, stopped, tour, kept_safe = clock(), False, 0, True
     while not stopped:
         left = a.heures - (clock() - start) / 3600 if a.heures else None
         if left is not None and left < 1 / 60 and tour:     # moins d'une minute : pas de tour de plus
@@ -107,11 +141,11 @@ def main(argv=None, launch=subprocess.Popen, card=card, clock=time.time, say=pri
             break
         tour += 1
         hours = max(1 / 60, min(a.tour, left)) if left is not None else a.tour
-        say(f"\n— Tour {tour} : {hours:g} h d'entraînement, puis copie dans {safe} —")
         if (local / "commun.stop").exists():                # arrêt demandé entre deux tours (bouton de la page de pilotage)
             (local / "commun.stop").unlink()
             say("Arrêt demandé : je m'arrête là.")
             break
+        say(f"\n— Tour {tour} : {hours:g} h d'entraînement, puis copie dans {store.name} —")
         job = launch([sys.executable, "-m", "jaris.grand", "--methode", "auto", "--heures", f"{hours:g}", "--out", str(local / "commun.pt"), *extra])
         try:
             code = job.wait()
@@ -123,11 +157,15 @@ def main(argv=None, launch=subprocess.Popen, card=card, clock=time.time, say=pri
         if not saved(local):
             say("L'entraînement s'est arrêté avant sa première sauvegarde : rien à copier.")
             return code or 1
-        began = clock()
-        size = carry(local, safe)
-        now = board(local)
-        say(f"Sauvegarde copiée dans {safe} : {size / 2 ** 30:.1f} Go en {clock() - began:.0f} s. "
-            f"Entraînement fait : {100 * now.get('avancement', 0):.3f} %.")
+        began, now = clock(), board(local)
+        try:
+            size = store.send(local, me)
+            kept_safe = True
+            say(f"Sauvegarde copiée dans {store.name} : {size / 2 ** 30:.1f} Go en {clock() - began:.0f} s. "
+                f"Entraînement fait : {100 * now.get('avancement', 0):.3f} %.")
+        except Exception as e:                              # pas d'Internet, dépôt plein… : la sauvegarde reste ici, on réessaiera
+            kept_safe = False
+            say(f"La copie dans {store.name} n'a pas marché ({type(e).__name__} : {str(e)[:200]}). La sauvegarde reste sur cette machine.")
         if now.get("etat") == "fini":
             say("L'entraînement est terminé.")
             break
@@ -135,11 +173,12 @@ def main(argv=None, launch=subprocess.Popen, card=card, clock=time.time, say=pri
             say("Arrêt demandé : je m'arrête là.")
             break
         if code not in (0, None) and not stopped:
-            say(f"L'entraînement s'est arrêté sur un problème (code {code}) : lis les lignes au-dessus. La dernière sauvegarde est dans {safe}.")
+            say(f"L'entraînement s'est arrêté sur un problème (code {code}) : lis les lignes au-dessus. La dernière sauvegarde est dans {store.name}.")
             return code
-    if saved(safe):
-        say(f"\nTout est dans {safe}. Pour continuer sur ton PC : recopie ce dossier dans le dossier JarisModele du PC, puis relance l'entraînement.")
-    return 0
+    if kept_safe and store.state():
+        say(f"\nTout est dans {store.name}. " + ("Une autre machine peut reprendre de là, toute seule." if a.depot else
+                                                "Pour continuer sur ton PC : recopie ce dossier dans le dossier JarisModele du PC, puis relance l'entraînement."))
+    return 0 if kept_safe else 4
 
 
 if __name__ == "__main__":
