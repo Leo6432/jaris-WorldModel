@@ -109,6 +109,11 @@ dl div.wide{grid-column:1/-1}
 .guide tr.here td{font-weight:700;color:var(--ink);background:color-mix(in srgb,var(--s1) 14%,transparent)}
 .guide tr.here td:last-child::after{content:"  ◀ il en est ici";color:var(--dim);font-weight:600;white-space:nowrap}
 .guide b{font-weight:700}
+#rivals{display:block;max-width:100%;overflow-x:auto}
+#rivals td,#rivals th{text-align:right}
+#rivals td:first-child,#rivals th:first-child{text-align:left;white-space:normal}
+#rivals small{color:var(--dim);font-size:12px}
+#rivals tr.me td{font-weight:700;background:color-mix(in srgb,var(--s1) 14%,transparent)}
 .said{font-size:17px;line-height:1.45;overflow-wrap:anywhere;max-height:9em;overflow:auto}
 .asked{color:var(--dim);font-size:13.5px}
 .ask{display:flex;gap:8px}
@@ -182,6 +187,9 @@ pre{margin:0;font:12.5px/1.5 ui-monospace,Consolas,Menlo,monospace;white-space:p
       <h2>Sa note au fil de l'entraînement</h2>
       <div class="plot" id="examplot"></div>
       <details id="examtable" hidden><summary>Voir les valeurs</summary><div></div></details>
+      <h3 id="rivalstitle" hidden>Face à des modèles connus</h3>
+      <table class="guide" id="rivals" hidden></table>
+      <p class="sub" id="rivalsnote" hidden>Mesuré avec le même examen que Jaris : mêmes questions, même façon de noter.</p>
       <h3>Ce que veut dire sa note</h3>
       <table class="guide" id="scale"></table>
       <p class="sub">0 veut dire « il répond au hasard », 100 « tout est juste » : ces deux-là sont exacts. Le reste est estimé d'après les résultats publiés d'autres modèles sur les mêmes questions : aucun n'a passé cet examen tel quel.</p>
@@ -239,7 +247,7 @@ const LEVELS = ['Français', 'Compréhension', 'Savoir et raisonner', 'Code'];
 const POWERS = { 1: 'Maximale', 0.75: 'Moyenne', 0.5: 'Douce' };
 const LIVE = ['en cours', 'sauvegarde', 'refroidit', 'recul'];
 // La note à l'examen (questions à choix, 0 = au hasard, 100 = tout juste) : à quoi elle correspond, à peu près.
-const SCALE = [[-Infinity, 5, 'moins de 5', 'Il répond au hasard'], [5, 15, '5 à 15', 'Il reconnaît quelques tournures du français, sans comprendre'], [15, 30, '15 à 30', 'Il reconnaît le français correct et comprend des phrases simples : le but réaliste pour Jaris'],
+const SCALE = [[-Infinity, 5, 'moins de 5', 'Il répond au hasard'], [5, 15, '5 à 15', 'Il reconnaît quelques tournures du français, sans comprendre'], [15, 30, '15 à 30', 'Il reconnaît le français correct et comprend des phrases simples'],
   [30, 50, '30 à 50', 'Les bons petits modèles connus (CroissantLLM, Mistral 7B), qui ont lu bien plus de textes'], [50, 80, '50 à 80', 'Les modèles bien plus gros'], [80, Infinity, 'plus de 80', 'Les meilleurs assistants, comme Claude Opus']];
 // Des repères, pas des mesures de Jaris : ce qu'un modèle de langue sait faire, à peu près, selon son erreur.
 const GUIDE = [[7, Infinity, 'plus de 7', 'Rien encore : des morceaux de mots au hasard'], [6, 7, '6 à 7', 'Il connaît les mots les plus courants, sans ordre'], [5, 6, '5 à 6', 'Des mots qui vont ensemble, pas encore de phrases'],
@@ -479,6 +487,12 @@ function draw() {
     : live ? 'Le premier examen arrive après une minute d’entraînement.' : 'Pas encore d’examen.';
   $('levels').innerHTML = E ? LEVELS.map(k => { const v = Number((E.niveaux || {})[k]) || 0; return `<div><span>${esc(k)}</span><span class="bar thin"><i style="width:${Math.min(100, Math.max(0, v))}%"></i></span><span class="num">${esc(num(v, 1))}</span></div>`; }).join('') : '';
   $('scale').innerHTML = '<tr><th>Note sur 100</th><th>À quoi ça correspond</th></tr>' + SCALE.map(([lo, hi, range, what]) => `<tr${E && E.note >= lo && E.note < hi ? ' class="here"' : ''}><td>${esc(range)}</td><td>${esc(what)}</td></tr>`).join('');
+  const rivals = (S.references || []).map(r => ({ ...r, taille: `${big(r.parametres)} de paramètres` }));
+  if (E) rivals.push({ nom: 'Jaris, maintenant', taille: R.parametres ? `${big(R.parametres)} de paramètres` : '', note: E.note, niveaux: E.niveaux || {}, moi: true });
+  rivals.sort((a, b) => b.note - a.note);
+  for (const id of ['rivals', 'rivalstitle', 'rivalsnote']) $(id).hidden = !(S.references || []).length;
+  $('rivals').innerHTML = '<tr><th>Modèle</th><th>Note</th>' + LEVELS.map(k => `<th>${esc(k === 'Savoir et raisonner' ? 'Savoir' : k)}</th>`).join('') + '</tr>'
+    + rivals.map(r => `<tr${r.moi ? ' class="me"' : ''}><td>${esc(r.nom)}${r.taille ? `<br><small>${esc(r.taille)}</small>` : ''}</td><td><b>${esc(num(r.note, 1))}</b></td>${LEVELS.map(k => `<td>${esc(num(Number(r.niveaux[k]) || 0, 1))}</td>`).join('')}</tr>`).join('');
   const F = S.prevision || {}, pace = ok(R.vitesse) && R.vitesse > 0 ? R.vitesse : null;
   $('future').hidden = !F.pret;
   if (F.pret) $('future').innerHTML = '<tr><th>Fait à</th><th>Quand, à ce rythme</th><th>Note estimée sur 100</th></tr>' + F.etapes.map(e => `<tr><td>${esc(num(100 * e.avancement))} %</td><td>${esc(pace && ok(R.jetons) ? `vers le ${shortday(Date.now() + Math.max(0, e.jetons - R.jetons) / pace * 1000)}` : '—')}</td><td><b>environ ${esc(num(e.note))}</b> (entre ${esc(num(e.bas))} et ${esc(num(e.haut))})</td></tr>`).join('');

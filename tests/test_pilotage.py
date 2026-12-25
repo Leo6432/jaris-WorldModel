@@ -103,6 +103,11 @@ def test_while_it_trains_everything_is_on_one_page(tmp_path, monkeypatch):
     assert seen["charts"]["errplot"] == dict(line=60, dots=3, ref=False, end="5,00")           # la courbe, les 3 contrôles, la valeur au bout
     assert seen["guide"] == 7 and seen["here"] == ["5 à 6 Des mots qui vont ensemble, pas encore de phrases"]      # son erreur sur des textes jamais lus : 5,87
     assert seen["scale"] == 7 and seen["rank"] == ["5 à 15 Il reconnaît quelques tournures du français, sans comprendre"]       # sa note : 10 sur 100
+    known = desk.references()                                                                 # les modèles connus qui ont passé le même examen
+    assert known and known == sorted(known, key=lambda r: -r["note"]) and seen["rivalsShown"]
+    assert seen["rivals"][0] == "Modèle Note Français Compréhension Savoir Code" and len(seen["rivals"]) == len(known) + 2
+    assert any(row.startswith("Qwen3-0.6B 596 millions de paramètres 39,9 46 26,3 0 87,3") for row in seen["rivals"])
+    assert seen["rivals"][-1].startswith("Jaris, maintenant 991 millions de paramètres 10 12,7 9,3 7,1 4,4")          # à sa place dans le classement : dernier
     assert seen["charts"]["examplot"]["line"] == 10 and seen["charts"]["examplot"]["end"] == "10"
     assert seen["charts"]["tempplot"]["ref"] and seen["charts"]["tempplot"]["end"] == "71 °C"     # la limite en pointillés
     assert "pendant l’entraînement" in seen["tip"] and "Après 5 h" in seen["tip"] and seen["tipGone"]

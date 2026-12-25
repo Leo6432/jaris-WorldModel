@@ -161,6 +161,15 @@ class Studio:
                 time.sleep(every)
         threading.Thread(target=loop, daemon=True).start()
 
+    def references(self):
+        """Les modèles connus qui ont passé le même examen que Jaris (jaris/reference.py), du meilleur au moins bon."""
+        try:
+            seen = json.loads((ROOT / "models" / "references.json").read_text(encoding="utf-8"))
+            found = [dict(nom=name.split("/")[-1], parametres=r["parametres"], note=r["note"], niveaux=r["niveaux"]) for name, r in seen.items()]
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            return []
+        return sorted(found, key=lambda r: -r["note"])
+
     def pace(self):
         """La vitesse de l'entraînement (jetons par seconde) à noter avec chaque relevé de la machine ; None s'il ne tourne pas."""
         if not self.alive("train"):
@@ -178,7 +187,7 @@ class Studio:
             run = seen["entrainement"]
             seen.update(machine=self.watch.now, mesures=list(self.watch.past), journal=tail(GRAND / "journal.log", 14),
                         tourne=self.alive("train"), prevision=forecast(run.get("examens"), run.get("prevu_jetons")), pret=self.away,
-                        relais=dict(en_ligne=self.far["baton"]) if self.relay else None)
+                        relais=dict(en_ligne=self.far["baton"]) if self.relay else None, references=self.references())
         return seen
 
     def ask(self, text, patience=PATIENCE, sleep=time.sleep):
