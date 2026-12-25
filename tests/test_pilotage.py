@@ -27,10 +27,10 @@ class Job:
         return self.returncode
 
 
-def board(home, etat, now):
+def board(home, etat, now, free=False):
     minutes = 600.0
     data = dict(sortie=str(home / "commun.pt"), taille="milliard", parametres=990_723_072, methode="deporte", appareil="carte", sequences=2,
-                prevu=minutes + 90, prevu_jetons=19_800_000_000, historique=[[m, round(9 - m / 150, 3)] for m in range(10, 601, 10)],
+                prevu=None if free else minutes + 90, prevu_jetons=19_800_000_000, historique=[[m, round(9 - m / 150, 3)] for m in range(10, 601, 10)],
                 controles=[dict(minutes=m, jetons=m, erreur=round(9.2 - m / 150, 3), essai="Bonjour ! Je vais bien.") for m in (100, 300, 500)],
                 examens=[dict(minutes=m, jetons=m, note=round(m / 60, 1), niveaux=LEVELS, secondes=24) for m in range(60, 601, 60)], reculs=[],
                 etat=etat, minutes=minutes, seance=30.0, etape=4321, jetons=1_690_000_000, avancement=.0854, maj=now, erreur=5.004, vitesse=2974,
@@ -41,7 +41,7 @@ def board(home, etat, now):
     (home / "journal.log").write_text("étape 4321  erreur 5.004\n<b>pas du HTML</b>\n", encoding="utf-8")
 
 
-def look(tmp_path, monkeypatch, etat, alive=True, question=""):
+def look(tmp_path, monkeypatch, etat, alive=True, question="", pick="24", free=False):
     """Sert le tableau de bord sur un faux entraînement et renvoie ce que le navigateur y lit."""
     monkeypatch.setattr(studio, "GRAND", tmp_path)
     now = time.time()
@@ -50,7 +50,7 @@ def look(tmp_path, monkeypatch, etat, alive=True, question=""):
     desk.launched = []
     monkeypatch.setattr(desk, "launch", lambda name, args, log: desk.launched.append(args))
     if etat:
-        board(tmp_path, etat, now)
+        board(tmp_path, etat, now, free)
     if alive:
         desk.jobs["train"] = Job(None)
     hot = 86.0 if etat == "refroidit" else 71.0
@@ -74,7 +74,7 @@ def look(tmp_path, monkeypatch, etat, alive=True, question=""):
     server.RequestHandlerClass = studio.make_handler(desk, server.server_port)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
-        r = subprocess.run(["node", "tests/pilotage_check.js", f"http://127.0.0.1:{server.server_port}/", question], cwd=ROOT, capture_output=True, text=True,
+        r = subprocess.run(["node", "tests/pilotage_check.js", f"http://127.0.0.1:{server.server_port}/", question, pick], cwd=ROOT, capture_output=True, text=True,
                            timeout=120, env=dict(os.environ, PLAYWRIGHT_MODULE=os.environ.get("PLAYWRIGHT_MODULE", "playwright")))
     finally:
         stop.set()
@@ -116,7 +116,8 @@ def test_paused_it_offers_to_resume_with_a_duration_and_a_power(tmp_path, monkey
     seen, desk = look(tmp_path, monkeypatch, "pause", alive=False)
     assert seen["errors"] == [] and seen["pill"] == "En pause" and seen["clock"] == "Reprends quand tu veux"
     assert seen["tiles"][0].startswith("Vitesse —") and "à l’arrêt" in seen["tiles"][0] and not seen["askable"]
-    assert seen["main"] == "Reprendre l’entraînement" and seen["pickers"] == 5
+    assert seen["main"] == "Reprendre l’entraînement" and seen["durations"] == ["Libre", "2 h", "6 h", "12 h", "24 h"]
+    assert seen["hint"] == "Durée de la séance"
     assert desk.launched and desk.launched[-1][:6] == ["-m", "jaris.grand", "--heures", "24.0", "--puissance", "0.5"]     # les choix cliqués
 
 
@@ -124,3 +125,13 @@ def test_too_hot_and_never_started(tmp_path, monkeypatch):
     seen, _ = look(tmp_path, monkeypatch, "refroidit")
     assert seen["pill"] == "Pause : la carte refroidit" and seen["heatbar"] == "crit" and "en pause, elle refroidit" in seen["tiles"][1]
     assert seen["tiles"][1].startswith("Température de la carte 86 °C") and not seen["askable"]
+
+
+def test_a_free_session_lasts_until_you_stop_it(tmp_path, monkeypatch):
+    """Léo : « tu peux mettre libre, et 2 h etc. comme d'hab, mais des fois tu lances, et tu arrêtes quand tu veux »."""
+    seen, desk = look(tmp_path, monkeypatch, "pause", alive=False, pick="0")
+    assert "libre : il continue jusqu’à ce que tu l’arrêtes" in seen["hint"]
+    assert desk.launched[-1] == ["-m", "jaris.grand", "--puissance", "0.5", "--out", str(tmp_path / "commun.pt")]      # aucune durée donnée
+    live, _ = look(tmp_path, monkeypatch, "en cours", free=True)                  # pendant une séance libre : le temps passé, pas un compte à rebours
+    assert live["session"] == "Séance libre, commencée depuis | Elle continue jusqu’à ce que tu l’arrêtes."
+    assert live["clock"].startswith("30 min") and live["main"] == "Arrêter et sauvegarder" and live["errors"] == []

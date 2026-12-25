@@ -220,7 +220,9 @@ const LEVELS = ['Français', 'Compréhension', 'Savoir et raisonner', 'Code'];
 const POWERS = { 1: 'Maximale', 0.75: 'Moyenne', 0.5: 'Douce' };
 const LIVE = ['en cours', 'sauvegarde', 'refroidit', 'recul'];
 let S = null, at = 0, lost = false, sending = false, hours = 12, power = 1, asking = false, answer = null;
-try { hours = Number(localStorage.jarisHours) || 12; power = Number(localStorage.jarisPower) || 1; } catch {}
+const HOURS = [0, 2, 6, 12, 24];                              // 0 : séance libre, elle dure jusqu'à ce qu'on l'arrête
+try { hours = Number(localStorage.jarisHours ?? 12); power = Number(localStorage.jarisPower) || 1; } catch {}
+if (!HOURS.includes(hours)) hours = 12;
 
 // ---- les courbes -----------------------------------------------------------------------------------------------------
 const charts = {};
@@ -336,7 +338,7 @@ $('tiles').innerHTML = TILES.map(t => `<div class="card tile" id="t-${t}"><h2></
 function tile(id, title, value, unit, note, o = {}) {
   const box = $(`t-${id}`), bar = box.querySelector('.bar');
   box.querySelector('h2').textContent = title;
-  box.querySelector('.v').innerHTML = `${esc(value)}${unit && value !== '—' ? ` <small>${esc(unit)}</small>` : ''}`;
+  box.querySelector('.v').innerHTML = `${esc(value)}${unit && value !== '—' ? `<small> ${esc(unit)}</small>` : ''}`;
   bar.hidden = !ok(o.meter);
   if (ok(o.meter)) { bar.firstChild.style.width = `${Math.min(100, Math.max(0, o.meter))}%`; bar.dataset.s = o.status || ''; }
   const sp = o.trend ? spark(o.trend) : '';
@@ -363,7 +365,7 @@ function draw() {
   document.title = `${num(100 * done, done < .1 ? 2 : 1)} % · Jaris`;
 
   // l'avancement
-  $('percent').innerHTML = `${num(100 * done, done < .01 ? 3 : done < .1 ? 2 : 1, done < .01 ? 3 : done < .1 ? 2 : 1)} <small>%</small>`;
+  $('percent').innerHTML = `${num(100 * done, done < .01 ? 3 : done < .1 ? 2 : 1, done < .01 ? 3 : done < .1 ? 2 : 1)}<small> %</small>`;
   $('planbar').firstChild.style.width = `${100 * done}%`; $('planbar').setAttribute('aria-valuenow', (100 * done).toFixed(2));
   $('plan1').innerHTML = R.prevu_jetons ? `<b>${esc(big(R.jetons || 0))}</b> de jetons lus sur ${esc(big(R.prevu_jetons))}` : 'L’entraînement n’a pas encore commencé.';
   $('plan2').innerHTML = run === 'fini' ? `Terminé en <b>${esc(long(R.minutes))}</b> d’entraînement.`
@@ -374,9 +376,10 @@ function draw() {
   for (const id of ['sesbar', 'crash', 'hours', 'hourslabel', 'power', 'powerlabel']) $(id).hidden = true;
   button('main'); button('second'); $('session').classList.toggle('alert', run === 'erreur');
   $('clock').classList.toggle('words', !live || starting);
-  const go = () => post('/api/demarrer', { heures: hours, puissance: power });
+  const go = () => post('/api/demarrer', { heures: hours || null, puissance: power });
   const pickers = () => {
-    chips('hours', 'hourslabel', [2, 6, 12, 24, 240], hours, v => v === 240 ? '10 jours' : `${v} h`, v => { hours = v; try { localStorage.jarisHours = v; } catch {} });
+    chips('hours', 'hourslabel', HOURS, hours, v => v ? `${v} h` : 'Libre', v => { hours = v; try { localStorage.jarisHours = v; } catch {} });
+    $('hourslabel').textContent = hours ? 'Durée de la séance' : 'Durée de la séance · libre : il continue jusqu’à ce que tu l’arrêtes';
     chips('power', 'powerlabel', [1, 0.75, 0.5], power, v => `${POWERS[v]}, ${v * 100} %`, v => { power = v; try { localStorage.jarisPower = v; } catch {} });
   };
   const talk = async () => { const open = S.discussion; await post('/api/discuter'); setTimeout(() => window.open(`http://localhost:${Number(location.port) + 1}`, '_blank'), open ? 0 : 15000); };
@@ -392,10 +395,11 @@ function draw() {
     button('main', 'Arrêter', () => post('/api/arreter'));
   } else if (live) {
     const left = ok(R.prevu) ? Math.max(0, R.prevu - R.minutes - (run === 'en cours' ? stale / 60 : 0)) : null, spent = (R.seance || 0) + (run === 'en cours' ? stale / 60 : 0);
-    $('sestitle').textContent = 'Cette séance, il reste';
-    $('clock').innerHTML = left === null ? 'Sans limite' : `${esc(span(left))} <small>${String(Math.floor(left * 60 % 60)).padStart(2, '0')} s</small>`;
+    const clock = m => `${esc(span(m))}<small> ${String(Math.floor(m * 60 % 60)).padStart(2, '0')} s</small>`;
+    $('sestitle').textContent = left === null ? 'Séance libre, commencée depuis' : 'Cette séance, il reste';
+    $('clock').innerHTML = clock(left === null ? spent : left);
     if (left !== null) { $('sesbar').hidden = false; $('sesbar').firstChild.style.width = `${100 * spent / Math.max(1e-9, spent + left)}%`; }
-    $('sesnote').textContent = `Commencée il y a ${span(spent)}` + (left !== null ? ` · fin vers ${hour(Date.now() + left * 60000)}` : '') + (R.puissance && R.puissance < 1 ? ` · puissance ${Math.round(R.puissance * 100)} %` : '');
+    $('sesnote').textContent = (left === null ? 'Elle continue jusqu’à ce que tu l’arrêtes.' : `Commencée il y a ${span(spent)} · fin vers ${hour(Date.now() + left * 60000)}`) + (R.puissance && R.puissance < 1 ? ` · puissance ${Math.round(R.puissance * 100)} %` : '');
     button('main', run === 'sauvegarde' ? 'Sauvegarde…' : 'Arrêter et sauvegarder', () => post('/api/arreter'), run === 'sauvegarde');
   } else if (run === 'fini') {
     $('sestitle').textContent = 'Entraînement terminé'; $('clock').textContent = span(R.minutes);
@@ -432,7 +436,7 @@ function draw() {
 
   // l'examen
   const exams = R.examens || [], E = exams.at(-1);
-  $('score').innerHTML = E ? `${esc(num(E.note, 1))} <small>sur 100</small>` : '—';
+  $('score').innerHTML = E ? `${esc(num(E.note, 1))}<small> sur 100</small>` : '—';
   const next = ok(R.prochain_examen) ? R.prochain_examen - now : null;
   $('examnote').textContent = E ? `Dernier examen ${ago(Math.max(0, (R.minutes - E.minutes) * 60 + (live ? stale : 0)))}` + (ok(E.secondes) ? `, fait en ${num(E.secondes)} s` : '') + (live && next !== null ? ` · prochain ${soon(next)}` : '')
     : live ? 'Le premier examen arrive après une minute d’entraînement.' : 'Pas encore d’examen.';

@@ -2,7 +2,7 @@
 // Sans Playwright sur la machine, il sort avec le code 3 et le test est ignoré.
 let chromium;
 try { ({ chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright')); } catch { process.exit(3); }
-const [url, question] = process.argv.slice(2);
+const [url, question, pick = '24'] = process.argv.slice(2);
 (async () => {
   const browser = await chromium.launch(), out = { errors: [] };
   try {
@@ -13,7 +13,7 @@ const [url, question] = process.argv.slice(2);
     const text = sel => page.locator(sel).first().innerText();
     const clean = s => s.replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim();
     out.pill = clean(await text('#pill')); out.percent = clean(await text('#percent')); out.plan = clean(await text('#plan1')) + ' | ' + clean(await text('#plan2'));
-    out.clock = clean(await text('#clock')); out.title = await page.title();
+    out.clock = clean(await text('#clock')); out.title = await page.title(); out.session = clean(await text('#sestitle')) + ' | ' + clean(await text('#sesnote'));
     out.tiles = await page.locator('#tiles .tile').evaluateAll(els => els.map(e => e.innerText.replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim()));
     out.heatbar = await page.locator('#t-chaleur .bar').getAttribute('data-s');
     out.score = clean(await text('#score')); out.levels = clean(await text('#levels'));
@@ -39,7 +39,7 @@ const [url, question] = process.argv.slice(2);
     }
     // les boutons
     out.main = clean(await text('#main')); out.pickers = await page.locator('#hours button').count();
-    if (out.pickers) { await page.click('#hours button[data-v="24"]'); await page.click('#power button[data-v="0.5"]'); }
+    if (out.pickers) { out.durations = await page.locator('#hours button').allInnerTexts(); await page.click(`#hours button[data-v="${pick}"]`); await page.click('#power button[data-v="0.5"]'); out.hint = clean(await text('#hourslabel')); }
     await page.click('#main'); await page.waitForTimeout(400);
     out.overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
     await page.setViewportSize({ width: 400, height: 800 }); await page.waitForTimeout(1300);

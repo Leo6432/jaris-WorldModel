@@ -128,7 +128,8 @@ La page est le tableau de bord du grand Jaris (990 millions de paramètres), dan
   (`jaris/machine.py`, relevés toutes les 5 secondes, courbe de la dernière heure) ;
 - **le modèle** : la courbe de son erreur, sa note à l'examen et ses quatre niveaux, ce qu'il lit ;
 - **une question à lui poser pendant qu'il s'entraîne**, et le journal du programme ;
-- les boutons : durée de la séance, puissance de la carte, démarrer, arrêter et sauvegarder.
+- les boutons : durée de la séance (2 h, 6 h, 12 h, 24 h, ou « Libre » : il tourne jusqu'à ce qu'on
+  l'arrête), puissance de la carte, démarrer, arrêter et sauvegarder.
 
 Il avance par séances : on choisit une durée, on arrête et on reprend quand on veut, et le plan
 complet se compte en jetons lus (environ 20 milliards, soit des mois de calcul sur un seul PC).
