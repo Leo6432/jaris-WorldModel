@@ -40,6 +40,14 @@ def choose(found):
     return min((r for r in found if r["vitesse"] >= NEAR * top), key=lambda r: (r["memoire"], -r["vitesse"]))
 
 
+SEQUENCES = {"classique": "4,8,16,32,64", "econome": "1,2,4,8,16", "deporte": "1,2,3,4"}       # textes par calcul à essayer
+
+
+def pick(room):
+    """Les façons d'entraîner à essayer selon la mémoire de la carte (en Go), de la plus rapide à la plus économe."""
+    return ["classique", "econome"] if room >= 30 else ["econome"] if room >= 16 else ["deporte"]
+
+
 def spaced(n):
     return f"{n:,d}".replace(",", " ")
 
@@ -101,23 +109,24 @@ def search(engine, device, seqs_to_try=(1, 2, 3, 4), rounds=6, say=print):
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--taille", choices=SIZES, default="milliard")
-    ap.add_argument("--methode", default="deporte")
+    ap.add_argument("--methode", default="deporte", help="classique, econome, deporte… ou auto : la plus rapide qui tient dans cette carte")
     ap.add_argument("--out", default=str(GRAND / "vitesse.json"))
     ap.add_argument("--essai", action="store_true", help="vérifie le test lui-même, avec un tout petit modèle, sans carte graphique")
     ap.add_argument("--chevauche", action="store_true", help="retenir le chevauchement s'il est plus rapide (il apprend un peu moins bien)")
-    ap.add_argument("--textes", default="1,2,3,4", help="nombres de textes par calcul à essayer, séparés par des virgules "
-                                                         "(une grosse carte en lit bien plus à la fois : 4,8,16,32,64)")
+    ap.add_argument("--textes", help="nombres de textes par calcul à essayer, séparés par des virgules (par défaut : selon la façon d'entraîner)")
     a = ap.parse_args(argv)
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    if device != "cuda" and not a.essai:
+        print("Pas de carte graphique utilisable par PyTorch : ce test ne peut pas tourner ici.\nLance d'abord : python -m jaris.pc")
+        return
+    room = torch.cuda.get_device_properties(0).total_memory / GB if device == "cuda" else 0
+    method = pick(room)[0] if a.methode == "auto" else a.methode
     try:
-        wanted = tuple(sorted({int(n) for n in a.textes.split(",") if int(n) > 0}))
+        wanted = tuple(sorted({int(n) for n in (a.textes or SEQUENCES.get(method, SEQUENCES["deporte"])).split(",") if int(n) > 0}))
     except ValueError:
         wanted = ()
     if not wanted:
         print("--textes attend des nombres séparés par des virgules, par exemple 4,8,16")
-        return
-    device = "cuda" if torch.cuda.is_available() else "cpu"
-    if device != "cuda" and not a.essai:
-        print("Pas de carte graphique utilisable par PyTorch : ce test ne peut pas tourner ici.\nLance d'abord : python -m jaris.pc")
         return
     tok.use(WORDS.read_text(encoding="utf-8"))
     dim, layers, heads, context = (64, 4, 2, 64) if a.essai else SIZES[a.taille]
@@ -125,19 +134,27 @@ def main(argv=None):
     torch.manual_seed(0)
     model = Jaris(tok.VOCAB, dim, layers, heads, context, horizon=8)
     params = sum(p.numel() for p in model.parameters())
-    engine = Engine(model, a.methode, top_rate(params), device)
+    engine = Engine(model, method, top_rate(params), device)
     card, start = (torch.cuda.get_device_name(0) if device == "cuda" else "processeur"), temperature()
     free = ram()
-    print(f"{card} : modèle de {params / 1e6:.0f} millions de paramètres, façon « {a.methode} ». Carte à {start} °C"
+    print(f"{card}" + (f" ({room:.0f} Go)" if room else "") + f" : modèle de {params / 1e6:.0f} millions de paramètres, façon « {method} ». Carte à {start} °C"
           + (f", {free[1] / GB:.0f} Go de RAM libres" if free else "") + ". Ferme les jeux et Jaris pendant le test.\n", flush=True)
 
     found = search(engine, device, wanted, rounds=3 if a.essai else 6)
+    if not found and method == "classique":                 # trop juste pour tout garder en mémoire : on refait les calculs intermédiaires
+        method = engine.method = "econome"                  # (même modèle, même optimiseur : seule la mémoire prise change)
+        engine.model.thrifty = True
+        if not a.textes:
+            wanted = tuple(int(n) for n in SEQUENCES["econome"].split(","))
+        print("   La façon « classique » ne tient pas dans cette carte : j'essaie la façon « econome », qui prend moins de mémoire.\n", flush=True)
+        found = search(engine, device, wanted, rounds=3 if a.essai else 6)
     if not found:
-        print("Aucun réglage ne tient dans la carte : libère de la mémoire et relance.")
+        print("Aucun réglage ne tient dans la carte : libère de la mémoire et relance"
+              + ("." if method == "deporte" else ", ou essaie : python -m jaris.vitesse --methode deporte"))
         return
     correction = sum(r["correction"] for r in found) / len(found)      # la même pour tous : elle ne dépend que du modèle
     pinned = None
-    if a.methode == "deporte" and device == "cuda":                     # et avec des transferts par une zone de RAM réservée ?
+    if method == "deporte" and device == "cuda":                     # et avec des transferts par une zone de RAM réservée ?
         engine.opt.pinned = True
         again = trial(engine, found[0]["sequences"], found[0]["libres"], 6, device)
         pinned = again["correction"] if again else None
@@ -150,7 +167,7 @@ def main(argv=None):
     found.sort(key=lambda r: -r["vitesse"])
     best = choose(found)
 
-    print(f"\nCorrection des poids {'dans la RAM' if a.methode == 'deporte' else 'sur la carte'} : {correction:.2f} s"
+    print(f"\nCorrection des poids {'dans la RAM' if method == 'deporte' else 'sur la carte'} : {correction:.2f} s"
           + (f" ({pinned:.1f} s avec la zone réservée)" if pinned else ""))
     print("\nClassement (jetons par seconde, corrections des poids comprises)")
     for r in found:
@@ -173,7 +190,7 @@ def main(argv=None):
 
     def real(overlap):
         """Jetons par seconde sur de vraies corrections, la dernière comprise jusqu'à son arrivée sur la carte."""
-        if a.methode == "deporte":
+        if method == "deporte":
             engine.opt.overlap = overlap
         clean()
         began, seen = time.time(), 0
@@ -187,7 +204,7 @@ def main(argv=None):
 
     plain, together = real(False), None
     free = ram()
-    if a.methode == "deporte" and (device == "cuda" or a.essai) and (not free or free[1] > 4 * params + 2 * GB):
+    if method == "deporte" and (device == "cuda" or a.essai) and (not free or free[1] > 4 * params + 2 * GB):
         try:                                                # et si la carte continuait de lire pendant que la RAM corrige ?
             together = real(True)
         except (RuntimeError, MemoryError) as e:
@@ -196,7 +213,7 @@ def main(argv=None):
     # Le chevauchement va plus vite, mais le modèle apprend un peu moins bien à chaque lecture (mesuré sur un petit
     # modèle : environ 5 % de lectures en plus pour le même résultat). On ne le retient donc que s'il est demandé.
     overlap = bool(a.chevauche and together and together > plain)
-    if a.methode == "deporte":
+    if method == "deporte":
         engine.opt.overlap = overlap
     speed_now, hot = (together if overlap else plain), temperature() if device == "cuda" else None
     print(f"\nVérifié sur {updates} corrections complètes : {spaced(plain)} jetons par seconde avec le réglage retenu"
@@ -208,11 +225,11 @@ def main(argv=None):
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     if not a.essai:
-        out.write_text(json.dumps(dict(carte=card, parametres=params, methode=a.methode, pytorch=torch.__version__, mesures=found,
+        out.write_text(json.dumps(dict(carte=card, parametres=params, methode=method, pytorch=torch.__version__, mesures=found,
                                        correction=round(correction, 2), correction_epinglee=round(pinned, 2) if pinned else None,
                                        verifie=plain, verifie_chevauche=together, chaleur=[start, hot],
                                        meilleur=dict(sequences=best["sequences"], groupe=best["groupe"], libres=best["libres"],
-                                                     epingle=bool(engine.opt.pinned) if a.methode == "deporte" else False, chevauche=overlap)),
+                                                     epingle=bool(engine.opt.pinned) if method == "deporte" else False, chevauche=overlap)),
                                   ensure_ascii=False, indent=1), encoding="utf-8")
         print(f"\nC'est écrit dans {out} : l'entraînement prendra ce réglage tout seul. Envoie une capture de ce résultat.")
     return found

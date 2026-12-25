@@ -281,6 +281,27 @@ def test_the_speed_test_can_try_the_big_batches_of_a_big_card(capsys):
     tok.use(None)
 
 
+def test_the_speed_test_picks_the_way_that_fits_the_card(monkeypatch, capsys):
+    """Léo, sur une carte de 24 Go prêtée à la place de la grosse : « 4 textes par calcul : ne tient pas dans la carte »."""
+    from jaris import vitesse
+    assert vitesse.pick(96) == ["classique", "econome"] and vitesse.pick(39.5) == ["classique", "econome"]      # grosse carte : tout dessus, sinon économe
+    assert vitesse.pick(22.5) == ["econome"] and vitesse.pick(8) == ["deporte"] and vitesse.pick(0) == ["deporte"]
+    real, tried = vitesse.search, []
+
+    def tight(engine, device, wanted, **how):               # une carte où garder tous les calculs en mémoire ne tient pas
+        tried.append((engine.method, engine.model.thrifty, wanted))
+        return [] if engine.method == "classique" else real(engine, device, wanted[:2], **how)
+    monkeypatch.setattr(vitesse, "search", tight)
+    found = vitesse.main(["--essai", "--methode", "classique"])
+    said = capsys.readouterr().out
+    assert tried == [("classique", False, (4, 8, 16, 32, 64)), ("econome", True, (1, 2, 4, 8, 16))]      # même modèle, en refaisant les calculs
+    assert "j'essaie la façon « econome »" in said and sorted(r["sequences"] for r in found) == [1, 2]
+    monkeypatch.setattr(vitesse, "search", lambda *a, **k: [])
+    assert vitesse.main(["--essai", "--methode", "auto"]) is None                # rien ne tient : on le dit, sans planter
+    assert "Aucun réglage ne tient dans la carte" in capsys.readouterr().out
+    tok.use(None)
+
+
 def page(text):
     return dict(text=text, language_score=1.)
 
