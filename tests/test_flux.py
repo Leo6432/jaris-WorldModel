@@ -384,6 +384,20 @@ def test_the_speed_test_picks_the_way_that_fits_the_card(monkeypatch, capsys):
     tok.use(None)
 
 
+def test_the_large_model_does_not_learn_the_ready_made_answers_of_version_1():
+    """Léo, après 3 heures : à « Salut », il répond « Je ne sais pas encore écrire ce programme. Demande-moi par exemple une somme… »."""
+    from jaris import data
+    texts = flux.world(3)
+    joined = "\n".join(texts)
+    assert len(texts) == flux.WORLD_ROWS and flux.world(3) == texts                        # toujours les mêmes pour un même numéro
+    assert "Je ne sais pas encore" not in joined and "Je suis tout petit" not in joined    # plus de refus tout faits
+    assert not any(answer in joined for _, answer in data.TALK)                            # ni de petites phrases de la version 1
+    assert "Sortie :" in joined and "Voici un programme qui" in joined                     # les programmes, eux, restent : leur déroulement, et en écrire
+    r = __import__("random").Random(1)
+    kinds = {data.sample(r)["kind"] for _ in range(400)}
+    assert {"parle", "inconnu"} <= kinds                                                   # la version 1, elle, n'a pas changé
+
+
 def page(text):
     return dict(text=text, language_score=1.)
 

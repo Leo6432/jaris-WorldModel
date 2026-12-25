@@ -187,12 +187,22 @@ class Net:
         return []
 
 
+WORLD_KINDS = ("monde", "code")     # du mini-Python, le grand modèle ne lit que les programmes : leur déroulement, et comment en écrire
+
+
 def world(k):
-    """Le mini-Python : des exemples tirés au sort (toujours les mêmes pour un même numéro), sans ceux du contrôle."""
+    """Le mini-Python : des exemples tirés au sort (toujours les mêmes pour un même numéro), sans ceux du contrôle.
+
+    Les réponses toutes faites de la version 1 n'en font plus partie : « Salut ! Demande-moi un petit programme », « Je ne
+    sais pas encore répondre à ça. Je suis tout petit… ». Elles étaient justes pour un modèle qui ne savait que le
+    mini-Python ; au grand modèle, elles apprenaient à se présenter ainsi et à refuser les questions ordinaires (vu chez
+    Léo : à « Salut », il répondait « Je ne sais pas encore écrire ce programme… »). Il apprend à parler dans les
+    vraies conversations.
+    """
     r, hidden, out = random.Random(f"monde {k}"), {(s["question"], s["code"]) for s in data.held_out()}, []
     while len(out) < WORLD_ROWS:
         s = data.sample(r)
-        if (s["question"], s["code"]) not in hidden:
+        if s["kind"] in WORLD_KINDS and (s["question"], s["code"]) not in hidden:
             out.append(data.to_text(s))
     return out
 
