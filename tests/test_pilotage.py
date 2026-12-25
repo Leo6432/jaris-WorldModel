@@ -102,6 +102,7 @@ def test_while_it_trains_everything_is_on_one_page(tmp_path, monkeypatch):
     assert seen["score"] == "10 sur 100" and "Français 12,7" in seen["levels"] and "Code 4,4" in seen["levels"]
     assert seen["charts"]["errplot"] == dict(line=60, dots=3, ref=False, end="5,00")           # la courbe, les 3 contrôles, la valeur au bout
     assert seen["guide"] == 7 and seen["here"] == ["5 à 6 Des mots qui vont ensemble, pas encore de phrases"]      # son erreur sur des textes jamais lus : 5,87
+    assert seen["scale"] == 7 and seen["rank"] == ["5 à 15 Il reconnaît quelques tournures du français, sans comprendre"]       # sa note : 10 sur 100
     assert seen["charts"]["examplot"]["line"] == 10 and seen["charts"]["examplot"]["end"] == "10"
     assert seen["charts"]["tempplot"]["ref"] and seen["charts"]["tempplot"]["end"] == "71 °C"     # la limite en pointillés
     assert "pendant l’entraînement" in seen["tip"] and "Après 5 h" in seen["tip"] and seen["tipGone"]

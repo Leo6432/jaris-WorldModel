@@ -105,7 +105,7 @@ dl div.wide{grid-column:1/-1}
 .guide{margin-top:0;font-size:14px}
 .guide td,.guide th{padding:6px 8px;text-align:left}
 .guide td:first-child{white-space:nowrap}
-#guide td:first-child,#future td:nth-child(2){color:var(--dim)}
+#guide td:first-child,#scale td:first-child,#future td:nth-child(2){color:var(--dim)}
 .guide tr.here td{font-weight:700;color:var(--ink);background:color-mix(in srgb,var(--s1) 14%,transparent)}
 .guide tr.here td:last-child::after{content:"  ◀ il en est ici";color:var(--dim);font-weight:600;white-space:nowrap}
 .guide b{font-weight:700}
@@ -182,6 +182,9 @@ pre{margin:0;font:12.5px/1.5 ui-monospace,Consolas,Menlo,monospace;white-space:p
       <h2>Sa note au fil de l'entraînement</h2>
       <div class="plot" id="examplot"></div>
       <details id="examtable" hidden><summary>Voir les valeurs</summary><div></div></details>
+      <h3>Ce que veut dire sa note</h3>
+      <table class="guide" id="scale"></table>
+      <p class="sub">0 veut dire « il répond au hasard », 100 « tout est juste » : ces deux-là sont exacts. Le reste est une estimation : aucun autre modèle n'a passé cet examen.</p>
     </div>
     <div class="card">
       <h2>Température de la carte, dernière heure</h2>
@@ -235,6 +238,9 @@ const SOURCES = { web: 'Pages web', wiki: 'Wikipédia', code: 'Code Python', con
 const LEVELS = ['Français', 'Compréhension', 'Savoir et raisonner', 'Code'];
 const POWERS = { 1: 'Maximale', 0.75: 'Moyenne', 0.5: 'Douce' };
 const LIVE = ['en cours', 'sauvegarde', 'refroidit', 'recul'];
+// La note à l'examen (questions à choix, 0 = au hasard, 100 = tout juste) : à quoi elle correspond, à peu près.
+const SCALE = [[-Infinity, 5, 'moins de 5', 'Il répond au hasard'], [5, 15, '5 à 15', 'Il reconnaît quelques tournures du français, sans comprendre'], [15, 30, '15 à 30', 'Il reconnaît le français correct et comprend des phrases simples'],
+  [30, 50, '30 à 50', 'Un bon petit modèle : ce qu’on peut espérer de Jaris à la fin'], [50, 80, '50 à 80', 'Les modèles bien plus gros que lui'], [80, Infinity, 'plus de 80', 'Les meilleurs assistants, comme Claude Opus']];
 // Des repères, pas des mesures de Jaris : ce qu'un modèle de langue sait faire, à peu près, selon son erreur.
 const GUIDE = [[7, Infinity, 'plus de 7', 'Rien encore : des morceaux de mots au hasard'], [6, 7, '6 à 7', 'Il connaît les mots les plus courants, sans ordre'], [5, 6, '5 à 6', 'Des mots qui vont ensemble, pas encore de phrases'],
   [4, 5, '4 à 5', 'Des débuts de phrases, souvent bancales'], [3, 4, '3 à 4', 'Des phrases correctes, mais il perd vite le fil'], [-Infinity, 3, 'moins de 3', 'Des paragraphes qui se tiennent, il commence à répondre']];
@@ -472,6 +478,7 @@ function draw() {
   $('examnote').textContent = far ? (E ? `Chiffres reçus ${ago(Math.max(0, now - R.maj))}` : 'Pas encore d’examen.') : E ? `Dernier examen ${ago(Math.max(0, (R.minutes - E.minutes) * 60 + (live ? stale : 0)))}` + (ok(E.secondes) ? `, fait en ${num(E.secondes)} s` : '') + (live && next !== null ? ` · prochain ${soon(next)}` : '')
     : live ? 'Le premier examen arrive après une minute d’entraînement.' : 'Pas encore d’examen.';
   $('levels').innerHTML = E ? LEVELS.map(k => { const v = Number((E.niveaux || {})[k]) || 0; return `<div><span>${esc(k)}</span><span class="bar thin"><i style="width:${Math.min(100, Math.max(0, v))}%"></i></span><span class="num">${esc(num(v, 1))}</span></div>`; }).join('') : '';
+  $('scale').innerHTML = '<tr><th>Note sur 100</th><th>À quoi ça correspond</th></tr>' + SCALE.map(([lo, hi, range, what]) => `<tr${E && E.note >= lo && E.note < hi ? ' class="here"' : ''}><td>${esc(range)}</td><td>${esc(what)}</td></tr>`).join('');
   const F = S.prevision || {}, pace = ok(R.vitesse) && R.vitesse > 0 ? R.vitesse : null;
   $('future').hidden = !F.pret;
   if (F.pret) $('future').innerHTML = '<tr><th>Fait à</th><th>Quand, à ce rythme</th><th>Note estimée sur 100</th></tr>' + F.etapes.map(e => `<tr><td>${esc(num(100 * e.avancement))} %</td><td>${esc(pace && ok(R.jetons) ? `vers le ${shortday(Date.now() + Math.max(0, e.jetons - R.jetons) / pace * 1000)}` : '—')}</td><td><b>environ ${esc(num(e.note))}</b> (entre ${esc(num(e.bas))} et ${esc(num(e.haut))})</td></tr>`).join('');
