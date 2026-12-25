@@ -1,0 +1,56 @@
+{
+ "Qwen/Qwen3-0.6B": {
+  "parametres": 596049920,
+  "date": "2026-12-25",
+  "note": 39.9,
+  "niveaux": {
+   "Français": 46.0,
+   "Compréhension": 26.3,
+   "Savoir et raisonner": 0.0,
+   "Code": 87.3
+  },
+  "details": {
+   "grammaire": {
+    "juste": 0.58,
+    "hasard": 0.25,
+    "questions": 100
+   },
+   "vocabulaire": {
+    "juste": 0.61,
+    "hasard": 0.25,
+    "questions": 100
+   },
+   "lecture": {
+    "juste": 0.5352,
+    "hasard": 0.25,
+    "questions": 71
+   },
+   "suite": {
+    "juste": 0.36,
+    "hasard": 0.25,
+    "questions": 100
+   },
+   "sciences": {
+    "juste": 0.22,
+    "hasard": 0.2495,
+    "questions": 100
+   },
+   "culture": {
+    "juste": 0.23,
+    "hasard": 0.25,
+    "questions": 100
+   },
+   "programmes": {
+    "juste": 0.97,
+    "hasard": 0.25,
+    "questions": 100
+   },
+   "execution": {
+    "juste": 0.84,
+    "hasard": 0.25,
+    "questions": 100
+   }
+  },
+  "secondes": 1628.9
+ }
+}
