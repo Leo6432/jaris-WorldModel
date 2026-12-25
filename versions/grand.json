@@ -173,6 +173,14 @@
         "Pendant l'entraînement, un petit fichier public de nombres est renvoyé tout seul, au plus toutes les 10 minutes. L'application le relit.",
         "L'entraînement à plusieurs reste prêt (serveur, programme des PC, essai réel à deux PC), mais il n'est pas en ligne : il lui faut un serveur allumé jour et nuit."
       ]
+    },
+    {
+      "titre": "Un vrai tableau de bord pour l'entraînement",
+      "points": [
+        "La page de pilotage du grand modèle est refaite : avancement en pour cent, temps restant, vitesse, température de la carte et sa limite, mémoire, processeur, courbes, note à l'examen.",
+        "On peut poser une question au modèle pendant qu'il s'entraîne, depuis la page.",
+        "Vérifié dans un navigateur sur un faux entraînement ; pas encore sur le PC qui entraîne."
+      ]
     }
   ],
   "suite": [

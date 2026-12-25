@@ -1,0 +1,49 @@
+// Petit outil pour tests/test_pilotage.py : ouvre le tableau de bord dans un vrai navigateur et renvoie ce qu'on y lit.
+// Sans Playwright sur la machine, il sort avec le code 3 et le test est ignoré.
+let chromium;
+try { ({ chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright')); } catch { process.exit(3); }
+const [url, question] = process.argv.slice(2);
+(async () => {
+  const browser = await chromium.launch(), out = { errors: [] };
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    page.on('pageerror', e => out.errors.push(String(e)));
+    await page.goto(url);
+    await page.waitForFunction(() => document.querySelector('#percent')?.textContent.includes('%') && document.querySelector('#errplot svg'));
+    const text = sel => page.locator(sel).first().innerText();
+    const clean = s => s.replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim();
+    out.pill = clean(await text('#pill')); out.percent = clean(await text('#percent')); out.plan = clean(await text('#plan1')) + ' | ' + clean(await text('#plan2'));
+    out.clock = clean(await text('#clock')); out.title = await page.title();
+    out.tiles = await page.locator('#tiles .tile').evaluateAll(els => els.map(e => e.innerText.replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim()));
+    out.heatbar = await page.locator('#t-chaleur .bar').getAttribute('data-s');
+    out.score = clean(await text('#score')); out.levels = clean(await text('#levels'));
+    out.facts = clean(await text('#facts')); out.reads = clean(await text('#reads')); out.said = clean(await text('#said')); out.log = await text('#log');
+    out.charts = {};
+    for (const id of ['errplot', 'examplot', 'tempplot']) out.charts[id] = await page.locator(`#${id}`).evaluate(e => ({ line: (e.querySelector('.ln')?.getAttribute('d') || '').split('L').length, dots: e.querySelectorAll('.d2').length, ref: !!e.querySelector('.ref'), end: e.querySelector('text.end')?.textContent }));
+    // le survol : la bulle dit la valeur à cet endroit, et les flèches du clavier font pareil
+    const box = await page.locator('#errplot svg').boundingBox();
+    await page.mouse.move(box.x + box.width * .5, box.y + box.height * .5);
+    out.tip = clean(await text('#errplot .tip'));
+    await page.mouse.move(5, 5);
+    out.tipGone = await page.locator('#errplot .tip').isHidden();
+    await page.locator('#tempplot svg').focus(); await page.keyboard.press('ArrowLeft');
+    out.tipKeys = clean(await text('#tempplot .tip'));
+    await page.locator('#errtable summary').click();
+    out.table = await page.locator('#errtable tr').count();
+    // une question pendant l'entraînement
+    out.askable = await page.locator('#askform').isVisible();
+    if (out.askable && question) {
+      await page.fill('#question', question); await page.click('#asksend');
+      await page.waitForFunction(q => document.querySelector('#said').textContent === q.toUpperCase(), question, { timeout: 15000 });
+      out.answer = clean(await text('#asked')) + ' -> ' + clean(await text('#said'));
+    }
+    // les boutons
+    out.main = clean(await text('#main')); out.pickers = await page.locator('#hours button').count();
+    if (out.pickers) { await page.click('#hours button[data-v="24"]'); await page.click('#power button[data-v="0.5"]'); }
+    await page.click('#main'); await page.waitForTimeout(400);
+    out.overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+    await page.setViewportSize({ width: 400, height: 800 }); await page.waitForTimeout(1300);
+    out.narrow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+  } finally { await browser.close(); }
+  console.log(JSON.stringify(out));
+})().catch(e => { console.error(e); process.exit(1); });

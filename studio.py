@@ -5,6 +5,8 @@
     python studio.py --grand       le grand modèle (jaris/grand.py), entraîné par séances
 
 La page prépare le corpus, démarre et arrête l'entraînement, et montre le temps restant.
+Pour le grand modèle, c'est un tableau de bord (web/pilotage.html) : avancement, vitesse, température et
+mémoire de la machine, erreur, note à l'examen, et une question à poser au modèle pendant qu'il s'entraîne.
 Tout se passe sur ton ordinateur : la page ne parle qu'à ce programme.
 """
 import argparse
@@ -18,12 +20,15 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from jaris.machine import Watch
 from jaris.versions import GRAND, following, latest
 
 ROOT = Path(__file__).parent
 WEB, MODELS, CORPUS = ROOT / "web", ROOT / "models", ROOT / "data" / "corpus"
 TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml"}
 SIZES = {"petit": "1,5 Go", "moyen": "3 Go", "grand": "5 Go"}          # corpus : ce qu'il faut télécharger
+LIVE = ("en cours", "sauvegarde", "textes", "refroidit", "recul")      # ce que dit un entraînement qui tourne
+PATIENCE = 180                                                         # secondes d'attente, au plus, pour une réponse du modèle
 
 
 def tail(path, lines=1):
@@ -41,6 +46,7 @@ def tail(path, lines=1):
 class Studio:
     def __init__(self, grand=False):
         self.jobs, self.lock, self._pc, self.grand = {}, threading.Lock(), None, grand
+        self.watch, self.asking = Watch(pace=self.pace), threading.Lock()
 
     def home(self):
         """Le dossier des modèles : celui du programme pour les versions 1 et 2, un dossier fixe du PC pour le grand modèle."""
@@ -98,7 +104,7 @@ class Studio:
         run["historique"] = history[-600:] if not self.grand else history[::max(1, len(history) // 600)]      # grand modèle : toute la courbe
         if crashed:
             run["etat"], run["journal"] = "erreur", tail(self.home() / "journal.log", 14)
-        elif not alive and run["etat"] in ("en cours", "sauvegarde", "textes"):      # le programme a été coupé sans prévenir
+        elif not alive and run["etat"] in LIVE:               # le programme a été coupé sans prévenir
             run["etat"] = "arrêté" if run["reprenable"] else "aucun"
         elif run["etat"] == "textes":                         # grand modèle : il va chercher ses premiers textes
             run["demarre"] = True
@@ -106,9 +112,50 @@ class Studio:
             run["etat"] = "arrêté"
         return run
 
+    def pace(self):
+        """La vitesse de l'entraînement (jetons par seconde) à noter avec chaque relevé de la machine ; None s'il ne tourne pas."""
+        if not self.alive("train"):
+            return None
+        try:
+            board = json.loads((GRAND / "commun.suivi.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        return board.get("vitesse") if board.get("etat") == "en cours" else None
+
     def state(self):
-        return dict(pc=self.pc(), corpus=self.corpus(), entrainement=self.run(), discussion=self.alive("chat"), maintenant=time.time(),
+        seen = dict(pc=self.pc(), corpus=self.corpus(), entrainement=self.run(), discussion=self.alive("chat"), maintenant=time.time(),
                     grand=self.grand, dossier=str(GRAND) if self.grand else "")
+        if self.grand:                                        # le tableau de bord : la machine maintenant, et sa dernière heure
+            seen.update(machine=self.watch.now, mesures=list(self.watch.past), journal=tail(GRAND / "journal.log", 14),
+                        tourne=self.alive("train"))
+        return seen
+
+    def ask(self, text, patience=PATIENCE, sleep=time.sleep):
+        """Pose une question au modèle PENDANT qu'il s'entraîne : il répond entre deux corrections (jaris/parle.py)."""
+        text = str(text).strip()[:2000]
+        if not self.grand or not text:
+            return dict(erreur="question vide")
+        if not self.alive("train"):
+            return dict(erreur="L'entraînement ne tourne pas : utilise « Discuter avec Jaris ».")
+        if not self.asking.acquire(blocking=False):
+            return dict(erreur="Il répond déjà à une question.")
+        try:
+            ask, said, mark = GRAND / "commun.question.json", GRAND / "commun.reponse.json", f"{time.time():.3f}"
+            said.unlink(missing_ok=True)
+            ask.write_text(json.dumps(dict(id=mark, texte=text), ensure_ascii=False), encoding="utf-8")
+            until = time.time() + patience
+            while time.time() < until and self.alive("train"):
+                try:
+                    answer = json.loads(said.read_text(encoding="utf-8"))
+                    if answer.get("id") == mark:
+                        return answer
+                except (OSError, ValueError):
+                    pass
+                sleep(.5)
+            ask.unlink(missing_ok=True)                       # pas de réponse : la question ne doit pas ressortir plus tard
+            return dict(erreur="Pas de réponse pour l'instant (sauvegarde ou examen en cours ?). Réessaie dans une minute.")
+        finally:
+            self.asking.release()
 
     def make_corpus(self, size):
         if size in SIZES:
@@ -180,7 +227,7 @@ def make_handler(studio, port):
                 return
             if self.path == "/api/etat":
                 return self.send(200, studio.state())
-            f = (WEB / (self.path.split("?")[0].lstrip("/") or "studio.html")).resolve()
+            f = (WEB / (self.path.split("?")[0].lstrip("/") or ("pilotage.html" if studio.grand else "studio.html"))).resolve()
             if f.is_relative_to(WEB.resolve()) and f.is_file() and f.suffix in TYPES:
                 return self.send(200, f.read_bytes(), TYPES[f.suffix])
             self.send(404, dict(erreur="introuvable"))
@@ -198,6 +245,8 @@ def make_handler(studio, port):
                     studio.stop()
                 elif self.path == "/api/discuter":
                     studio.talk(port + 1)
+                elif self.path == "/api/question":
+                    return self.send(200, studio.ask(q["texte"]))
                 else:
                     return self.send(404, dict(erreur="introuvable"))
             except (ValueError, KeyError, TypeError):
@@ -214,6 +263,8 @@ def main():
     ap.add_argument("--grand", action="store_true", help="piloter le grand modèle (jaris/grand.py) au lieu de la version 2")
     a = ap.parse_args()
     studio = Studio(a.grand)
+    if a.grand:
+        studio.watch.start()                                  # relève la machine toutes les 5 secondes, pour les courbes
     server = ThreadingHTTPServer(("127.0.0.1", a.port), make_handler(studio, a.port))
     print(f"Poste de pilotage : http://localhost:{a.port}   (Ctrl+C pour tout arrêter proprement)")
     if not a.sans_navigateur:

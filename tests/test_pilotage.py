@@ -1,0 +1,126 @@
+"""Le tableau de bord du grand modèle (web/pilotage.html) dans un vrai navigateur, servi par le vrai studio.py."""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import threading
+import time
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).parent.parent
+sys.path.insert(0, str(ROOT))
+import studio                                                                  # noqa: E402
+
+pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="node absent")
+LEVELS = {"Français": 12.7, "Compréhension": 9.3, "Savoir et raisonner": 7.1, "Code": 4.4}
+
+
+class Job:
+    def __init__(self, code):
+        self.returncode = code
+
+    def poll(self):
+        return self.returncode
+
+
+def board(home, etat, now):
+    minutes = 600.0
+    data = dict(sortie=str(home / "commun.pt"), taille="milliard", parametres=990_723_072, methode="deporte", appareil="carte", sequences=2,
+                prevu=minutes + 90, prevu_jetons=19_800_000_000, historique=[[m, round(9 - m / 150, 3)] for m in range(10, 601, 10)],
+                controles=[dict(minutes=m, jetons=m, erreur=round(9.2 - m / 150, 3), essai="Bonjour ! Je vais bien.") for m in (100, 300, 500)],
+                examens=[dict(minutes=m, jetons=m, note=round(m / 60, 1), niveaux=LEVELS, secondes=24) for m in range(60, 601, 60)], reculs=[],
+                etat=etat, minutes=minutes, seance=30.0, etape=4321, jetons=1_690_000_000, avancement=.0854, maj=now, erreur=5.004, vitesse=2974,
+                reste=100_000, textes=dict(lus=dict(web=600, wiki=150, code=100, conversations=80, monde=70), souci=""), temperature=71, puissance=1.,
+                repos=0, prochain_examen=round(now + 300), prochaine_sauvegarde=round(now + 900), chaleur=83, annonce=dict(envoi=now - 120, panne=False))
+    (home / "commun.suivi.json").write_text(json.dumps(data), encoding="utf-8")
+    (home / "commun.suite.pt").touch()
+    (home / "journal.log").write_text("étape 4321  erreur 5.004\n<b>pas du HTML</b>\n", encoding="utf-8")
+
+
+def look(tmp_path, monkeypatch, etat, alive=True, question=""):
+    """Sert le tableau de bord sur un faux entraînement et renvoie ce que le navigateur y lit."""
+    monkeypatch.setattr(studio, "GRAND", tmp_path)
+    now = time.time()
+    desk = studio.Studio(True)
+    desk._pc = dict(carte="NVIDIA GeForce RTX 3070", memoire=8, taille="milliard", nvidia_sans_pytorch=False)
+    desk.launched = []
+    monkeypatch.setattr(desk, "launch", lambda name, args, log: desk.launched.append(args))
+    if etat:
+        board(tmp_path, etat, now)
+    if alive:
+        desk.jobs["train"] = Job(None)
+    hot = 86.0 if etat == "refroidit" else 71.0
+    desk.watch.read_cards = lambda: [dict(temperature=hot, utilisation=97.0, memoire_prise=4.6, memoire=8.0, watts=212.0, ventilateur=68.0, nom="NVIDIA GeForce RTX 3070")]
+    desk.watch.read_ram = lambda: dict(prise=12.4, total=63.9)
+    for i in range(60):
+        desk.watch.past.append([round(now - (60 - i) * 5), 65.0 + i % 7, 97.0, 4.6, 12.4, 40.0, 2974])
+    desk.watch.look()
+    stop = threading.Event()
+
+    def trainer():                                                               # répond aux questions, comme jaris/parle.py entre deux corrections
+        ask, said = tmp_path / "commun.question.json", tmp_path / "commun.reponse.json"
+        while not stop.is_set():
+            if ask.exists():
+                q = json.loads(ask.read_text(encoding="utf-8"))
+                ask.unlink()
+                said.write_text(json.dumps(dict(id=q["id"], reponse=q["texte"].upper())), encoding="utf-8")
+            time.sleep(.05)
+    threading.Thread(target=trainer, daemon=True).start()
+    server = ThreadingHTTPServer(("127.0.0.1", 0), studio.make_handler(desk, 0))
+    server.RequestHandlerClass = studio.make_handler(desk, server.server_port)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        r = subprocess.run(["node", "tests/pilotage_check.js", f"http://127.0.0.1:{server.server_port}/", question], cwd=ROOT, capture_output=True, text=True,
+                           timeout=120, env=dict(os.environ, PLAYWRIGHT_MODULE=os.environ.get("PLAYWRIGHT_MODULE", "playwright")))
+    finally:
+        stop.set()
+        server.shutdown()
+    if r.returncode == 3:
+        pytest.skip("Playwright absent")
+    assert r.returncode == 0, r.stderr[-2000:]
+    return json.loads(r.stdout), desk
+
+
+def test_while_it_trains_everything_is_on_one_page(tmp_path, monkeypatch):
+    seen, desk = look(tmp_path, monkeypatch, "en cours", question="Tu vas bien ?")
+    assert seen["errors"] == [] and not seen["overflow"] and not seen["narrow"]
+    assert seen["pill"] == "En cours" and seen["percent"] == "8,54 %" and seen["title"].startswith("8,54 %")
+    assert "1,69 milliard de jetons lus sur 19,8 milliards" in seen["plan"] and "Encore 69 jours à ce rythme" in seen["plan"]
+    assert seen["clock"].startswith(("1 h 29 5", "1 h 30 0"))                                 # la séance finit dans 90 minutes
+    speed, heat, card, vram, ram, cpu = seen["tiles"]
+    assert speed.startswith("Vitesse 2 974 jetons / s") and "257 millions par jour" in speed
+    assert heat.startswith("Température de la carte 71 °C") and "normale" in heat and "limite 83 °C" in heat and not seen["heatbar"]
+    assert card.startswith("Carte graphique 97 %") and "212 W" in card and "ventilateur 68 %" in card
+    assert vram.startswith("Mémoire de la carte 4,6 sur 8 Go") and ram.startswith("Mémoire du PC 12,4 sur 64 Go") and cpu.startswith("Processeur")
+    assert seen["score"] == "10 sur 100" and "Français 12,7" in seen["levels"] and "Code 4,4" in seen["levels"]
+    assert seen["charts"]["errplot"] == dict(line=60, dots=3, ref=False, end="5,00")           # la courbe, les 3 contrôles, la valeur au bout
+    assert seen["charts"]["examplot"]["line"] == 10 and seen["charts"]["examplot"]["end"] == "10"
+    assert seen["charts"]["tempplot"]["ref"] and seen["charts"]["tempplot"]["end"] == "71 °C"     # la limite en pointillés
+    assert "pendant l’entraînement" in seen["tip"] and "Après 5 h" in seen["tip"] and seen["tipGone"]
+    assert "°C" in seen["tipKeys"] and "Pause à 83 °C" in seen["tipKeys"]                       # au clavier aussi
+    assert seen["table"] == 11                                                                # « voir les valeurs » : un titre et 10 lignes
+    assert "Corrections faites 4 321" in seen["facts"] and "Application Jaris chiffres envoyés il y a 2 min" in seen["facts"]
+    assert "Prochaine sauvegarde dans 15 min" in seen["facts"] or "Prochaine sauvegarde dans 14 min" in seen["facts"]
+    assert "Pages web" in seen["reads"] and "60 %" in seen["reads"]
+    assert "<b>pas du HTML</b>" in seen["log"]                                                # le journal est du texte, jamais du HTML
+    assert seen["askable"] and seen["answer"] == "« Tu vas bien ? » -> TU VAS BIEN ?"
+    assert seen["main"] == "Arrêter et sauvegarder" and seen["pickers"] == 0
+    assert (tmp_path / "commun.stop").exists()                                                # le bouton demande l'arrêt à l'entraînement
+
+
+def test_paused_it_offers_to_resume_with_a_duration_and_a_power(tmp_path, monkeypatch):
+    seen, desk = look(tmp_path, monkeypatch, "pause", alive=False)
+    assert seen["errors"] == [] and seen["pill"] == "En pause" and seen["clock"] == "Reprends quand tu veux"
+    assert seen["tiles"][0].startswith("Vitesse —") and "à l’arrêt" in seen["tiles"][0] and not seen["askable"]
+    assert seen["main"] == "Reprendre l’entraînement" and seen["pickers"] == 5
+    assert desk.launched and desk.launched[-1][:6] == ["-m", "jaris.grand", "--heures", "24.0", "--puissance", "0.5"]     # les choix cliqués
+
+
+def test_too_hot_and_never_started(tmp_path, monkeypatch):
+    seen, _ = look(tmp_path, monkeypatch, "refroidit")
+    assert seen["pill"] == "Pause : la carte refroidit" and seen["heatbar"] == "crit" and "en pause, elle refroidit" in seen["tiles"][1]
+    assert seen["tiles"][1].startswith("Température de la carte 86 °C") and not seen["askable"]

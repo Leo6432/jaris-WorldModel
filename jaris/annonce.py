@@ -49,7 +49,7 @@ def summary(board, now=None):
 class Announcer:
     def __init__(self, repo=REPO, api=None, every=EVERY, say=print):
         self.repo, self.api, self.every, self.say = repo, api, every, say
-        self.last, self.failed, self.busy = 0., False, threading.Lock()
+        self.last, self.failed, self.busy, self.sent = 0., False, threading.Lock(), 0.     # sent : heure du dernier envoi réussi
 
     def send(self, board):
         """Envoie maintenant. Renvoie True si le fichier public est à jour ; ne lève jamais."""
@@ -61,7 +61,7 @@ class Announcer:
             with self.busy:
                 self.api.upload_file(path_or_fileobj=io.BytesIO(data), path_in_repo=FILE, repo_id=self.repo, repo_type="dataset",
                                      commit_message=f"avancement {summary(board)['avancement']:.4%}")
-            self.failed = False
+            self.failed, self.sent = False, time.time()
             return True
         except Exception as e:
             if not self.failed:                             # dit une seule fois, pas à chaque essai

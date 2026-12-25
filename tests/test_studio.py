@@ -3,6 +3,7 @@ import http.client
 import json
 import sys
 import threading
+import time
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
@@ -130,3 +131,68 @@ def test_the_large_model_is_driven_by_sessions(desk, monkeypatch):
     (studio.MODELS / "commun.pt").touch()
     desk.talk(9000)
     assert started[-1][0] == "chat" and started[-1][1][-2:] == ["--modele", str(studio.MODELS / "commun.pt")]
+
+
+def test_the_large_model_has_its_dashboard(desk, monkeypatch):
+    """Le tableau de bord du grand modèle : sa page, la machine maintenant, sa dernière heure, le journal."""
+    desk.grand = True
+    monkeypatch.setattr(studio, "GRAND", studio.MODELS)
+    desk.watch.read_cards = lambda: [dict(temperature=71.0, utilisation=97.0, memoire_prise=4.6, memoire=8.0, watts=212.0, ventilateur=68.0, nom="carte")]
+    desk.watch.read_ram = lambda: dict(prise=12.4, total=63.9)
+    (studio.GRAND / "journal.log").write_text("ligne 1\nligne 2\n", encoding="utf-8")
+    assert desk.pace() is None                                                    # rien ne tourne : pas de vitesse à noter
+    board("en cours", "commun", vitesse=2974, jetons=5, prevu_jetons=10)
+    desk.jobs["train"] = Job(None)
+    assert desk.pace() == 2974
+    desk.watch.look()
+    state = desk.state()
+    assert state["tourne"] and state["machine"]["cartes"][0]["temperature"] == 71 and state["machine"]["ram"]["total"] == 63.9
+    assert state["mesures"][-1][1:5] == [71.0, 97.0, 4.6, 12.4] and state["mesures"][-1][6] == 2974 and state["journal"] == "ligne 1\nligne 2"
+    board("refroidit", "commun", vitesse=2974)
+    assert desk.pace() is None and desk.run()["etat"] == "refroidit"              # la carte refroidit : pas de vitesse, mais il tourne
+    desk.jobs["train"] = Job(0)                                                   # coupé pendant la pause : montré arrêté, pas « en pause chaleur » pour toujours
+    assert desk.run()["etat"] == "aucun" and not desk.state()["tourne"]
+    (studio.GRAND / "commun.suite.pt").touch()
+    assert desk.run()["etat"] == "arrêté"
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), studio.make_handler(desk, 0))
+    server.RequestHandlerClass = studio.make_handler(desk, server.server_port)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        c = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=10)
+        c.request("GET", "/")
+        page = c.getresponse().read().decode()
+        assert "tableau de bord" in page and "Température de la carte" in page
+        assert "https://" not in page and "http://" not in page.replace("http://localhost", "")       # rien ne vient d'Internet : la page marche hors ligne
+    finally:
+        server.shutdown()
+
+
+def test_a_question_can_be_asked_while_it_trains(desk, monkeypatch):
+    desk.grand = True
+    monkeypatch.setattr(studio, "GRAND", studio.MODELS)
+    ask, said = studio.GRAND / "commun.question.json", studio.GRAND / "commun.reponse.json"
+    assert desk.ask("  ")["erreur"] == "question vide"
+    assert "ne tourne pas" in desk.ask("Bonjour ?")["erreur"] and not ask.exists()   # à l'arrêt : rien n'est déposé
+    desk.jobs["train"] = Job(None)
+
+    def trainer():                                                                # ce que fait jaris/parle.py entre deux corrections
+        for _ in range(200):
+            if ask.exists():
+                q = json.loads(ask.read_text(encoding="utf-8"))
+                ask.unlink()
+                said.write_text(json.dumps(dict(id=q["id"], reponse=q["texte"].upper(), minutes=3)), encoding="utf-8")
+                return
+            time.sleep(.02)
+    said.write_text(json.dumps(dict(id="ancienne", reponse="vieille réponse")), encoding="utf-8")      # reste d'une autre question
+    worker = threading.Thread(target=trainer)
+    worker.start()
+    got = desk.ask("Bonjour ?", patience=5)
+    worker.join()
+    assert got["reponse"] == "BONJOUR ?" and got["minutes"] == 3
+    naps = []
+    late = desk.ask("x" * 5000, patience=.2, sleep=lambda s: (naps.append(s), time.sleep(.05)))       # personne ne répond
+    assert "Pas de réponse" in late["erreur"] and naps and not ask.exists()       # la question ne ressortira pas plus tard
+    desk.asking.acquire()
+    assert "déjà" in desk.ask("Encore ?")["erreur"]                               # une question à la fois
+    desk.asking.release()

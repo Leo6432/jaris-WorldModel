@@ -213,6 +213,10 @@ def test_the_card_rests_when_asked_and_pauses_when_too_hot():
     stuck.after(1.)                                          # trop chaud, mais on a demandé l'arrêt : il ne reste pas bloqué
     assert len(naps) == 5
     assert grand.Calm(5.).power == 1 and grand.Calm(0.).power == .1
+    told, heat = [], iter([90, 80, 74])                 # la page de pilotage est prévenue quand la pause commence et quand elle finit
+    warm = grand.Calm(1., 83, lambda line: None, read=lambda: next(heat), sleep=naps.append, state=told.append)
+    warm.after(1.)
+    assert told == [True, False] and warm.last == 74
 
 
 def test_a_card_crash_is_not_mistaken_for_a_full_card():
@@ -350,6 +354,9 @@ def test_the_model_answers_a_question_while_it_trains(tmp_path, monkeypatch):
     told = json.loads((tmp_path / "commun.reponse.json").read_text(encoding="utf-8"))
     assert told["id"] == 7 and isinstance(told["reponse"], str) and "erreur" not in told and told["jetons"] == 2 * 128
     assert not ask.exists() and board_of(tmp_path)["etat"] == "fini"                             # la question illisible n'a rien cassé
+    board = board_of(tmp_path)                                                                   # ce que le tableau de bord lit en plus
+    assert board["chaleur"] in (0, 83) and board["prochain_examen"] > board["maj"] - 3600 and board["prochaine_sauvegarde"] > board["maj"]
+    assert board["repos"] == 0 and "annonce" not in board                                        # pas d'annonce publique dans les essais
     tok.use(None)
 
 

@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Jaris, tableau de bord de l'entraînement</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="icon.svg">
+<style>
+/* Le tableau de bord du grand modèle (python studio.py --grand). Aucune police ni fichier venu d'Internet : la page
+   s'affiche tout de suite, même sans connexion. Couleurs : une seule teinte pour les données, les couleurs d'état
+   (vert, jaune, orange, rouge) seulement pour dire un état, toujours avec un mot à côté. */
+:root{color-scheme:light dark;
+  --page:light-dark(#f4f4f2,#0b0b0b);--card:light-dark(#ffffff,#191919);--line:light-dark(#e7e7e7,#303030);
+  --ink:light-dark(#191919,#efefef);--dim:light-dark(#666666,#9c9c9c);--track:light-dark(#ececec,#2c2c2c);
+  --s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);
+  --good:#0aac23;--warn:#fbb315;--serious:#f18a59;--crit:#dc3c3d;
+  --btn:light-dark(#191919,#efefef);--btn-ink:light-dark(#ffffff,#0b0b0b)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;overflow-x:clip}
+.wrap{max-width:1320px;margin-inline:auto;padding:20px clamp(14px,2.4vw,32px) 48px;display:grid;gap:14px}
+h1,h2,p{margin:0}
+.num{font-variant-numeric:tabular-nums}
+.head{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding-bottom:4px}
+.head h1{font-size:19px;font-weight:650;letter-spacing:-.01em}
+.head .meta{color:var(--dim);font-size:14px;overflow-wrap:anywhere}
+.pill{margin-left:auto;display:inline-flex;align-items:center;gap:8px;padding:6px 13px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-weight:600;font-size:14px}
+.pill i{width:9px;height:9px;border-radius:50%;background:var(--dim);flex:none}
+.pill[data-s=good] i{background:var(--good)}.pill[data-s=warn] i{background:var(--warn)}.pill[data-s=crit] i{background:var(--crit)}
+.pill[data-s=good] i{box-shadow:0 0 0 4px color-mix(in srgb,var(--good) 22%,transparent)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px;display:flex;flex-direction:column;gap:10px}
+.card h2{font-size:14px;font-weight:600;color:var(--dim)}
+.grid{display:grid;gap:14px}
+.top{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+.tiles{grid-template-columns:repeat(auto-fit,minmax(165px,1fr))}
+.two{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+.half{grid-template-columns:repeat(2,minmax(0,1fr))}
+.hero{font-size:clamp(52px,8.4vw,112px);font-weight:700;line-height:.95;letter-spacing:-.045em;white-space:nowrap}
+.hero small{font-size:.34em;font-weight:600;letter-spacing:-.01em;color:var(--dim)}
+.sub{color:var(--dim);font-size:14.5px}
+.sub b{color:var(--ink);font-weight:600}
+.bar{height:10px;border-radius:999px;background:var(--track);overflow:hidden}
+.bar>i{display:block;height:100%;border-radius:inherit;background:var(--s1);min-width:4px;transition:width .6s}
+.bar.thin{height:6px}
+.bar[data-s=warn]>i{background:var(--warn)}.bar[data-s=serious]>i{background:var(--serious)}.bar[data-s=crit]>i{background:var(--crit)}
+.clock{font-size:clamp(30px,3.6vw,44px);font-weight:700;letter-spacing:-.03em;line-height:1.05}
+.clock small{font-size:.5em;font-weight:600;color:var(--dim)}
+.clock.words{font-size:24px;letter-spacing:-.015em;line-height:1.2}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,input{font:inherit;color:inherit}
+button{min-height:40px;border:0;border-radius:11px;padding:0 16px;cursor:pointer;background:none;font-weight:600}
+.go{background:var(--btn);color:var(--btn-ink);min-height:46px;padding:0 20px}
+.ghost{box-shadow:inset 0 0 0 1px var(--line)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--s1);outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{min-height:34px;padding:0 12px;font-weight:500;font-size:14px;box-shadow:inset 0 0 0 1px var(--line)}
+.chips button[aria-pressed=true]{background:var(--btn);color:var(--btn-ink);box-shadow:none}
+.pick{font-size:13px;color:var(--dim);margin-top:2px}
+.tile{gap:6px;padding:14px 16px}
+.tile .v{font-size:28px;font-weight:700;letter-spacing:-.02em;line-height:1.1;white-space:nowrap}
+.tile .v small{font-size:.5em;font-weight:600;color:var(--dim)}
+.tile .n{font-size:13px;color:var(--dim);min-height:1.45em;display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;white-space:nowrap}
+.tile svg{display:block;width:100%;height:30px}
+.flag{display:inline-flex;align-items:center;gap:5px;font-weight:600;color:var(--ink)}
+.flag i{width:8px;height:8px;border-radius:2px;flex:none;background:var(--dim)}
+.flag[data-s=good] i{background:var(--good);border-radius:50%}.flag[data-s=warn] i{background:var(--warn);rotate:45deg}
+.flag[data-s=serious] i{background:var(--serious);rotate:45deg}.flag[data-s=crit] i{background:var(--crit)}
+.plot{position:relative}
+.plot svg{display:block;width:100%;overflow:visible;outline-offset:6px;border-radius:6px}
+.plot text{font:12px "Segoe UI",system-ui,sans-serif;fill:var(--dim);font-variant-numeric:tabular-nums}
+.plot text.end{fill:var(--ink);font-weight:600;font-size:13px}
+.plot .gridl{stroke:var(--line);stroke-width:1}
+.plot .ln{fill:none;stroke:var(--s1);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.plot .wash{fill:var(--s1);opacity:.1}
+.plot .d1{fill:var(--s1);stroke:var(--card);stroke-width:2}
+.plot .d2{fill:var(--s2);stroke:var(--card);stroke-width:2}
+.plot .ref{stroke:var(--dim);stroke-width:1.5;stroke-dasharray:6 4}
+.plot .cross{stroke:var(--dim);stroke-width:1}
+.tip{position:absolute;top:4px;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 11px;font-size:13px;box-shadow:0 6px 22px rgb(0 0 0/.18);white-space:nowrap;z-index:2}
+.tip .h{color:var(--dim);margin-bottom:3px}
+.tip .r{display:flex;align-items:center;gap:7px}
+.tip .r b{font-weight:700}
+.tip .r span{color:var(--dim)}
+.key{display:inline-block;width:14px;height:2px;border-radius:1px;background:var(--s1);flex:none}
+.key.dot{width:8px;height:8px;border-radius:50%;background:var(--s2)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--dim)}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.empty{color:var(--dim);padding:26px 0;text-align:center}
+details{font-size:13px;color:var(--dim)}
+summary{cursor:pointer;width:fit-content}
+table{border-collapse:collapse;margin-top:8px;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:4px 8px;border-top:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:600;color:var(--dim)}td{color:var(--ink)}
+.score{font-size:40px;font-weight:700;letter-spacing:-.03em;line-height:1}
+.score small{font-size:.42em;font-weight:600;color:var(--dim)}
+.levels{display:grid;gap:9px}
+.levels div{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr) 44px;gap:10px;align-items:center;font-size:14px}
+.levels span:last-child{text-align:right;color:var(--dim)}
+dl{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:0 32px}
+dl div{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:14px;padding:8px 0;border-top:1px solid var(--line);align-items:baseline}
+dt{color:var(--dim)}dd{margin:0;text-align:right;font-weight:600;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+dl div.wide{grid-column:1/-1}
+.said{font-size:17px;line-height:1.45;overflow-wrap:anywhere;max-height:9em;overflow:auto}
+.asked{color:var(--dim);font-size:13.5px}
+.ask{display:flex;gap:8px}
+.ask input{flex:1;min-height:42px;border-radius:11px;border:1px solid var(--line);background:var(--page);padding:0 13px}
+pre{margin:0;font:12.5px/1.5 ui-monospace,Consolas,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:230px;overflow:auto;color:var(--ink)}
+.alert{border-color:var(--crit)}
+.banner{background:var(--card);border:1px solid var(--warn);border-radius:12px;padding:10px 14px;font-weight:600}
+[hidden]{display:none!important}
+@media(max-width:980px){.top,.two,.half{grid-template-columns:minmax(0,1fr)}.pill{margin-left:0}}
+@media(max-width:460px){.levels div{grid-template-columns:minmax(0,1fr) 44px}.levels .bar{grid-column:1/-1;grid-row:2}}
+@media(prefers-reduced-motion:reduce){.bar>i{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="head">
+    <h1>Jaris · entraînement</h1>
+    <span class="meta" id="meta"></span>
+    <span class="pill" id="pill" role="status"><i></i><span id="pilltext">Chargement…</span></span>
+  </header>
+  <p class="banner" id="lost" hidden>La page ne reçoit plus de nouvelles du programme. La fenêtre noire est-elle encore ouverte ?</p>
+
+  <section class="grid top">
+    <div class="card">
+      <h2>Avancement de l'entraînement</h2>
+      <div class="hero num" id="percent">—</div>
+      <div class="bar" id="planbar" role="progressbar" aria-label="Avancement de l'entraînement" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+      <p class="sub num" id="plan1"></p>
+      <p class="sub num" id="plan2"></p>
+    </div>
+    <div class="card" id="session">
+      <h2 id="sestitle">Cette séance</h2>
+      <div class="clock num" id="clock"></div>
+      <div class="bar thin" id="sesbar" hidden><i></i></div>
+      <p class="sub num" id="sesnote"></p>
+      <pre id="crash" hidden></pre>
+      <p class="pick" id="hourslabel" hidden>Durée de la séance</p>
+      <div class="chips" id="hours" hidden></div>
+      <p class="pick" id="powerlabel" hidden>Puissance de la carte graphique</p>
+      <div class="chips" id="power" hidden></div>
+      <div class="row" style="margin-top:auto"><button class="go" id="main" hidden></button><button class="ghost" id="second" hidden></button></div>
+    </div>
+  </section>
+
+  <section class="grid tiles" id="tiles" aria-label="La machine en ce moment"></section>
+
+  <section class="grid two">
+    <div class="card">
+      <h2>Son erreur (plus c'est bas, mieux il devine la suite d'un texte)</h2>
+      <div class="legend" id="errlegend" hidden><span><i class="key"></i>pendant l'entraînement</span><span><i class="key dot"></i>sur des textes jamais lus</span></div>
+      <div class="plot" id="errplot"></div>
+      <details id="errtable" hidden><summary>Voir les valeurs</summary><div></div></details>
+    </div>
+    <div class="card">
+      <h2>Sa note à l'examen</h2>
+      <div class="score num" id="score">—</div>
+      <p class="sub num" id="examnote"></p>
+      <div class="levels" id="levels"></div>
+    </div>
+  </section>
+
+  <section class="grid two">
+    <div class="card">
+      <h2>Sa note au fil de l'entraînement</h2>
+      <div class="plot" id="examplot"></div>
+      <details id="examtable" hidden><summary>Voir les valeurs</summary><div></div></details>
+    </div>
+    <div class="card">
+      <h2>Température de la carte, dernière heure</h2>
+      <div class="plot" id="tempplot"></div>
+      <details id="temptable" hidden><summary>Voir les valeurs</summary><div></div></details>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Où il en est</h2>
+    <dl id="facts"></dl>
+  </section>
+
+  <section class="grid half">
+    <div class="card">
+      <h2>Ce qu'il lit</h2>
+      <div class="levels" id="reads"></div>
+      <p class="sub" id="readnote"></p>
+    </div>
+    <div class="card">
+      <h2>Il répond</h2>
+      <p class="asked" id="asked"></p>
+      <p class="said" id="said"></p>
+      <form class="ask" id="askform" hidden><input id="question" maxlength="400" placeholder="Pose-lui une question" aria-label="Question pour le modèle" autocomplete="off"><button class="ghost" id="asksend">Demander</button></form>
+      <p class="sub" id="asknote"></p>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Journal du programme</h2>
+    <pre id="log"></pre>
+  </section>
+</div>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ok = x => typeof x === 'number' && isFinite(x);
+const num = (x, d = 0, min = 0) => ok(x) ? x.toLocaleString('fr-FR', { maximumFractionDigits: d, minimumFractionDigits: min }) : '—';
+const plural = (x, word) => `${word}${x >= 2 ? 's' : ''}`;
+const big = x => !ok(x) ? '—' : x >= 1e9 ? `${num(x / 1e9, 2)} ${plural(x / 1e9, 'milliard')}` : x >= 1e6 ? `${num(x / 1e6, x < 1e7 ? 1 : 0)} ${plural(x / 1e6, 'million')}` : num(x);
+const span = m => { m = Math.max(0, m); const h = Math.floor(m / 60), r = Math.floor(m % 60); return h ? `${h} h ${String(r).padStart(2, '0')}` : `${r} min`; };
+const long = m => m >= 2880 ? `${num(m / 1440)} jours` : m >= 120 ? `${num(m / 60)} heures` : `${num(Math.max(1, m))} minutes`;
+const hour = t => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ');
+const day = t => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+const ago = s => s < 10 ? 'à l’instant' : s < 90 ? `il y a ${Math.round(s)} s` : s < 5400 ? `il y a ${Math.round(s / 60)} min` : s < 172800 ? `il y a ${Math.round(s / 3600)} h` : `il y a ${Math.round(s / 86400)} jours`;
+const soon = s => s <= 20 ? 'dans un instant' : s < 90 ? `dans ${Math.round(s)} s` : `dans ${Math.round(s / 60)} min`;
+const METHODS = { classique: 'classique', econome: 'économe en mémoire', leger: 'optimiseur léger', deporte: 'optimiseur dans la mémoire du PC' };
+const SOURCES = { web: 'Pages web', wiki: 'Wikipédia', code: 'Code Python', conversations: 'Conversations', monde: 'Programmes à suivre' };
+const LEVELS = ['Français', 'Compréhension', 'Savoir et raisonner', 'Code'];
+const POWERS = { 1: 'Maximale', 0.75: 'Moyenne', 0.5: 'Douce' };
+const LIVE = ['en cours', 'sauvegarde', 'refroidit', 'recul'];
+let S = null, at = 0, lost = false, sending = false, hours = 12, power = 1, asking = false, answer = null;
+try { hours = Number(localStorage.jarisHours) || 12; power = Number(localStorage.jarisPower) || 1; } catch {}
+
+// ---- les courbes -----------------------------------------------------------------------------------------------------
+const charts = {};
+function ticks(lo, hi, n = 4) {
+  if (!(hi > lo)) hi = lo + 1;
+  const raw = (hi - lo) / n, mag = 10 ** Math.floor(Math.log10(raw)), f = raw / mag, step = (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * mag, out = [];
+  for (let v = Math.floor(lo / step) * step; v < hi + step * .999; v += step) out.push(+v.toFixed(8));
+  return out;
+}
+/** Une courbe, avec ses points de contrôle, sa limite en pointillés, sa valeur au bout, et le survol qui lit chaque point. */
+function chart(id, c) {
+  const box = $(id), w = Math.max(300, Math.round(box.clientWidth)), h = c.h || 210, key = `${c.sig}|${w}`;
+  if (charts[id] && charts[id].key === key) return;
+  const pts = c.line.pts, dots = c.dots ? c.dots.pts : [];
+  if (pts.length < 2) { box.innerHTML = `<p class="empty">${esc(c.empty)}</p>`; charts[id] = { key }; return; }
+  const L = 46, R = 58, T = 14, B = 26, all = pts.concat(dots);
+  const x0 = Math.min(...all.map(p => p[0])), x1 = Math.max(...all.map(p => p[0])) || 1;
+  const ys = all.map(p => p[1]).concat(c.ref ? [c.ref.y] : []), tk = ticks(Math.min(...ys), Math.max(...ys)), y0 = tk[0], y1 = tk[tk.length - 1];
+  const X = x => L + (x - x0) / Math.max(1e-9, x1 - x0) * (w - L - R), Y = y => T + (1 - (y - y0) / Math.max(1e-9, y1 - y0)) * (h - T - B);
+  const last = pts[pts.length - 1], path = pts.map((p, i) => `${i ? 'L' : 'M'}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join('');
+  let s = `<svg viewBox="0 0 ${w} ${h}" height="${h}" role="img" tabindex="0" aria-label="${esc(c.label)}">`;
+  for (const t of tk) s += `<line class="gridl" x1="${L}" x2="${w - R}" y1="${Y(t).toFixed(1)}" y2="${Y(t).toFixed(1)}"/><text x="${L - 8}" y="${(Y(t) + 4).toFixed(1)}" text-anchor="end">${esc(c.yfmt(t))}</text>`;
+  for (const f of [0, .5, 1]) s += `<text x="${X(x0 + f * (x1 - x0)).toFixed(1)}" y="${h - 6}" text-anchor="${f === 0 ? 'start' : f === 1 ? 'end' : 'middle'}">${esc(c.xfmt(x0 + f * (x1 - x0)))}</text>`;
+  if (c.ref) s += `<line class="ref" x1="${L}" x2="${w - R}" y1="${Y(c.ref.y).toFixed(1)}" y2="${Y(c.ref.y).toFixed(1)}"/><text x="${w - R}" y="${(Y(c.ref.y) - 6).toFixed(1)}" text-anchor="end">${esc(c.ref.label)}</text>`;
+  s += `<path class="wash" d="${path}L${X(last[0]).toFixed(1)},${h - B}L${X(pts[0][0]).toFixed(1)},${h - B}Z"/><path class="ln" d="${path}"/>`;
+  for (const p of dots) s += `<circle class="d2" cx="${X(p[0]).toFixed(1)}" cy="${Y(p[1]).toFixed(1)}" r="4"/>`;
+  s += `<circle class="d1" cx="${X(last[0]).toFixed(1)}" cy="${Y(last[1]).toFixed(1)}" r="4"/><text class="end" x="${(X(last[0]) + 9).toFixed(1)}" y="${(Y(last[1]) + 4).toFixed(1)}">${esc(c.yfmt(last[1]))}</text>`;
+  s += `<line class="cross" y1="${T}" y2="${h - B}" hidden/><circle class="d1 hl" r="5" hidden/></svg><div class="tip" hidden></div>`;
+  box.innerHTML = s;
+  charts[id] = { key, c, X, Y, w, at: -1 };
+  if (!box.dataset.wired) {
+    box.dataset.wired = 1;
+    const svg = () => box.querySelector('svg');
+    box.addEventListener('pointermove', e => { const m = charts[id], r = svg()?.getBoundingClientRect(); if (!m.c || !r) return; const px = (e.clientX - r.left) * m.w / r.width; let best = 0; m.c.line.pts.forEach((p, i) => { if (Math.abs(m.X(p[0]) - px) < Math.abs(m.X(m.c.line.pts[best][0]) - px)) best = i; }); point(id, best); });
+    box.addEventListener('pointerleave', () => point(id, -1));
+    box.addEventListener('focusin', () => { const m = charts[id]; if (m.c && m.at < 0) point(id, m.c.line.pts.length - 1); });
+    box.addEventListener('focusout', () => point(id, -1));
+    box.addEventListener('keydown', e => { const m = charts[id]; if (!m.c || !/^Arrow(Left|Right)$/.test(e.key)) return; e.preventDefault(); point(id, Math.min(m.c.line.pts.length - 1, Math.max(0, (m.at < 0 ? m.c.line.pts.length - 1 : m.at) + (e.key === 'ArrowLeft' ? -1 : 1)))); });
+  }
+}
+/** Le survol : un trait vertical sur le point le plus proche, et une bulle qui dit chaque valeur à cet endroit. */
+function point(id, i) {
+  const m = charts[id], box = $(id), cross = box.querySelector('.cross'), hl = box.querySelector('.hl'), tip = box.querySelector('.tip');
+  if (!m || !m.c || !cross) return;
+  m.at = i;
+  cross.toggleAttribute('hidden', i < 0); hl.toggleAttribute('hidden', i < 0); tip.hidden = i < 0;
+  if (i < 0) return;
+  const p = m.c.line.pts[i], x = m.X(p[0]);
+  cross.setAttribute('x1', x); cross.setAttribute('x2', x); hl.setAttribute('cx', x); hl.setAttribute('cy', m.Y(p[1]));
+  tip.textContent = '';
+  const add = (cls, parts) => { const d = document.createElement('div'); d.className = cls; for (const [tag, text, c] of parts) { const e = document.createElement(tag); if (c) e.className = c; e.textContent = text; d.append(e); } tip.append(d); };
+  add('h', [['span', m.c.xtip ? m.c.xtip(p[0]) : m.c.xfmt(p[0])]]);
+  add('r', [['i', '', 'key'], ['b', m.c.yfmt(p[1])], ['span', m.c.line.name]]);
+  if (m.c.dots) {                                             // le contrôle le plus proche de cet endroit, s'il y en a un tout près
+    const near = m.c.dots.pts.reduce((a, d) => !a || Math.abs(d[0] - p[0]) < Math.abs(a[0] - p[0]) ? d : a, null);
+    if (near && Math.abs(m.X(near[0]) - x) < 40) add('r', [['i', '', 'key dot'], ['b', m.c.yfmt(near[1])], ['span', m.c.dots.name]]);
+  }
+  if (m.c.ref) add('r', [['span', m.c.ref.label]]);
+  const r = box.getBoundingClientRect(), left = x * r.width / m.w;
+  tip.style.left = `${left > r.width - tip.offsetWidth - 24 ? left - tip.offsetWidth - 12 : left + 12}px`;
+}
+/** La petite courbe d'une tuile : la dernière heure, en gris, avec un point sur la valeur de maintenant. */
+function spark(values) {
+  const v = values.filter(ok);
+  if (v.length < 3) return '';
+  const lo = Math.min(...v), hi = Math.max(...v), W = 200, H = 30, X = i => 3 + i / (v.length - 1) * (W - 8), Y = y => H - 4 - (hi > lo ? (y - lo) / (hi - lo) : .5) * (H - 9);
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path d="${v.map((y, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(y).toFixed(1)}`).join('')}" fill="none" stroke="var(--dim)" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`;
+}
+function table(id, head, rows) {
+  const box = $(id); box.hidden = !rows.length;
+  if (!rows.length || box.dataset.sig === JSON.stringify(rows)) return;
+  box.dataset.sig = JSON.stringify(rows);
+  const t = document.createElement('table'), line = (cells, tag) => { const tr = document.createElement('tr'); for (const c of cells) { const e = document.createElement(tag); e.textContent = c; tr.append(e); } t.append(tr); };
+  line(head, 'th'); rows.forEach(r => line(r, 'td'));
+  box.querySelector('div').replaceChildren(t);
+}
+const sample = (list, n) => list.length <= n ? list : Array.from({ length: n }, (_, i) => list[Math.round(i * (list.length - 1) / (n - 1))]);
+
+// ---- les commandes ---------------------------------------------------------------------------------------------------
+async function post(path, body = {}) {
+  if (sending) return null;
+  sending = true; draw();
+  let got = null;
+  try { got = await (await fetch(path, { method: 'POST', body: JSON.stringify(body) })).json(); } catch {}
+  sending = false;
+  if (got && got.entrainement) { S = got; at = Date.now(); }
+  draw();
+  return got;
+}
+function show(id, on, text) { const e = $(id); e.hidden = !on; if (on && text !== undefined) e.textContent = text; }
+function button(id, text, act, off) { const b = $(id); b.hidden = !text; b.textContent = text || ''; b.onclick = act || null; b.disabled = sending || !!off; }
+function chips(id, label, values, current, text, pick) {
+  show(label, true);
+  const box = $(id); box.hidden = false;
+  const sig = values.join() + '|' + current;
+  if (box.dataset.sig !== sig) { box.dataset.sig = sig; box.innerHTML = values.map(v => `<button type="button" aria-pressed="${v === current}" data-v="${v}">${esc(text(v))}</button>`).join(''); }
+  box.onclick = e => { const b = e.target.closest('button'); if (b) { pick(Number(b.dataset.v)); draw(); } };
+}
+$('askform').onsubmit = async e => {
+  e.preventDefault();
+  const text = $('question').value.trim();
+  if (!text || asking) return;
+  asking = true; answer = { texte: text }; draw();
+  let got = null;
+  try { got = await (await fetch('/api/question', { method: 'POST', body: JSON.stringify({ texte: text }) })).json(); } catch {}
+  asking = false; answer = { texte: text, ...(got || { erreur: 'Le programme ne répond pas.' }) };
+  $('question').value = ''; draw();
+};
+
+// ---- l'affichage -----------------------------------------------------------------------------------------------------
+const TILES = ['vitesse', 'chaleur', 'carte', 'memcarte', 'ram', 'cpu'];
+$('tiles').innerHTML = TILES.map(t => `<div class="card tile" id="t-${t}"><h2></h2><div class="v num"></div><div class="bar thin" hidden><i></i></div><div class="s"></div><div class="n num"></div></div>`).join('');
+function tile(id, title, value, unit, note, o = {}) {
+  const box = $(`t-${id}`), bar = box.querySelector('.bar');
+  box.querySelector('h2').textContent = title;
+  box.querySelector('.v').innerHTML = `${esc(value)}${unit && value !== '—' ? ` <small>${esc(unit)}</small>` : ''}`;
+  bar.hidden = !ok(o.meter);
+  if (ok(o.meter)) { bar.firstChild.style.width = `${Math.min(100, Math.max(0, o.meter))}%`; bar.dataset.s = o.status || ''; }
+  const sp = o.trend ? spark(o.trend) : '';
+  if (box.querySelector('.s').dataset.sig !== sp) { box.querySelector('.s').dataset.sig = sp; box.querySelector('.s').innerHTML = sp; }
+  const n = box.querySelector('.n'); n.textContent = '';
+  if (o.flag) { const f = document.createElement('span'); f.className = 'flag'; f.dataset.s = o.flag[0]; f.append(document.createElement('i'), o.flag[1]); n.append(f); }
+  if (note) { const t = document.createElement('span'); t.textContent = note; n.append(t); }
+}
+
+function draw() {
+  $('lost').hidden = !lost;
+  if (!S) return;
+  const R = S.entrainement, M = S.machine || {}, cards = M.cartes || [], run = R.etat, starting = !!R.demarre || run === 'textes', live = LIVE.includes(run) && !starting;
+  const since = (Date.now() - at) / 1000, now = S.maintenant + since, stale = ok(R.maj) ? now - R.maj : 0;
+  const done = ok(R.jetons) && R.prevu_jetons ? Math.min(1, R.jetons / R.prevu_jetons) : 0, col = k => (S.mesures || []).map(r => r[k]);
+  const hot = Math.max(...cards.map(c => c.temperature).filter(ok), -1), limit = R.chaleur || 0;
+
+  // l'en-tête
+  const params = R.parametres ? `${big(R.parametres)} de paramètres` : 'grand modèle', name = cards.length > 1 ? `${cards.length} cartes graphiques` : (cards[0]?.nom || S.pc.carte);
+  $('meta').textContent = `${params} · ${name || 'pas de carte graphique utilisable'}`;
+  const pill = run === 'erreur' ? ['crit', 'Erreur'] : starting ? ['', 'Démarrage…'] : run === 'sauvegarde' ? ['good', 'Sauvegarde…'] : run === 'refroidit' ? ['warn', 'Pause : la carte refroidit']
+    : run === 'recul' ? ['warn', 'Retour à la dernière sauvegarde'] : run === 'en cours' ? ['good', 'En cours'] : run === 'fini' ? ['good', 'Terminé'] : run === 'arrêté' ? ['', 'En pause'] : ['', 'Pas encore commencé'];
+  $('pill').dataset.s = pill[0]; $('pilltext').textContent = pill[1];
+  document.title = `${num(100 * done, done < .1 ? 2 : 1)} % · Jaris`;
+
+  // l'avancement
+  $('percent').innerHTML = `${num(100 * done, done < .01 ? 3 : done < .1 ? 2 : 1, done < .01 ? 3 : done < .1 ? 2 : 1)} <small>%</small>`;
+  $('planbar').firstChild.style.width = `${100 * done}%`; $('planbar').setAttribute('aria-valuenow', (100 * done).toFixed(2));
+  $('plan1').innerHTML = R.prevu_jetons ? `<b>${esc(big(R.jetons || 0))}</b> de jetons lus sur ${esc(big(R.prevu_jetons))}` : 'L’entraînement n’a pas encore commencé.';
+  $('plan2').innerHTML = run === 'fini' ? `Terminé en <b>${esc(long(R.minutes))}</b> d’entraînement.`
+    : live && ok(R.reste) && R.vitesse ? `Encore <b>${esc(long(R.reste))}</b> à ce rythme · fin vers le <b>${esc(day(Date.now() + R.reste * 60000))}</b>`
+    : ok(R.minutes) && R.minutes > 0 ? `Déjà <b>${esc(long(R.minutes))}</b> d’entraînement en tout.` : '';
+
+  // la séance et ses boutons
+  for (const id of ['sesbar', 'crash', 'hours', 'hourslabel', 'power', 'powerlabel']) $(id).hidden = true;
+  button('main'); button('second'); $('session').classList.toggle('alert', run === 'erreur');
+  $('clock').classList.toggle('words', !live || starting);
+  const go = () => post('/api/demarrer', { heures: hours, puissance: power });
+  const pickers = () => {
+    chips('hours', 'hourslabel', [2, 6, 12, 24, 240], hours, v => v === 240 ? '10 jours' : `${v} h`, v => { hours = v; try { localStorage.jarisHours = v; } catch {} });
+    chips('power', 'powerlabel', [1, 0.75, 0.5], power, v => `${POWERS[v]}, ${v * 100} %`, v => { power = v; try { localStorage.jarisPower = v; } catch {} });
+  };
+  const talk = async () => { const open = S.discussion; await post('/api/discuter'); setTimeout(() => window.open(`http://localhost:${Number(location.port) + 1}`, '_blank'), open ? 0 : 15000); };
+  if (run === 'erreur') {
+    $('sestitle').textContent = 'Problème'; $('clock').textContent = 'Arrêté sur une erreur';
+    $('sesnote').textContent = 'La dernière sauvegarde est intacte.';
+    show('crash', true, R.journal || 'Le journal est vide.'); pickers();
+    button('main', 'Reprendre l’entraînement', go);
+    button('second', 'Copier le message', async () => { try { await navigator.clipboard.writeText(R.journal || ''); $('second').textContent = 'Copié'; } catch {} });
+  } else if (starting) {
+    $('sestitle').textContent = 'Cette séance'; $('clock').textContent = 'Démarrage…';
+    $('sesnote').textContent = 'Le modèle se prépare et va chercher ses premiers textes. Cela peut prendre quelques minutes.';
+    button('main', 'Arrêter', () => post('/api/arreter'));
+  } else if (live) {
+    const left = ok(R.prevu) ? Math.max(0, R.prevu - R.minutes - (run === 'en cours' ? stale / 60 : 0)) : null, spent = (R.seance || 0) + (run === 'en cours' ? stale / 60 : 0);
+    $('sestitle').textContent = 'Cette séance, il reste';
+    $('clock').innerHTML = left === null ? 'Sans limite' : `${esc(span(left))} <small>${String(Math.floor(left * 60 % 60)).padStart(2, '0')} s</small>`;
+    if (left !== null) { $('sesbar').hidden = false; $('sesbar').firstChild.style.width = `${100 * spent / Math.max(1e-9, spent + left)}%`; }
+    $('sesnote').textContent = `Commencée il y a ${span(spent)}` + (left !== null ? ` · fin vers ${hour(Date.now() + left * 60000)}` : '') + (R.puissance && R.puissance < 1 ? ` · puissance ${Math.round(R.puissance * 100)} %` : '');
+    button('main', run === 'sauvegarde' ? 'Sauvegarde…' : 'Arrêter et sauvegarder', () => post('/api/arreter'), run === 'sauvegarde');
+  } else if (run === 'fini') {
+    $('sestitle').textContent = 'Entraînement terminé'; $('clock').textContent = span(R.minutes);
+    $('sesnote').textContent = 'Tu peux lui parler.';
+    button('main', S.discussion ? 'Ouvrir la discussion' : 'Discuter avec Jaris', talk);
+  } else {
+    const began = run === 'arrêté';
+    $('sestitle').textContent = began ? 'En pause' : 'Prêt à démarrer';
+    $('clock').textContent = began ? 'Reprends quand tu veux' : 'Choisis une durée';
+    $('sesnote').textContent = began ? 'Il reprendra exactement là où il s’est arrêté.' : 'Tu pourras arrêter et reprendre autant de fois que tu veux.';
+    pickers();
+    button('main', began ? 'Reprendre l’entraînement' : 'Démarrer l’entraînement', go, !S.pc.carte && !cards.length);
+    if (began && !S.discussion) button('second', 'Discuter avec Jaris', talk);
+  }
+
+  // la machine, maintenant
+  const heat = !ok(hot) || hot < 0 ? null : run === 'refroidit' ? ['crit', 'en pause, elle refroidit'] : limit && hot >= limit - 3 ? ['serious', 'très chaude'] : limit && hot >= limit - 8 ? ['warn', 'chaude'] : ['good', 'normale'];
+  const used = cards.reduce((a, c) => a + (c.memoire_prise || 0), 0), room = cards.reduce((a, c) => a + (c.memoire || 0), 0), util = cards.length ? cards.reduce((a, c) => a + (c.utilisation || 0), 0) / cards.length : null;
+  const watts = cards.reduce((a, c) => a + (c.watts || 0), 0), fan = Math.max(...cards.map(c => c.ventilateur).filter(ok), -1);
+  tile('vitesse', 'Vitesse', run === 'en cours' && ok(R.vitesse) ? num(R.vitesse) : '—', 'jetons / s', run === 'en cours' && ok(R.vitesse) ? `${big(R.vitesse * 86400)} par jour` : 'à l’arrêt', { trend: col(6) });
+  tile('chaleur', 'Température de la carte', hot >= 0 ? num(hot) : '—', '°C', limit ? `limite ${num(limit)} °C` : '', { meter: hot >= 0 ? 100 * hot / (limit ? limit + 7 : 95) : null, status: heat && heat[0] !== 'good' ? heat[0] : '', flag: heat, trend: col(1) });
+  tile('carte', 'Carte graphique', ok(util) ? num(util) : '—', '%', [watts ? `${num(watts)} W` : '', fan >= 0 ? `ventilateur ${num(fan)} %` : ''].filter(Boolean).join(' · ') || 'utilisation', { meter: util, trend: col(2) });
+  tile('memcarte', 'Mémoire de la carte', room ? num(used, 1) : '—', room ? `sur ${num(room, 0)} Go` : '', room ? `${num(100 * used / room)} % prise` : '', { meter: room ? 100 * used / room : null, status: room && used / room > .95 ? 'warn' : '' });
+  tile('ram', 'Mémoire du PC', M.ram ? num(M.ram.prise, 1) : '—', M.ram ? `sur ${num(M.ram.total, 0)} Go` : '', M.ram ? `${num(100 * M.ram.prise / M.ram.total)} % prise` : '', { meter: M.ram ? 100 * M.ram.prise / M.ram.total : null, status: M.ram && M.ram.prise / M.ram.total > .93 ? 'warn' : '' });
+  tile('cpu', 'Processeur', ok(M.processeur) ? num(M.processeur) : '—', '%', 'utilisation', { meter: M.processeur, trend: col(5) });
+
+  // l'erreur
+  const hist = R.historique || [], ctl = (R.controles || []).filter(c => ok(c.erreur)), xmin = m => m >= 2880 ? `${num(m / 1440, 1)} j` : m >= 120 ? `${num(m / 60, 1)} h` : `${num(m)} min`;
+  $('errlegend').hidden = hist.length < 2 || !ctl.length;
+  chart('errplot', { sig: `${hist.length}|${hist.at(-1)}|${ctl.length}`, label: 'Courbe de l’erreur pendant l’entraînement', empty: 'La courbe apparaît après quelques minutes d’entraînement.',
+    line: { name: 'pendant l’entraînement', pts: hist }, dots: ctl.length ? { name: 'sur des textes jamais lus', pts: ctl.map(c => [c.minutes, c.erreur]) } : null,
+    xfmt: xmin, xtip: m => `Après ${span(m)} d’entraînement`, yfmt: y => num(y, 2, 2) });
+  table('errtable', ['Temps d’entraînement', 'Erreur'], sample(hist, 10).map(p => [span(p[0]), num(p[1], 3, 3)]));
+
+  // l'examen
+  const exams = R.examens || [], E = exams.at(-1);
+  $('score').innerHTML = E ? `${esc(num(E.note, 1))} <small>sur 100</small>` : '—';
+  const next = ok(R.prochain_examen) ? R.prochain_examen - now : null;
+  $('examnote').textContent = E ? `Dernier examen ${ago(Math.max(0, (R.minutes - E.minutes) * 60 + (live ? stale : 0)))}` + (ok(E.secondes) ? `, fait en ${num(E.secondes)} s` : '') + (live && next !== null ? ` · prochain ${soon(next)}` : '')
+    : live ? 'Le premier examen arrive après une minute d’entraînement.' : 'Pas encore d’examen.';
+  $('levels').innerHTML = E ? LEVELS.map(k => { const v = Number((E.niveaux || {})[k]) || 0; return `<div><span>${esc(k)}</span><span class="bar thin"><i style="width:${Math.min(100, Math.max(0, v))}%"></i></span><span class="num">${esc(num(v, 1))}</span></div>`; }).join('') : '';
+  chart('examplot', { sig: `${exams.length}|${E ? E.note : ''}`, label: 'Courbe de la note à l’examen', empty: 'La courbe apparaît après deux examens.',
+    line: { name: 'note sur 100', pts: exams.map(e => [e.minutes, e.note]) }, xfmt: xmin, xtip: m => `Après ${span(m)} d’entraînement`, yfmt: y => num(y, 1) });
+  table('examtable', ['Temps d’entraînement', 'Note', ...LEVELS], exams.slice(-12).map(e => [span(e.minutes), num(e.note, 1), ...LEVELS.map(k => num(Number((e.niveaux || {})[k]) || 0, 1))]));
+
+  // la température
+  const temps = (S.mesures || []).filter(r => ok(r[1])).map(r => [r[0], r[1]]);
+  chart('tempplot', { sig: `${temps.length}|${temps.at(-1)}|${limit}`, label: 'Température de la carte graphique sur la dernière heure', empty: cards.length ? 'La courbe apparaît dans quelques secondes.' : 'Température illisible sur ce PC (pilote NVIDIA introuvable).',
+    line: { name: 'température', pts: temps }, ref: limit ? { y: limit, label: `Pause à ${num(limit)} °C` } : null, xfmt: t => hour(t * 1000), yfmt: y => `${num(y)} °C` });
+  table('temptable', ['Heure', 'Température'], sample(temps, 10).map(p => [hour(p[0] * 1000), `${num(p[1])} °C`]));
+
+  // ce qu'il lit
+  const read = (R.textes || {}).lus || {}, total = Object.values(read).reduce((a, b) => a + b, 0);
+  $('reads').innerHTML = total ? Object.keys(SOURCES).filter(k => read[k]).map(k => `<div><span>${esc(SOURCES[k])}</span><span class="bar thin"><i style="width:${100 * read[k] / total}%"></i></span><span class="num">${esc(num(100 * read[k] / total))} %</span></div>`).join('') : '';
+  $('readnote').textContent = (R.textes || {}).souci ? `Souci avec les textes : ${R.textes.souci}` : total ? 'Des textes en français vérifiés, téléchargés au fur et à mesure.' : 'Rien de lu pendant cette séance pour l’instant.';
+
+  // où il en est
+  const A = R.annonce, saves = ctl.length, facts = [];
+  if (ok(R.etape)) facts.push(['Corrections faites', num(R.etape)]);
+  if (ok(R.minutes)) facts.push(['Temps d’entraînement', long(R.minutes)]);
+  if (ok(R.erreur)) facts.push(['Erreur maintenant', num(R.erreur, 3, 3)]);
+  if (ctl.length) facts.push(['Sur textes jamais lus', num(ctl.at(-1).erreur, 3, 3)]);
+  if (live && ok(R.prochaine_sauvegarde)) facts.push(['Prochaine sauvegarde', soon(R.prochaine_sauvegarde - now)]);
+  if (saves) facts.push(['Dernière sauvegarde', ago(Math.max(0, (R.minutes - ctl.at(-1).minutes) * 60 + (live ? stale : 0)))]);
+  if ((R.reculs || []).length) facts.push(['Retours en arrière', num(R.reculs.length)]);
+  if (R.repos) facts.push(['Pauses pour refroidir', span(R.repos / 60)]);
+  if (A) facts.push(['Application Jaris', A.envoi ? `chiffres envoyés ${ago(Math.max(0, now - A.envoi))}` : A.panne ? 'envoi impossible pour l’instant' : 'premier envoi à venir']);
+  if (R.methode) facts.push(['Méthode', METHODS[R.methode] || R.methode]);
+  if (live && stale > 240 && run === 'en cours') facts.push(['Dernier signe de vie', ago(stale)]);
+  if (S.pc && ok(S.pc.disque)) facts.push(['Place libre sur le disque', `${num(S.pc.disque)} Go`]);
+  if (R.sortie) facts.push(['Fichier du modèle', R.sortie, 'wide']);
+  $('facts').innerHTML = facts.map(([k, v, c]) => `<div${c ? ` class="${c}"` : ''}><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('') || '<div><dt>Rien à montrer avant le premier démarrage.</dt><dd></dd></div>';
+
+  // il répond
+  const C = (R.controles || []).at(-1), canAsk = !!S.tourne && run === 'en cours';
+  if (answer) { $('asked').textContent = `« ${answer.texte} »`; $('said').textContent = asking ? 'Il réfléchit…' : answer.reponse ?? answer.erreur ?? ''; }
+  else if (C && C.essai) { $('asked').textContent = '« Bonjour ! Comment vas-tu ? »'; $('said').textContent = C.essai; }
+  else { $('asked').textContent = ''; $('said').textContent = 'Sa première réponse arrive avec la première sauvegarde.'; }
+  $('askform').hidden = !canAsk; $('asksend').disabled = asking; $('question').disabled = asking;
+  $('asknote').textContent = canAsk ? 'Il répond entre deux corrections : compte quelques secondes à une minute.' : live || starting ? '' : 'Pendant l’entraînement, tu pourras lui poser une question ici.';
+
+  // le journal
+  const log = $('log'), bottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 8;
+  if (log.textContent !== (S.journal || '')) { log.textContent = S.journal || 'Le journal est vide.'; if (bottom) log.scrollTop = log.scrollHeight; }
+}
+
+async function tick() {
+  try { const got = await (await fetch('/api/etat')).json(); if (!sending) { S = got; at = Date.now(); } lost = false; } catch { lost = true; }
+  draw();
+}
+tick(); setInterval(tick, 2000); setInterval(draw, 1000); addEventListener('resize', draw);
+}
+</script>
+</body>
+</html>

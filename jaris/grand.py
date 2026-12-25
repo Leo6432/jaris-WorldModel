@@ -100,8 +100,9 @@ class Calm:
     redescende de quelques degrés.
     """
 
-    def __init__(self, power=1., limit=83, say=print, stopped=lambda: False, read=temperature, sleep=time.sleep):
+    def __init__(self, power=1., limit=83, say=print, stopped=lambda: False, read=temperature, sleep=time.sleep, state=None):
         self.power, self.limit, self.say, self.stopped, self.read, self.sleep = min(1., max(.1, power)), limit, say, stopped, read, sleep
+        self.state = state                                  # appelé avec True quand la pause commence, False quand elle finit
         self.last, self.looked, self.paused = None, 0., 0.
 
     def after(self, seconds):
@@ -115,10 +116,14 @@ class Calm:
             return
         start = time.time()
         self.say(f"      carte graphique à {self.last} °C : je fais une pause pour la laisser refroidir")
+        if self.state:
+            self.state(True)
         while self.last is not None and self.last > self.limit - 8 and not self.stopped():
             self.sleep(5)
             self.last = self.read()
         self.paused += time.time() - start
+        if self.state:
+            self.state(False)
         self.say(f"      carte graphique à {self.last} °C : je reprends")
 
 
@@ -317,6 +322,8 @@ def session(a, net, streak, until):
         """Écrit où en est l'entraînement, pour la page de pilotage (studio.py)."""
         seen_by.update(etat=etat, minutes=round(minutes(), 2), seance=round((time.time() - start) / 60, 2), etape=step, jetons=tokens,
                        avancement=round(tokens / planned, 6), maj=time.time(), **more)
+        if public:                                          # l'application Jaris a-t-elle bien reçu les derniers chiffres ?
+            seen_by["annonce"] = dict(envoi=public.sent or None, panne=public.failed)
         board.with_suffix(".tmp").write_text(json.dumps(seen_by, ensure_ascii=False), encoding="utf-8")
         os.replace(board.with_suffix(".tmp"), board)
         if public and etat != "textes":                     # l'annonce publique (jaris/annonce.py) : au plus toutes les 10 minutes
@@ -408,7 +415,9 @@ def session(a, net, streak, until):
 
     log, last, pause = [], time.time(), a.examen * 60
     saved = time.time() - max(0, a.sauver * 60 - 600)        # première sauvegarde après 10 minutes, puis à l'intervalle choisi
-    calm = Calm(a.puissance, a.chaleur if fast else 0, lambda line: print(line, flush=True), stop.exists)
+    calm = Calm(a.puissance, a.chaleur if fast else 0, lambda line: print(line, flush=True), stop.exists,
+                state=lambda hot: report("refroidit" if hot else "en cours", temperature=calm.last))
+    seen_by["chaleur"] = calm.limit                         # la température où l'entraînement fait une pause (0 : jamais)
     examined = time.time() - pause + 60              # premier examen après une minute d'entraînement
     end = "fini"
     try:
@@ -452,7 +461,8 @@ def session(a, net, streak, until):
                     history[:] = [[round((a[0] + b[0]) / 2, 2), round((a[1] + b[1]) / 2, 4)] for a, b in zip(history[::2], history[1::2])]
                 report(erreur=round(error, 4), monde=round(sum(l[1] for l in log) / len(log), 4), vitesse=round(speed),
                        reste=round(left), textes=dict(lus=dict(flux.read), souci=flux.trouble), temperature=calm.last,
-                       puissance=calm.power)
+                       puissance=calm.power, repos=round(calm.paused), prochain_examen=round(examined + pause),
+                       prochaine_sauvegarde=round(saved + a.sauver * 60))
                 print(f"{minutes():8.1f} min  étape {step:7d}  erreur {error:.3f}  {speed:,.0f} jetons/s  "
                       f"{100 * tokens / planned:.3f} % du plan  reste {left / 1440:.1f} jours à ce rythme"
                       + (f"  (textes : {flux.trouble})" if flux.trouble else ""), flush=True)

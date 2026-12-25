@@ -53,7 +53,9 @@ def test_a_failed_announcement_never_stops_training():
     assert a.send(BOARD) is False and a.send(BOARD) is False
     assert len(said) == 1 and "l'entraînement continue" in said[0]                           # dit une seule fois
     a.api = FakeHub()
+    assert a.sent == 0
     assert a.send(BOARD) is True and a.failed is False
+    assert time.time() - a.sent < 5                                                          # l'heure du dernier envoi réussi, pour la page de pilotage
 
 
 def test_the_token_is_never_shown_but_stars_prove_the_paste_worked():

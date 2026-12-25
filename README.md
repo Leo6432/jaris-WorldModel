@@ -120,9 +120,19 @@ Le modèle, ses textes et ses réglages sont rangés dans un dossier fixe du PC,
 dossier personnel (ou celui que donne la variable `JARIS_MODELE`), et non dans le dossier du
 programme : télécharger une nouvelle version du programme ne les perd pas.
 
-La page pilote l'entraînement du grand Jaris (990 millions de paramètres). Il avance par séances :
-on choisit une durée, on arrête et on reprend quand on veut, et le plan complet se compte en jetons
-lus (environ 20 milliards, soit des mois de calcul sur un seul PC). Sans la page :
+La page est le tableau de bord du grand Jaris (990 millions de paramètres), dans le navigateur :
+
+- **l'avancement** en pour cent, les jetons lus, le temps qui reste et la date de fin à ce rythme ;
+- **la machine** en direct : vitesse (jetons par seconde), température de la carte et sa limite,
+  utilisation, watts, ventilateur, mémoire de la carte, mémoire du PC, processeur
+  (`jaris/machine.py`, relevés toutes les 5 secondes, courbe de la dernière heure) ;
+- **le modèle** : la courbe de son erreur, sa note à l'examen et ses quatre niveaux, ce qu'il lit ;
+- **une question à lui poser pendant qu'il s'entraîne**, et le journal du programme ;
+- les boutons : durée de la séance, puissance de la carte, démarrer, arrêter et sauvegarder.
+
+Il avance par séances : on choisit une durée, on arrête et on reprend quand on veut, et le plan
+complet se compte en jetons lus (environ 20 milliards, soit des mois de calcul sur un seul PC).
+La page ne charge rien depuis Internet et ne parle qu'à ce programme. Sans la page :
 
 ```bash
 python -m jaris.grand --heures 12
