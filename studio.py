@@ -116,6 +116,10 @@ class Studio:
         try:
             run = json.loads(boards[-1].read_text(encoding="utf-8"))
         except (IndexError, ValueError):                      # pas encore de suivi : rien de lancé, ou démarrage
+            online = self.far["baton"] if self.relay and not crashed else {}
+            if online.get("jetons"):                          # machine neuve : la sauvegarde qui attend en ligne (vu chez Léo : la page disait « 0 »
+                return dict(etat="copie" if alive else "arrêté", jetons=online["jetons"], prevu_jetons=online.get("prevu_jetons"),      # pendant le téléchargement)
+                            avancement=online.get("avancement"), minutes=0, historique=[], controles=[], examens=[], version="commun", reprenable=False)
             return dict(etat="erreur" if crashed else "aucun", demarre=alive, journal=tail(self.home() / "journal.log", 14) if crashed else "")
         run["version"] = boards[-1].name.split(".")[0]
         run["reprenable"] = (self.home() / f"{run['version']}.suite.pt").exists()

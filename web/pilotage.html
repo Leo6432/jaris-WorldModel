@@ -426,7 +426,7 @@ function draw() {
     $('sesnote').textContent = `Dernières nouvelles ${ago(Math.max(0, now - R.maj))}. Pour entraîner ici, arrête-le là-bas d’abord : sa sauvegarde arrivera toute seule.`;
   } else if (run === 'copie') {                               // la sauvegarde voyage : vers le lieu sûr, ou depuis lui avant de reprendre
     $('sestitle').textContent = S.pret ? 'Entre deux tours' : 'Sauvegarde en route'; $('clock').textContent = 'Copie de la sauvegarde…';
-    $('sesnote').textContent = S.pret ? 'Elle est copiée en lieu sûr, puis l’entraînement repart tout seul.'
+    $('sesnote').textContent = S.pret ? 'Elle passe entre le lieu sûr et cette machine, puis l’entraînement repart tout seul. Cela peut prendre plusieurs minutes.'
       : 'Elle voyage entre ce PC et le dépôt en ligne (environ 12 Go). Laisse cette fenêtre ouverte jusqu’à la fin.';
     if (S.pret) button('main', 'Arrêter après la copie', () => post('/api/arreter'));
   } else if (run === 'fini') {

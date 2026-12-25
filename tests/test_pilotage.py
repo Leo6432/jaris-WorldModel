@@ -160,7 +160,7 @@ def test_between_two_rounds_on_a_lent_card_the_page_says_the_save_is_travelling(
     safe.mkdir()
     seen, _ = look(tmp_path, monkeypatch, "pause", colab=str(safe))
     assert seen["errors"] == [] and seen["pill"] == "Copie de la sauvegarde…" and seen["clock"] == "Copie de la sauvegarde…"
-    assert seen["session"] == "Entre deux tours | Elle est copiée en lieu sûr, puis l’entraînement repart tout seul."
+    assert seen["session"].startswith("Entre deux tours | Elle passe entre le lieu sûr et cette machine, puis l’entraînement repart tout seul.")
     assert seen["main"] == "Arrêter après la copie" and seen["pickers"] == 0 and (tmp_path / "commun.stop").exists()
     assert "Carte prêtée sauvegarde copiée dans Google Drive toutes les 2 heures" in seen["facts"]
 

@@ -245,6 +245,13 @@ def test_with_the_relay_the_pc_sends_its_save_online_and_watches_the_other_machi
     monkeypatch.setattr(studio, "GRAND", studio.MODELS)
     monkeypatch.setattr(studio, "machine", lambda: "PC")
     monkeypatch.setattr(desk, "launch", lambda name, args, log: started.append(args))
+    desk.far["baton"] = dict(jetons=4_227_072, prevu_jetons=19_810_219_520, avancement=.000213, machine="PC", envoi=1)
+    waiting = desk.run()                                                          # machine neuve : on voit la sauvegarde qui attend en ligne, pas « 0 »
+    assert (waiting["etat"], waiting["jetons"], waiting["avancement"]) == ("arrêté", 4_227_072, .000213)
+    desk.jobs["train"] = Job(None)
+    assert desk.run()["etat"] == "copie"                                          # … et pendant son téléchargement, que la sauvegarde est en route
+    del desk.jobs["train"]
+    desk.far["baton"] = {}
     desk.start(None, 1.)                                                          # sur le PC : une seule séance, envoyée en ligne à l'arrêt
     assert started[-1] == ["-m", "jaris.colab", "--depot", "moi/modele", "--local", str(studio.GRAND), "--tour", "100000", "--puissance", "1.0"]
     desk.away = True
