@@ -230,7 +230,7 @@ const day = t => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month
 const shortday = t => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
 const ago = s => s < 10 ? 'à l’instant' : s < 90 ? `il y a ${Math.round(s)} s` : s < 5400 ? `il y a ${Math.round(s / 60)} min` : s < 172800 ? `il y a ${Math.round(s / 3600)} h` : `il y a ${Math.round(s / 86400)} jours`;
 const soon = s => s <= 20 ? 'dans un instant' : s < 90 ? `dans ${Math.round(s)} s` : `dans ${Math.round(s / 60)} min`;
-const METHODS = { classique: 'classique', econome: 'économe en mémoire', leger: 'optimiseur léger', deporte: 'optimiseur dans la mémoire du PC' };
+const METHODS = { classique: 'tout sur la carte graphique', econome: 'tout sur la carte, économe en mémoire', leger: 'optimiseur léger', deporte: 'optimiseur dans la mémoire du PC' };
 const SOURCES = { web: 'Pages web', wiki: 'Wikipédia', code: 'Code Python', conversations: 'Conversations', monde: 'Programmes à suivre' };
 const LEVELS = ['Français', 'Compréhension', 'Savoir et raisonner', 'Code'];
 const POWERS = { 1: 'Maximale', 0.75: 'Moyenne', 0.5: 'Douce' };
@@ -379,7 +379,7 @@ function draw() {
   const params = R.parametres ? `${big(R.parametres)} de paramètres` : 'grand modèle', name = cards.length > 1 ? `${cards.length} cartes graphiques` : (cards[0]?.nom || S.pc.carte);
   $('meta').textContent = `${params} · ${name || 'pas de carte graphique utilisable'}`;
   const pill = run === 'erreur' ? ['crit', 'Erreur'] : starting ? ['', 'Démarrage…'] : run === 'sauvegarde' ? ['good', 'Sauvegarde…'] : run === 'refroidit' ? ['warn', 'Pause : la carte refroidit']
-    : run === 'recul' ? ['warn', 'Retour à la dernière sauvegarde'] : run === 'en cours' ? ['good', 'En cours'] : run === 'fini' ? ['good', 'Terminé'] : run === 'arrêté' ? ['', 'En pause'] : ['', 'Pas encore commencé'];
+    : run === 'recul' ? ['warn', 'Retour à la dernière sauvegarde'] : run === 'copie' ? ['good', 'Copie de la sauvegarde…'] : run === 'en cours' ? ['good', 'En cours'] : run === 'fini' ? ['good', 'Terminé'] : run === 'arrêté' ? ['', 'En pause'] : ['', 'Pas encore commencé'];
   $('pill').dataset.s = pill[0]; $('pilltext').textContent = pill[1];
   document.title = `${num(100 * done, done < .1 ? 2 : 1)} % · Jaris`;
 
@@ -420,6 +420,10 @@ function draw() {
     if (left !== null) { $('sesbar').hidden = false; $('sesbar').firstChild.style.width = `${100 * spent / Math.max(1e-9, spent + left)}%`; }
     $('sesnote').textContent = (left === null ? 'Elle continue jusqu’à ce que tu l’arrêtes.' : `Commencée il y a ${span(spent)} · fin vers ${hour(Date.now() + left * 60000)}`) + (R.puissance && R.puissance < 1 ? ` · puissance ${Math.round(R.puissance * 100)} %` : '');
     button('main', run === 'sauvegarde' ? 'Sauvegarde…' : 'Arrêter et sauvegarder', () => post('/api/arreter'), run === 'sauvegarde');
+  } else if (run === 'copie') {                               // carte prêtée : entre deux tours, la sauvegarde part dans le dossier sûr
+    $('sestitle').textContent = 'Entre deux tours'; $('clock').textContent = 'Copie de la sauvegarde…';
+    $('sesnote').textContent = 'Elle passe entre ton Google Drive et cette machine, puis l’entraînement repart tout seul.';
+    button('main', 'Arrêter après la copie', () => post('/api/arreter'));
   } else if (run === 'fini') {
     $('sestitle').textContent = 'Entraînement terminé'; $('clock').textContent = span(R.minutes);
     $('sesnote').textContent = 'Tu peux lui parler.';
@@ -494,6 +498,7 @@ function draw() {
   if (R.repos) facts.push(['Pauses pour refroidir', span(R.repos / 60)]);
   if (A) facts.push(['Application Jaris', A.envoi ? `chiffres envoyés ${ago(Math.max(0, now - A.envoi))}` : A.panne ? 'envoi impossible pour l’instant' : 'premier envoi à venir']);
   if (R.methode) facts.push(['Méthode', METHODS[R.methode] || R.methode]);
+  if (S.pret) facts.push(['Carte prêtée', 'sauvegarde copiée dans Google Drive toutes les 2 heures']);
   if (live && stale > 240 && run === 'en cours') facts.push(['Dernier signe de vie', ago(stale)]);
   if (S.pc && ok(S.pc.disque)) facts.push(['Place libre sur le disque', `${num(S.pc.disque)} Go`]);
   if (R.sortie) facts.push(['Fichier du modèle', R.sortie, 'wide']);

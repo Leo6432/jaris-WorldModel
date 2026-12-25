@@ -143,6 +143,13 @@ La page ne charge rien depuis Internet et ne parle qu'à ce programme. Sans la p
 python -m jaris.grand --heures 12
 ```
 
+- **Il peut aussi s'entraîner sur une carte prêtée** (Google Colab), puis revenir sur le PC. `python studio.py --colab`
+  y ouvre le même tableau de bord ; l'entraînement tourne par tours de 2 heures (`jaris/colab.py`), et chaque
+  sauvegarde est recopiée dans Google Drive : une machine coupée ne fait perdre que le tour en cours. Une grosse carte
+  garde l'optimiseur sur elle (façons « classique » ou « econome ») ; le PC le garde dans sa RAM (« deporte »). C'est
+  le même calcul : en changeant de machine, la mémoire de l'optimiseur est seulement rangée autrement, et
+  l'entraînement continue (vérifié : mêmes poids au bout). `python -m jaris.vitesse --methode auto` mesure la carte.
+  Mesuré sur une L4 de 24 Go : 4 156 jetons par seconde, façon « econome ».
 - **Il tient dans 8 Go** parce que son optimiseur vit dans la mémoire du PC (`jaris/deporte.py`) :
   la carte ne garde que le modèle en demi-précision. Il faut environ 15 Go de RAM libres.
 - **Ses textes arrivent d'Internet pendant l'entraînement** (`jaris/flux.py`), par morceaux de

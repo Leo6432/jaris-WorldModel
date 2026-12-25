@@ -182,6 +182,14 @@
         "Séance « Libre » (il tourne jusqu'à l'arrêt), repères pour comprendre son erreur, et estimation de sa note future d'après ses derniers examens.",
         "Vérifié dans un navigateur sur un faux entraînement ; pas encore sur le PC qui entraîne."
       ]
+    },
+    {
+      "titre": "Entraîner aussi sur une carte prêtée",
+      "points": [
+        "L'entraînement peut passer d'une carte prêtée par Google (Colab) au PC et revenir : la mémoire de l'optimiseur est rangée autrement, les poids au bout sont les mêmes.",
+        "Sur la carte prêtée : le même tableau de bord, des tours de 2 heures, et chaque sauvegarde recopiée dans Google Drive.",
+        "Mesuré sur une carte L4 de 24 Go : 4 156 jetons par seconde (le PC : 2 974). Les deux ne peuvent pas entraîner le même modèle en même temps."
+      ]
     }
   ],
   "suite": [

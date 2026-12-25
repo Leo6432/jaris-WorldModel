@@ -168,10 +168,92 @@ def test_long_training_stops_and_resumes_on_the_same_plan(method, tmp_path, monk
 
     first["prevu"] = 2400                                     # le plan était plus long : on reprend
     torch.save(first, tmp_path / "commun.suite.pt")
-    grand.train(options(tmp_path, methode="classique", jetons=None), net=FakeNet())
+    grand.train(options(tmp_path, methode=None, jetons=None), net=FakeNet())                   # sans rien demander : la façon de la sauvegarde
     board = json.loads((tmp_path / "commun.suivi.json").read_text(encoding="utf-8"))
     assert board["methode"] == method and board["jetons"] >= 2400 and board["etape"] > first["etapes"] and len(board["controles"]) == 2
     tok.use(None)
+
+
+def test_the_optimizer_memory_moves_between_the_pc_and_a_big_card():
+    """Le même entraînement, continué avec l'optimiseur rangé autrement (RAM du PC ou carte graphique) : les mêmes poids au bout."""
+    import copy
+    from jaris.model import Jaris
+
+    def fresh():
+        torch.manual_seed(3)
+        return Jaris(64, 32, 2, 2, 16, horizon=4)
+    dice = torch.Generator().manual_seed(5)
+    batches = [torch.randint(8, 64, (2, 17), generator=dice) for _ in range(12)]
+
+    def run(engine, start, corrections):
+        torch.manual_seed(7)
+        left = iter(batches[start:])
+
+        def batch():
+            x = next(left)
+            return x[:, :-1], x[:, 1:]
+        for _ in range(corrections):
+            engine.step(batch, 2, 3e-3)
+        return {k: v.clone() for k, v in engine.weights().items()}
+    for first, second in (("deporte", "econome"), ("econome", "deporte"), ("classique", "deporte"), ("deporte", "classique")):
+        alone = grand.Engine(fresh(), first, 3e-3, "cpu")
+        weights = run(alone, 0, 3)
+        memory = copy.deepcopy(alone.memory())
+        reference = run(alone, 6, 3)                                              # trois corrections de plus, sans rien changer
+        model = fresh()
+        model.load_state_dict(weights)
+        moved = grand.Engine(model, second, 3e-3, "cpu", memory=memory)           # les mêmes, avec l'autre façon
+        got = run(moved, 6, 3)
+        gap = max((reference[k] - got[k]).abs().max().item() for k in reference)
+        drift = max((reference[k] - weights[k]).abs().max().item() for k in reference)
+        assert gap < 2e-5 < drift, f"{first} -> {second} : écart {gap:.2e} pour un déplacement de {drift:.2e}"
+        blank = grand.Engine(model_from(weights, fresh), second, 3e-3, "cpu")     # sans la mémoire : ce n'est plus le même entraînement
+        lost = run(blank, 6, 3)
+        assert max((reference[k] - lost[k]).abs().max().item() for k in reference) > 20 * max(gap, 1e-7)
+
+
+def model_from(weights, fresh):
+    model = fresh()
+    model.load_state_dict(weights)
+    return model
+
+
+def test_a_training_saved_on_a_big_card_continues_on_another(tmp_path, monkeypatch, capsys):
+    """Léo entraîne sur une grosse carte prêtée, puis rapporte la sauvegarde sur son PC (et l'inverse)."""
+    monkeypatch.setattr(flux, "ROOM", ROOM)
+    grand.train(options(tmp_path, methode="econome", jetons=1200), net=FakeNet())
+    first = torch.load(tmp_path / "commun.suite.pt", weights_only=True)
+    assert first["methode"] == "econome" and first["carte"] == "processeur" and "opt" in first
+    first.update(prevu=2400, carte="NVIDIA A100-SXM4-40GB", sequences=8, groupe=4)       # comme si elle venait d'une autre carte, avec ses réglages
+    torch.save(first, tmp_path / "commun.suite.pt")
+    grand.train(options(tmp_path, methode="deporte", jetons=None, sequences=None, groupe=None), net=FakeNet())
+    said = capsys.readouterr().out
+    assert "ici je continue façon « deporte »" in said and "2 texte(s) par calcul, 16 calculs par correction" in said     # pas les réglages de l'autre carte
+    second = torch.load(tmp_path / "commun.suite.pt", weights_only=True)
+    board = board_of(tmp_path)
+    assert second["methode"] == board["methode"] == "deporte" and second["carte"] == "processeur" and "lent" in second and "opt" not in second
+    assert second["pas"] > int(first["opt"]["state"][0]["step"]) and board["jetons"] >= 2400 and board["etat"] == "fini"     # les corrections continuent de se compter
+    second["prevu"] = 3600
+    torch.save(second, tmp_path / "commun.suite.pt")
+    grand.train(options(tmp_path, methode="classique", jetons=None), net=FakeNet())           # et retour vers une carte
+    third = torch.load(tmp_path / "commun.suite.pt", weights_only=True)
+    assert third["methode"] == "classique" and int(third["opt"]["state"][0]["step"]) > second["pas"]
+    third["prevu"] = 4800
+    torch.save(third, tmp_path / "commun.suite.pt")
+    with pytest.raises(SystemExit, match="ne peut pas servir"):
+        grand.train(options(tmp_path, methode="leger", jetons=None), net=FakeNet())           # Adafactor n'a pas la même mémoire : refus clair
+    tok.use(None)
+
+
+def test_measured_settings_only_count_for_the_card_that_measured_them(tmp_path):
+    path = tmp_path / "vitesse.json"
+    path.write_text(json.dumps(dict(carte="NVIDIA L4", methode="econome", parametres=990, meilleur=dict(sequences=4, groupe=8, libres=7))), encoding="utf-8")
+    assert grand.quick(path, 990) == dict(sequences=4, groupe=8, libres=7) and grand.quick(path, 991) == {}
+    assert grand.quick(path, 990, "NVIDIA L4", "econome")["libres"] == 7 and grand.measured(path, 990, "NVIDIA L4")["methode"] == "econome"
+    assert grand.quick(path, 990, "NVIDIA GeForce RTX 3070", "deporte") == {} and grand.quick(path, 990, "NVIDIA L4", "deporte") == {}
+    path.write_text(json.dumps(dict(carte="NVIDIA GeForce RTX 3070", parametres=990, meilleur=dict(sequences=4))), encoding="utf-8")     # ancien fichier, sans façon
+    assert grand.quick(path, 990, "NVIDIA GeForce RTX 3070", "deporte") == dict(sequences=4) and grand.measured(tmp_path / "absent.json", 990) == {}
+    assert grand.pick(96) == ["classique", "econome"] and grand.pick(22.5) == ["econome"] and grand.pick(8) == ["deporte"]
 
 
 def test_long_training_stops_when_asked(tmp_path, monkeypatch):

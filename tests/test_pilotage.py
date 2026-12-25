@@ -41,11 +41,11 @@ def board(home, etat, now, free=False, exams=10):
     (home / "journal.log").write_text("étape 4321  erreur 5.004\n<b>pas du HTML</b>\n", encoding="utf-8")
 
 
-def look(tmp_path, monkeypatch, etat, alive=True, question="", pick="24", free=False, exams=10):
+def look(tmp_path, monkeypatch, etat, alive=True, question="", pick="24", free=False, exams=10, colab=None):
     """Sert le tableau de bord sur un faux entraînement et renvoie ce que le navigateur y lit."""
     monkeypatch.setattr(studio, "GRAND", tmp_path)
     now = time.time()
-    desk = studio.Studio(True)
+    desk = studio.Studio(True, colab)
     desk._pc = dict(carte="NVIDIA GeForce RTX 3070", memoire=8, taille="milliard", nvidia_sans_pytorch=False)
     desk.launched = []
     monkeypatch.setattr(desk, "launch", lambda name, args, log: desk.launched.append(args))
@@ -150,3 +150,13 @@ def test_the_future_score_is_an_estimate_or_nothing(tmp_path, monkeypatch):
     assert "une estimation, pas une promesse" in seen["futurenote"] and "derniers examens" in seen["futurenote"]
     few, _ = look(tmp_path, monkeypatch, "en cours", exams=3)                     # trois examens : on ne dit rien
     assert not few["futureShown"] and few["futurenote"] == "Pas encore d’estimation : il faut au moins 5 examens."
+
+
+def test_between_two_rounds_on_a_lent_card_the_page_says_the_save_is_travelling(tmp_path, monkeypatch):
+    safe = tmp_path / "drive"
+    safe.mkdir()
+    seen, _ = look(tmp_path, monkeypatch, "pause", colab=str(safe))
+    assert seen["errors"] == [] and seen["pill"] == "Copie de la sauvegarde…" and seen["clock"] == "Copie de la sauvegarde…"
+    assert seen["session"].startswith("Entre deux tours | Elle passe entre ton Google Drive et cette machine")
+    assert seen["main"] == "Arrêter après la copie" and seen["pickers"] == 0 and (tmp_path / "commun.stop").exists()
+    assert "Carte prêtée sauvegarde copiée dans Google Drive toutes les 2 heures" in seen["facts"]

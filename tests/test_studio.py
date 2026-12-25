@@ -198,3 +198,42 @@ def test_a_question_can_be_asked_while_it_trains(desk, monkeypatch):
     desk.asking.acquire()
     assert "déjà" in desk.ask("Encore ?")["erreur"]                               # une question à la fois
     desk.asking.release()
+
+
+def test_on_a_lent_card_the_same_dashboard_drives_rounds_saved_in_a_safe_folder(desk, monkeypatch, tmp_path):
+    """Léo, sur une carte prêtée par Google Colab : « je pourrais avoir l'écran que j'avais sur mon PC ? »"""
+    safe = tmp_path / "drive" / "JarisModele"
+    safe.mkdir(parents=True)
+    desk.grand, desk.colab, started = True, str(safe), []
+    monkeypatch.setattr(studio, "GRAND", studio.MODELS)
+    monkeypatch.setattr(desk, "launch", lambda name, args, log: started.append((name, args, log)))
+    assert desk.run()["etat"] == "aucun" and desk.state()["pret"]
+    (safe / "commun.suivi.json").write_text(json.dumps(dict(etat="pause", minutes=600, historique=[], jetons=5, prevu_jetons=10)), encoding="utf-8")
+    assert desk.run()["etat"] == "arrêté" and desk.run()["jetons"] == 5                       # machine neuve : la sauvegarde qui attend dans le dossier sûr
+    desk.start(None, .5)
+    assert started[-1] == ("train", ["-m", "jaris.colab", "--drive", str(safe), "--local", str(studio.GRAND), "--puissance", "0.5"], studio.GRAND / "journal.log")
+    desk.start(6)
+    assert started[-1][1][6:] == ["--heures", "6", "--puissance", "1.0"]
+    desk.jobs["train"] = Job(None)
+    assert desk.run()["etat"] == "copie"                                                      # il tourne, sans entraînement en cours : la sauvegarde voyage
+    desk.stop()
+    assert (studio.GRAND / "commun.stop").exists()                                            # l'arrêt se demande même entre deux tours
+    board("en cours", "commun", jetons=7, prevu_jetons=10)
+    assert desk.run()["etat"] == "en cours" and desk.run()["jetons"] == 7                     # le suivi de la machine passe avant celui du dossier sûr
+    board("pause", "commun", jetons=8, prevu_jetons=10)
+    assert desk.run()["etat"] == "copie"
+    desk.jobs["train"] = Job(0)
+    assert desk.run()["etat"] == "arrêté"
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), studio.make_handler(desk, 0))
+    server.RequestHandlerClass = studio.make_handler(desk, server.server_port)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        def call(colab):
+            desk.colab = colab
+            c = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=10)
+            c.request("GET", "/api/etat", headers=dict(Host="abc-8090-colab.googleusercontent.com", Origin="https://abc-8090-colab.googleusercontent.com"))
+            return c.getresponse().status
+        assert call(str(safe)) == 200 and call(None) == 403                                   # le relais de Colab n'est accepté que dans ce mode
+    finally:
+        server.shutdown()

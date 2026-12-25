@@ -66,13 +66,58 @@ def broken(error):
         isinstance(error, getattr(torch, "AcceleratorError", ())) or "CUDA" in str(error) or "cuda" in type(error).__name__.lower())
 
 
-def quick(path, params):
-    """Le réglage le plus rapide trouvé par `python -m jaris.vitesse` pour un modèle de cette taille, s'il existe."""
+TORCH = ("classique", "econome")                           # les façons dont l'optimiseur (AdamW de PyTorch) vit sur la carte
+NEEDS = {"classique": 30, "econome": 16, "leger": 10, "deporte": 0}     # Go de carte graphique qu'il faut au moins pour 1 milliard
+
+
+def pick(room):
+    """Les façons d'entraîner à essayer selon la mémoire de la carte (en Go), de la plus rapide à la plus économe."""
+    return ["classique", "econome"] if room >= NEEDS["classique"] else ["econome"] if room >= NEEDS["econome"] else ["deporte"]
+
+
+def measured(path, params, card=None):
+    """Ce que `python -m jaris.vitesse` a mesuré pour un modèle de cette taille SUR CETTE CARTE, s'il l'a fait."""
     try:
         found = json.loads(Path(path).read_text(encoding="utf-8"))
-        return dict(found["meilleur"]) if found["parametres"] == params else {}
+        return found if found["parametres"] == params and (card is None or found.get("carte") == card) and "meilleur" in found else {}
     except (OSError, ValueError, KeyError, TypeError):
         return {}
+
+
+def quick(path, params, card=None, method=None):
+    """Le réglage le plus rapide mesuré pour cette taille, cette carte et cette façon d'entraîner, s'il existe."""
+    found = measured(path, params, card)
+    return dict(found["meilleur"]) if found and (method is None or found.get("methode", "deporte") == method) else {}
+
+
+def moments(memory, model):
+    """La mémoire de l'optimiseur comme la veut celui de la RAM (lent, large, pas), d'où que vienne la sauvegarde.
+
+    Les deux optimiseurs font le même calcul (AdamW) : seul le rangement de leurs moyennes change. Un entraînement
+    peut donc passer d'un PC (optimiseur dans la RAM) à une grosse carte (optimiseur sur la carte) et revenir.
+    """
+    if "lent" in memory:
+        return memory["lent"], memory["large"], memory["pas"]
+    params = list(model.parameters())
+    where = {id(p): i for i, p in enumerate([p for p in params if p.ndim > 1] + [p for p in params if p.ndim <= 1])}     # l'ordre des deux groupes
+    state, slow, wide, steps = memory["opt"]["state"], [], [], 0
+    for p in params:
+        kept = state.get(where[id(p)])
+        slow.append(kept["exp_avg"].to("cpu", torch.float32) if kept else torch.zeros(p.shape))
+        wide.append(kept["exp_avg_sq"].to("cpu", torch.float32) if kept else torch.zeros(p.shape))
+        steps = max(steps, int(kept["step"])) if kept else steps
+    return slow, wide, steps
+
+
+def adam(opt, memory, model):
+    """La même mémoire, rangée pour l'AdamW de PyTorch (voir moments)."""
+    if "opt" in memory:
+        return memory["opt"]
+    state = opt.state_dict()
+    where = {id(p): i for i, p in enumerate(p for g in opt.param_groups for p in g["params"])}
+    state["state"] = {where[id(p)]: dict(step=torch.tensor(float(memory["pas"])), exp_avg=slow, exp_avg_sq=wide)
+                      for p, slow, wide in zip(model.parameters(), memory["lent"], memory["large"])}
+    return state
 
 
 def save_file(thing, path):
@@ -145,7 +190,7 @@ class Engine:
             if fast and ready and missing > ready[1]:
                 raise SystemExit(f"Ce modèle demande environ {params * RAM_PER_PARAMETER / GB:.0f} Go de mémoire (RAM), et il n'en reste que "
                                  f"{ready[1] / GB:.0f} Go de libre. Ferme d'autres programmes, puis relance.")
-            self.opt = Deported(model, top, memory=(memory["lent"], memory["large"], memory["pas"]) if memory else None,
+            self.opt = Deported(model, top, memory=moments(memory, model) if memory else None,
                                 pinned=pinned, overlap=overlap)     # les poids exacts restent dans la RAM…
             model = half(model, device) if fast else model      # … et la carte reçoit leur copie en demi-précision
         else:
@@ -157,7 +202,7 @@ class Engine:
                                               dict(params=[p for p in model.parameters() if p.ndim <= 1], weight_decay=0)],
                                              lr=top, betas=(.9, .95), fused=fast)
             if memory:
-                self.opt.load_state_dict(memory["opt"])
+                self.opt.load_state_dict(memory["opt"] if method == "leger" else adam(self.opt, memory, model))
         model.thrifty, model.kept = method != "classique", kept
         self.model = model.train()
         kind = torch.bfloat16 if fast and torch.cuda.is_bf16_supported() else torch.float16
@@ -276,20 +321,35 @@ def session(a, net, streak, until):
         tok.use(ck["tokenizer"])
         model = Jaris(**ck["config"])
         model.load_state_dict(ck["model"])
-        size, method = ck["taille"], rest["methode"]
+        size, saved = ck["taille"], rest["methode"]
         del ck
     else:
         tok.use(Path(a.vocabulaire).read_text(encoding="utf-8"))
-        size, method, rest = a.taille, a.methode, {}
+        size, saved, rest = a.taille, None, {}
         dim, layers, heads, context = SIZES[size]
         torch.manual_seed(a.seed)
         model = Jaris(tok.VOCAB, dim, layers, heads, a.contexte or context, horizon=a.horizon)
     config, params = model.config, sum(p.numel() for p in model.parameters())
     planned = rest.get("prevu") or a.jetons or PER_PARAMETER * params
     top = rest.get("vitesse") or a.lr or top_rate(params)
-    fast_way = quick(out.parent / "vitesse.json", params) if fast else {}        # le réglage le plus rapide mesuré sur cette carte
-    seqs = a.sequences or fast_way.get("sequences") or rest.get("sequences") or 2
-    group = a.groupe or fast_way.get("groupe") or rest.get("groupe") or 16
+    card = torch.cuda.get_device_name(0) if fast else "processeur"
+    room = torch.cuda.get_device_properties(0).total_memory / GB if fast else 0
+    asked = getattr(a, "methode", None)
+    if asked == "auto":                                     # la plus rapide qui tient : celle mesurée sur cette carte, sinon d'après sa mémoire
+        asked = measured(out.parent / "vitesse.json", params, card).get("methode") or pick(room)[0]
+    method = asked or saved or "deporte"
+    if saved and not asked and fast and room < NEEDS.get(saved, 0):      # sauvegarde venue d'une plus grosse carte : elle ne tiendrait pas ici
+        method = pick(room)[0]
+    if saved and method != saved:
+        if "leger" in (method, saved):
+            raise SystemExit(f"Cette sauvegarde a été entraînée façon « {saved} » : sa mémoire d'optimiseur ne peut pas servir à la façon « {method} ».")
+        print(f"La sauvegarde vient de la façon « {saved} » ; ici je continue façon « {method} ». C'est le même calcul : "
+              "la mémoire de l'optimiseur est seulement rangée autrement.", flush=True)
+    moved = bool(saved) and (method != saved or rest.get("carte", card) != card)       # autre carte ou autre façon : ses réglages ne valent pas ici
+    fast_way = quick(out.parent / "vitesse.json", params, card, method) if fast else {}     # le réglage le plus rapide mesuré sur cette carte
+    here = {} if moved else rest
+    seqs = a.sequences or fast_way.get("sequences") or here.get("sequences") or 2
+    group = a.groupe or fast_way.get("groupe") or here.get("groupe") or 16
     kept = a.libres if a.libres is not None else fast_way.get("libres", 0)
     done = {k: rest.get(k, 0) for k in ("jetons", "minutes", "etapes")}
     overlap = a.chevauche if a.chevauche is not None else bool(fast_way.get("chevauche"))
@@ -297,7 +357,6 @@ def session(a, net, streak, until):
     engine = Engine(model, method, top, device, rest, kept, pinned and fast, overlap)
     model, cast = engine.model, engine.cast
 
-    card = torch.cuda.get_device_name(0) if fast else "processeur"
     limit = max(0., (until - time.time()) / 60) if until else None
     print(f"Jaris « {size} » : {params / 1e6:.0f} millions de paramètres, façon « {method} », sur {card}. "
           f"{seqs} texte(s) par calcul, {group} calculs par correction, {kept} couche(s) gardée(s) en mémoire"
@@ -408,7 +467,7 @@ def session(a, net, streak, until):
         weights, more = engine.weights(), engine.memory()
         save_file(dict(model=weights, config=config, tokenizer=tok.NOW.spec, taille=size, minutes=round(minutes(), 1), jetons=tokens,
                        note=dict(erreur_textes_jamais_vus=loss), exemples=None, corpus=dict(flux=dict(flux.read))), out)
-        save_file(dict(methode=method, prevu=planned, vitesse=top, sequences=seqs, groupe=group, jetons=tokens,
+        save_file(dict(methode=method, carte=card, prevu=planned, vitesse=top, sequences=seqs, groupe=group, jetons=tokens,
                        minutes=round(minutes(), 2), etapes=step, **more), suite)
         flux.save()
         saves += 1
@@ -429,7 +488,11 @@ def session(a, net, streak, until):
                 made = engine.step(lambda: flux.batch(seqs, rng), group, rate(top, tokens, planned), a.monde, calm)
             except torch.cuda.OutOfMemoryError:             # la carte graphique est pleine : on réduit et on continue
                 engine.forget()
-                if model.kept:                              # d'abord : garder moins de calculs en mémoire (un peu plus lent)
+                if method == "classique":                   # tout garder en mémoire ne tient pas : on refait les calculs intermédiaires
+                    method = engine.method = seen_by["methode"] = "econome"
+                    model.thrifty, model.kept = True, config["layers"] // 2
+                    print(f"      mémoire de la carte graphique pleine : je passe à la façon « econome », {model.kept} couche(s) gardée(s) en mémoire", flush=True)
+                elif model.kept:                            # d'abord : garder moins de calculs en mémoire (un peu plus lent)
                     model.kept //= 2
                     print(f"      mémoire de la carte graphique pleine : je ne garde plus que {model.kept} couche(s) en mémoire", flush=True)
                 elif seqs > 1:                              # ensuite : lire moins de textes à la fois
@@ -504,7 +567,8 @@ def session(a, net, streak, until):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--taille", choices=SIZES, default="milliard")
-    ap.add_argument("--methode", choices=METHODS, default="deporte", help="voir python -m jaris.mesure")
+    ap.add_argument("--methode", choices=[*METHODS, "auto"], help="façon d'entraîner (voir python -m jaris.mesure). Par défaut : « deporte » pour un "
+                    "nouvel entraînement, celle de la sauvegarde pour une reprise. « auto » : la plus rapide qui tient dans cette carte")
     ap.add_argument("--heures", type=float, help="durée de cette séance (sans : jusqu'à l'arrêt)")
     ap.add_argument("--jetons", type=float, help="nombre de jetons à lire en tout (par défaut : 20 par paramètre)")
     ap.add_argument("--sequences", type=int, help="textes lus à chaque calcul (par défaut : le réglage mesuré par jaris.vitesse, sinon 2)")

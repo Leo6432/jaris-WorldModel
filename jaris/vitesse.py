@@ -20,7 +20,7 @@ from pathlib import Path
 import torch
 
 from . import tokenizer as tok
-from .grand import WORDS, Engine, temperature, top_rate
+from .grand import WORDS, Engine, pick, temperature, top_rate
 from .versions import GRAND
 from .mesure import GB, ram
 from .model import SIZES, Jaris
@@ -41,11 +41,6 @@ def choose(found):
 
 
 SEQUENCES = {"classique": "4,8,16,32,64", "econome": "1,2,4,8,16", "deporte": "1,2,3,4"}       # textes par calcul à essayer
-
-
-def pick(room):
-    """Les façons d'entraîner à essayer selon la mémoire de la carte (en Go), de la plus rapide à la plus économe."""
-    return ["classique", "econome"] if room >= 30 else ["econome"] if room >= 16 else ["deporte"]
 
 
 def spaced(n):

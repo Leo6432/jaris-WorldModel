@@ -8,6 +8,9 @@ La page prépare le corpus, démarre et arrête l'entraînement, et montre le te
 Pour le grand modèle, c'est un tableau de bord (web/pilotage.html) : avancement, vitesse, température et
 mémoire de la machine, erreur, note à l'examen, et une question à poser au modèle pendant qu'il s'entraîne.
 Tout se passe sur ton ordinateur : la page ne parle qu'à ce programme.
+
+    python studio.py --colab       sur une carte prêtée par Google Colab : le même tableau de bord, et l'entraînement
+                                   tourne par tours, sa sauvegarde recopiée dans Google Drive (jaris/colab.py)
 """
 import argparse
 import json
@@ -20,6 +23,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from jaris.colab import DRIVE
 from jaris.machine import Watch
 from jaris.prevision import forecast
 from jaris.versions import GRAND, following, latest
@@ -45,8 +49,9 @@ def tail(path, lines=1):
 
 
 class Studio:
-    def __init__(self, grand=False):
-        self.jobs, self.lock, self._pc, self.grand = {}, threading.Lock(), None, grand
+    def __init__(self, grand=False, colab=None):
+        self.jobs, self.lock, self._pc, self.grand = {}, threading.Lock(), None, grand or bool(colab)
+        self.colab = colab                                    # sur une carte prêtée : le dossier sûr (Google Drive) où recopier la sauvegarde
         self.watch, self.asking = Watch(pace=self.pace), threading.Lock()
 
     def home(self):
@@ -93,8 +98,8 @@ class Studio:
         crashed = not alive and "train" in self.jobs and self.jobs["train"].returncode != 0
         boards = sorted((p for p in MODELS.glob("v*.suivi.json") if p.name.split(".")[0][1:].isdigit()),
                         key=lambda p: int(p.name.split(".")[0][1:]))
-        if self.grand:
-            boards = [p for p in [GRAND / "commun.suivi.json"] if p.exists()]
+        if self.grand:                                        # sur une machine prêtée toute neuve : la sauvegarde qui attend dans le dossier sûr
+            boards = [p for p in [GRAND / "commun.suivi.json", *([Path(self.colab) / "commun.suivi.json"] if self.colab else [])] if p.exists()][:1]
         try:
             run = json.loads(boards[-1].read_text(encoding="utf-8"))
         except (IndexError, ValueError):                      # pas encore de suivi : rien de lancé, ou démarrage
@@ -105,6 +110,8 @@ class Studio:
         run["historique"] = history[-600:] if not self.grand else history[::max(1, len(history) // 600)]      # grand modèle : toute la courbe
         if crashed:
             run["etat"], run["journal"] = "erreur", tail(self.home() / "journal.log", 14)
+        elif self.colab and alive and run["etat"] in ("pause", "arrêté", "fini"):     # entre deux tours : la sauvegarde part dans le dossier sûr
+            run["etat"] = "copie"
         elif not alive and run["etat"] in LIVE:               # le programme a été coupé sans prévenir
             run["etat"] = "arrêté" if run["reprenable"] else "aucun"
         elif run["etat"] == "textes":                         # grand modèle : il va chercher ses premiers textes
@@ -129,7 +136,7 @@ class Studio:
         if self.grand:                                        # le tableau de bord : la machine maintenant, et sa dernière heure
             run = seen["entrainement"]
             seen.update(machine=self.watch.now, mesures=list(self.watch.past), journal=tail(GRAND / "journal.log", 14),
-                        tourne=self.alive("train"), prevision=forecast(run.get("examens"), run.get("prevu_jetons")))
+                        tourne=self.alive("train"), prevision=forecast(run.get("examens"), run.get("prevu_jetons")), pret=bool(self.colab))
         return seen
 
     def ask(self, text, patience=PATIENCE, sleep=time.sleep):
@@ -166,6 +173,10 @@ class Studio:
     def start(self, hours, power=1.):
         """Démarre un entraînement, ou reprend celui qui a été arrêté."""
         run = self.run()
+        if self.colab:                                        # carte prêtée : par tours, la sauvegarde recopiée dans le dossier sûr
+            limit = ["--heures", str(hours)] if hours is not None else []
+            return self.launch("train", ["-m", "jaris.colab", "--drive", str(self.colab), "--local", str(GRAND), *limit, "--puissance", str(power)],
+                               GRAND / "journal.log")
         if self.grand:                                        # il reprend tout seul là où il s'était arrêté
             limit = ["--heures", str(hours)] if hours is not None else []       # séance libre : sans durée, jusqu'à ce qu'on l'arrête
             return self.launch("train", ["-m", "jaris.grand", *limit, "--puissance", str(power), "--out", str(GRAND / "commun.pt")],
@@ -180,9 +191,9 @@ class Studio:
         self.launch("train", args, MODELS / "journal.log")
 
     def stop(self):
-        run = self.run()
-        if self.alive("train") and run.get("version"):
-            (self.home() / f"{run['version']}.stop").touch()         # l'entraînement le voit, sauvegarde et s'arrête
+        name = self.run().get("version") or ("commun" if self.grand else None)     # le grand modèle : même avant son premier suivi
+        if self.alive("train") and name:
+            (self.home() / f"{name}.stop").touch()                   # l'entraînement le voit, sauvegarde et s'arrête
 
     def talk(self, port):
         model = GRAND / "commun.pt" if self.grand else latest()
@@ -218,6 +229,8 @@ def make_handler(studio, port):
 
         def allowed(self):
             """Seule cette page peut piloter l'entraînement, pas un autre site ouvert dans le navigateur."""
+            if studio.colab:                                  # sur Colab, la page passe par le relais de Google, réservé au compte
+                return True                                   # qui a ouvert la machine : son adresse n'est pas « localhost »
             hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
             origin = self.headers.get("Origin")
             if self.headers.get("Host") in hosts and (not origin or origin.removeprefix("http://") in hosts):
@@ -265,8 +278,11 @@ def main():
     ap.add_argument("--port", type=int, default=8090)
     ap.add_argument("--sans-navigateur", action="store_true")
     ap.add_argument("--grand", action="store_true", help="piloter le grand modèle (jaris/grand.py) au lieu de la version 2")
+    ap.add_argument("--colab", nargs="?", const=DRIVE, metavar="DOSSIER", help="sur une carte prêtée (Google Colab) : le grand modèle, par tours, "
+                    "sa sauvegarde recopiée dans ce dossier (par défaut : JarisModele dans Google Drive)")
     a = ap.parse_args()
-    studio = Studio(a.grand)
+    a.grand, a.sans_navigateur = a.grand or bool(a.colab), a.sans_navigateur or bool(a.colab)
+    studio = Studio(a.grand, a.colab)
     if a.grand:
         studio.watch.start()                                  # relève la machine toutes les 5 secondes, pour les courbes
     server = ThreadingHTTPServer(("127.0.0.1", a.port), make_handler(studio, a.port))
