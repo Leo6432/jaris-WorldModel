@@ -52,5 +52,59 @@
    }
   },
   "secondes": 1628.9
+ },
+ "LiquidAI/LFM2-700M": {
+  "parametres": 742489344,
+  "date": "2026-12-25",
+  "note": 44.2,
+  "niveaux": {
+   "Français": 58.0,
+   "Compréhension": 33.0,
+   "Savoir et raisonner": 10.7,
+   "Code": 75.3
+  },
+  "details": {
+   "grammaire": {
+    "juste": 0.64,
+    "hasard": 0.25,
+    "questions": 100
+   },
+   "vocabulaire": {
+    "juste": 0.73,
+    "hasard": 0.25,
+    "questions": 100
+   },
+   "lecture": {
+    "juste": 0.5352,
+    "hasard": 0.25,
+    "questions": 71
+   },
+   "suite": {
+    "juste": 0.46,
+    "hasard": 0.25,
+    "questions": 100
+   },
+   "sciences": {
+    "juste": 0.34,
+    "hasard": 0.2495,
+    "questions": 100
+   },
+   "culture": {
+    "juste": 0.32,
+    "hasard": 0.25,
+    "questions": 100
+   },
+   "programmes": {
+    "juste": 0.83,
+    "hasard": 0.25,
+    "questions": 100
+   },
+   "execution": {
+    "juste": 0.8,
+    "hasard": 0.25,
+    "questions": 100
+   }
+  },
+  "secondes": 2812.7
  }
 }
