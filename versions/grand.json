@@ -179,6 +179,7 @@
       "points": [
         "La page de pilotage du grand modèle est refaite : avancement en pour cent, temps restant, vitesse, température de la carte et sa limite, mémoire, processeur, courbes, note à l'examen.",
         "On peut poser une question au modèle pendant qu'il s'entraîne, depuis la page.",
+        "Séance « Libre » (il tourne jusqu'à l'arrêt), repères pour comprendre son erreur, et estimation de sa note future d'après ses derniers examens.",
         "Vérifié dans un navigateur sur un faux entraînement ; pas encore sur le PC qui entraîne."
       ]
     }

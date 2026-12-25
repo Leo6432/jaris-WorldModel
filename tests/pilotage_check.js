@@ -17,6 +17,8 @@ const [url, question, pick = '24'] = process.argv.slice(2);
     out.tiles = await page.locator('#tiles .tile').evaluateAll(els => els.map(e => e.innerText.replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim()));
     out.heatbar = await page.locator('#t-chaleur .bar').getAttribute('data-s');
     out.score = clean(await text('#score')); out.levels = clean(await text('#levels'));
+    out.here = (await page.locator('#guide tr.here').allInnerTexts()).map(clean); out.guide = await page.locator('#guide tr').count();
+    out.future = (await page.locator('#future tr').allInnerTexts()).map(clean); out.futureShown = await page.locator('#future').isVisible(); out.futurenote = clean(await text('#futurenote'));
     out.facts = clean(await text('#facts')); out.reads = clean(await text('#reads')); out.said = clean(await text('#said')); out.log = await text('#log');
     out.charts = {};
     for (const id of ['errplot', 'examplot', 'tempplot']) out.charts[id] = await page.locator(`#${id}`).evaluate(e => ({ line: (e.querySelector('.ln')?.getAttribute('d') || '').split('L').length, dots: e.querySelectorAll('.d2').length, ref: !!e.querySelector('.ref'), end: e.querySelector('text.end')?.textContent }));

@@ -27,12 +27,12 @@ class Job:
         return self.returncode
 
 
-def board(home, etat, now, free=False):
+def board(home, etat, now, free=False, exams=10):
     minutes = 600.0
     data = dict(sortie=str(home / "commun.pt"), taille="milliard", parametres=990_723_072, methode="deporte", appareil="carte", sequences=2,
                 prevu=None if free else minutes + 90, prevu_jetons=19_800_000_000, historique=[[m, round(9 - m / 150, 3)] for m in range(10, 601, 10)],
                 controles=[dict(minutes=m, jetons=m, erreur=round(9.2 - m / 150, 3), essai="Bonjour ! Je vais bien.") for m in (100, 300, 500)],
-                examens=[dict(minutes=m, jetons=m, note=round(m / 60, 1), niveaux=LEVELS, secondes=24) for m in range(60, 601, 60)], reculs=[],
+                examens=[dict(minutes=m, jetons=round(1_690_000_000 * m / 600), note=round(m / 60, 1), niveaux=LEVELS, secondes=24) for m in range(60, 601, 60)][:exams], reculs=[],
                 etat=etat, minutes=minutes, seance=30.0, etape=4321, jetons=1_690_000_000, avancement=.0854, maj=now, erreur=5.004, vitesse=2974,
                 reste=100_000, textes=dict(lus=dict(web=600, wiki=150, code=100, conversations=80, monde=70), souci=""), temperature=71, puissance=1.,
                 repos=0, prochain_examen=round(now + 300), prochaine_sauvegarde=round(now + 900), chaleur=83, annonce=dict(envoi=now - 120, panne=False))
@@ -41,7 +41,7 @@ def board(home, etat, now, free=False):
     (home / "journal.log").write_text("étape 4321  erreur 5.004\n<b>pas du HTML</b>\n", encoding="utf-8")
 
 
-def look(tmp_path, monkeypatch, etat, alive=True, question="", pick="24", free=False):
+def look(tmp_path, monkeypatch, etat, alive=True, question="", pick="24", free=False, exams=10):
     """Sert le tableau de bord sur un faux entraînement et renvoie ce que le navigateur y lit."""
     monkeypatch.setattr(studio, "GRAND", tmp_path)
     now = time.time()
@@ -50,7 +50,7 @@ def look(tmp_path, monkeypatch, etat, alive=True, question="", pick="24", free=F
     desk.launched = []
     monkeypatch.setattr(desk, "launch", lambda name, args, log: desk.launched.append(args))
     if etat:
-        board(tmp_path, etat, now, free)
+        board(tmp_path, etat, now, free, exams)
     if alive:
         desk.jobs["train"] = Job(None)
     hot = 86.0 if etat == "refroidit" else 71.0
@@ -98,6 +98,7 @@ def test_while_it_trains_everything_is_on_one_page(tmp_path, monkeypatch):
     assert vram.startswith("Mémoire de la carte 4,6 sur 8 Go") and ram.startswith("Mémoire du PC 12,4 sur 64 Go") and cpu.startswith("Processeur")
     assert seen["score"] == "10 sur 100" and "Français 12,7" in seen["levels"] and "Code 4,4" in seen["levels"]
     assert seen["charts"]["errplot"] == dict(line=60, dots=3, ref=False, end="5,00")           # la courbe, les 3 contrôles, la valeur au bout
+    assert seen["guide"] == 7 and seen["here"] == ["5 à 6 Des mots qui vont ensemble, pas encore de phrases"]      # son erreur sur des textes jamais lus : 5,87
     assert seen["charts"]["examplot"]["line"] == 10 and seen["charts"]["examplot"]["end"] == "10"
     assert seen["charts"]["tempplot"]["ref"] and seen["charts"]["tempplot"]["end"] == "71 °C"     # la limite en pointillés
     assert "pendant l’entraînement" in seen["tip"] and "Après 5 h" in seen["tip"] and seen["tipGone"]
@@ -135,3 +136,17 @@ def test_a_free_session_lasts_until_you_stop_it(tmp_path, monkeypatch):
     live, _ = look(tmp_path, monkeypatch, "en cours", free=True)                  # pendant une séance libre : le temps passé, pas un compte à rebours
     assert live["session"] == "Séance libre, commencée depuis | Elle continue jusqu’à ce que tu l’arrêtes."
     assert live["clock"].startswith("30 min") and live["main"] == "Arrêter et sauvegarder" and live["errors"] == []
+
+
+def test_the_future_score_is_an_estimate_or_nothing(tmp_path, monkeypatch):
+    """Léo : « mets le benchmark estimé dans le futur ». Une tendance prolongée, avec sa marge — ou rien tant qu'on ne sait pas."""
+    seen, desk = look(tmp_path, monkeypatch, "en cours")
+    plan = desk.state()["prevision"]
+    assert plan["pret"] and seen["futureShown"] and len(seen["future"]) == 1 + len(plan["etapes"]) == 6
+    assert seen["future"][0] == "Fait à Quand, à ce rythme Note estimée sur 100"
+    first, last = plan["etapes"][0], plan["etapes"][-1]
+    assert seen["future"][1].startswith("10 % vers le ") and f"(entre {first['bas']:.0f} et {first['haut']:.0f})" in seen["future"][1]
+    assert seen["future"][-1].startswith("100 % vers le ") and "environ " in seen["future"][-1] and last["note"] > first["note"] > 10
+    assert "une estimation, pas une promesse" in seen["futurenote"] and "derniers examens" in seen["futurenote"]
+    few, _ = look(tmp_path, monkeypatch, "en cours", exams=3)                     # trois examens : on ne dit rien
+    assert not few["futureShown"] and few["futurenote"] == "Pas encore d’estimation : il faut au moins 5 examens."

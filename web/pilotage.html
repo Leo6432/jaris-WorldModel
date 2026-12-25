@@ -101,6 +101,14 @@ dl{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr)
 dl div{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:14px;padding:8px 0;border-top:1px solid var(--line);align-items:baseline}
 dt{color:var(--dim)}dd{margin:0;text-align:right;font-weight:600;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 dl div.wide{grid-column:1/-1}
+.card h3{margin:6px 0 0;font-size:14px;font-weight:600}
+.guide{margin-top:0;font-size:14px}
+.guide td,.guide th{padding:6px 8px;text-align:left}
+.guide td:first-child{white-space:nowrap}
+#guide td:first-child,#future td:nth-child(2){color:var(--dim)}
+.guide tr.here td{font-weight:700;color:var(--ink);background:color-mix(in srgb,var(--s1) 14%,transparent)}
+.guide tr.here td:last-child::after{content:"  ◀ il en est ici";color:var(--dim);font-weight:600;white-space:nowrap}
+.guide b{font-weight:700}
 .said{font-size:17px;line-height:1.45;overflow-wrap:anywhere;max-height:9em;overflow:auto}
 .asked{color:var(--dim);font-size:13.5px}
 .ask{display:flex;gap:8px}
@@ -149,16 +157,23 @@ pre{margin:0;font:12.5px/1.5 ui-monospace,Consolas,Menlo,monospace;white-space:p
 
   <section class="grid two">
     <div class="card">
-      <h2>Son erreur (plus c'est bas, mieux il devine la suite d'un texte)</h2>
+      <h2>Son erreur</h2>
+      <p class="sub">À chaque mot, il parie sur le mot suivant. L'erreur mesure à quel point il se trompe : elle part de haut et descend quand il apprend.</p>
       <div class="legend" id="errlegend" hidden><span><i class="key"></i>pendant l'entraînement</span><span><i class="key dot"></i>sur des textes jamais lus</span></div>
       <div class="plot" id="errplot"></div>
       <details id="errtable" hidden><summary>Voir les valeurs</summary><div></div></details>
+      <h3>Ce que veut dire son erreur</h3>
+      <table class="guide" id="guide"></table>
+      <p class="sub">Des repères approximatifs, habituels pour ce genre de modèle. La vraie preuve, c'est ce qu'il répond plus bas.</p>
     </div>
     <div class="card">
       <h2>Sa note à l'examen</h2>
       <div class="score num" id="score">—</div>
       <p class="sub num" id="examnote"></p>
       <div class="levels" id="levels"></div>
+      <h3>Sa note plus tard, si la tendance continue</h3>
+      <table class="guide" id="future" hidden></table>
+      <p class="sub num" id="futurenote"></p>
     </div>
   </section>
 
@@ -212,6 +227,7 @@ const span = m => { m = Math.max(0, m); const h = Math.floor(m / 60), r = Math.f
 const long = m => m >= 2880 ? `${num(m / 1440)} jours` : m >= 120 ? `${num(m / 60)} heures` : `${num(Math.max(1, m))} minutes`;
 const hour = t => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ');
 const day = t => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+const shortday = t => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
 const ago = s => s < 10 ? 'à l’instant' : s < 90 ? `il y a ${Math.round(s)} s` : s < 5400 ? `il y a ${Math.round(s / 60)} min` : s < 172800 ? `il y a ${Math.round(s / 3600)} h` : `il y a ${Math.round(s / 86400)} jours`;
 const soon = s => s <= 20 ? 'dans un instant' : s < 90 ? `dans ${Math.round(s)} s` : `dans ${Math.round(s / 60)} min`;
 const METHODS = { classique: 'classique', econome: 'économe en mémoire', leger: 'optimiseur léger', deporte: 'optimiseur dans la mémoire du PC' };
@@ -219,6 +235,9 @@ const SOURCES = { web: 'Pages web', wiki: 'Wikipédia', code: 'Code Python', con
 const LEVELS = ['Français', 'Compréhension', 'Savoir et raisonner', 'Code'];
 const POWERS = { 1: 'Maximale', 0.75: 'Moyenne', 0.5: 'Douce' };
 const LIVE = ['en cours', 'sauvegarde', 'refroidit', 'recul'];
+// Des repères, pas des mesures de Jaris : ce qu'un modèle de langue sait faire, à peu près, selon son erreur.
+const GUIDE = [[7, Infinity, 'plus de 7', 'Rien encore : des morceaux de mots au hasard'], [6, 7, '6 à 7', 'Il connaît les mots les plus courants, sans ordre'], [5, 6, '5 à 6', 'Des mots qui vont ensemble, pas encore de phrases'],
+  [4, 5, '4 à 5', 'Des débuts de phrases, souvent bancales'], [3, 4, '3 à 4', 'Des phrases correctes, mais il perd vite le fil'], [-Infinity, 3, 'moins de 3', 'Des paragraphes qui se tiennent, il commence à répondre']];
 let S = null, at = 0, lost = false, sending = false, hours = 12, power = 1, asking = false, answer = null;
 const HOURS = [0, 2, 6, 12, 24];                              // 0 : séance libre, elle dure jusqu'à ce qu'on l'arrête
 try { hours = Number(localStorage.jarisHours ?? 12); power = Number(localStorage.jarisPower) || 1; } catch {}
@@ -433,6 +452,8 @@ function draw() {
     line: { name: 'pendant l’entraînement', pts: hist }, dots: ctl.length ? { name: 'sur des textes jamais lus', pts: ctl.map(c => [c.minutes, c.erreur]) } : null,
     xfmt: xmin, xtip: m => `Après ${span(m)} d’entraînement`, yfmt: y => num(y, 2, 2) });
   table('errtable', ['Temps d’entraînement', 'Erreur'], sample(hist, 10).map(p => [span(p[0]), num(p[1], 3, 3)]));
+  const level = ctl.length ? ctl.at(-1).erreur : ok(R.erreur) ? R.erreur : null;      // sur des textes jamais lus si on l'a, sinon pendant l'entraînement
+  $('guide').innerHTML = '<tr><th>Erreur</th><th>Ce qu’il sait faire</th></tr>' + GUIDE.map(([lo, hi, range, what]) => `<tr${level !== null && level >= lo && level < hi ? ' class="here"' : ''}><td>${esc(range)}</td><td>${esc(what)}</td></tr>`).join('');
 
   // l'examen
   const exams = R.examens || [], E = exams.at(-1);
@@ -441,6 +462,11 @@ function draw() {
   $('examnote').textContent = E ? `Dernier examen ${ago(Math.max(0, (R.minutes - E.minutes) * 60 + (live ? stale : 0)))}` + (ok(E.secondes) ? `, fait en ${num(E.secondes)} s` : '') + (live && next !== null ? ` · prochain ${soon(next)}` : '')
     : live ? 'Le premier examen arrive après une minute d’entraînement.' : 'Pas encore d’examen.';
   $('levels').innerHTML = E ? LEVELS.map(k => { const v = Number((E.niveaux || {})[k]) || 0; return `<div><span>${esc(k)}</span><span class="bar thin"><i style="width:${Math.min(100, Math.max(0, v))}%"></i></span><span class="num">${esc(num(v, 1))}</span></div>`; }).join('') : '';
+  const F = S.prevision || {}, pace = ok(R.vitesse) && R.vitesse > 0 ? R.vitesse : null;
+  $('future').hidden = !F.pret;
+  if (F.pret) $('future').innerHTML = '<tr><th>Fait à</th><th>Quand, à ce rythme</th><th>Note estimée sur 100</th></tr>' + F.etapes.map(e => `<tr><td>${esc(num(100 * e.avancement))} %</td><td>${esc(pace && ok(R.jetons) ? `vers le ${shortday(Date.now() + Math.max(0, e.jetons - R.jetons) / pace * 1000)}` : '—')}</td><td><b>environ ${esc(num(e.note))}</b> (entre ${esc(num(e.bas))} et ${esc(num(e.haut))})</td></tr>`).join('');
+  $('futurenote').textContent = F.pret ? `Calculé sur ses ${num(F.examens)} derniers examens : environ ${num(F.par_doublement, 1)} point${F.par_doublement >= 2 ? 's' : ''} de plus chaque fois qu’il a lu deux fois plus de texte. C’est une estimation, pas une promesse.`
+    : `Pas encore d’estimation : ${F.raison || 'il faut au moins 5 examens'}.`;
   chart('examplot', { sig: `${exams.length}|${E ? E.note : ''}`, label: 'Courbe de la note à l’examen', empty: 'La courbe apparaît après deux examens.',
     line: { name: 'note sur 100', pts: exams.map(e => [e.minutes, e.note]) }, xfmt: xmin, xtip: m => `Après ${span(m)} d’entraînement`, yfmt: y => num(y, 1) });
   table('examtable', ['Temps d’entraînement', 'Note', ...LEVELS], exams.slice(-12).map(e => [span(e.minutes), num(e.note, 1), ...LEVELS.map(k => num(Number((e.niveaux || {})[k]) || 0, 1))]));

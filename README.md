@@ -126,7 +126,11 @@ La page est le tableau de bord du grand Jaris (990 millions de paramètres), dan
 - **la machine** en direct : vitesse (jetons par seconde), température de la carte et sa limite,
   utilisation, watts, ventilateur, mémoire de la carte, mémoire du PC, processeur
   (`jaris/machine.py`, relevés toutes les 5 secondes, courbe de la dernière heure) ;
-- **le modèle** : la courbe de son erreur, sa note à l'examen et ses quatre niveaux, ce qu'il lit ;
+- **le modèle** : la courbe de son erreur avec un tableau de repères (« entre 4 et 5 : des débuts de
+  phrases »…), sa note à l'examen et ses quatre niveaux, ce qu'il lit ;
+- **sa note plus tard** (`jaris/prevision.py`) : la tendance de ses derniers examens prolongée jusqu'aux
+  prochaines étapes, avec une marge qui s'élargit quand on regarde loin. Une estimation, pas une promesse ;
+  rien n'est affiché tant qu'il n'y a pas 5 examens ou que la note ne monte pas ;
 - **une question à lui poser pendant qu'il s'entraîne**, et le journal du programme ;
 - les boutons : durée de la séance (2 h, 6 h, 12 h, 24 h, ou « Libre » : il tourne jusqu'à ce qu'on
   l'arrête), puissance de la carte, démarrer, arrêter et sauvegarder.

@@ -21,6 +21,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from jaris.machine import Watch
+from jaris.prevision import forecast
 from jaris.versions import GRAND, following, latest
 
 ROOT = Path(__file__).parent
@@ -126,8 +127,9 @@ class Studio:
         seen = dict(pc=self.pc(), corpus=self.corpus(), entrainement=self.run(), discussion=self.alive("chat"), maintenant=time.time(),
                     grand=self.grand, dossier=str(GRAND) if self.grand else "")
         if self.grand:                                        # le tableau de bord : la machine maintenant, et sa dernière heure
+            run = seen["entrainement"]
             seen.update(machine=self.watch.now, mesures=list(self.watch.past), journal=tail(GRAND / "journal.log", 14),
-                        tourne=self.alive("train"))
+                        tourne=self.alive("train"), prevision=forecast(run.get("examens"), run.get("prevu_jetons")))
         return seen
 
     def ask(self, text, patience=PATIENCE, sleep=time.sleep):
