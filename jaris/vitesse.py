@@ -98,14 +98,23 @@ def search(engine, device, seqs_to_try=(1, 2, 3, 4), rounds=6, say=print):
     return found
 
 
-def main():
+def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--taille", choices=SIZES, default="milliard")
     ap.add_argument("--methode", default="deporte")
     ap.add_argument("--out", default=str(GRAND / "vitesse.json"))
     ap.add_argument("--essai", action="store_true", help="vérifie le test lui-même, avec un tout petit modèle, sans carte graphique")
     ap.add_argument("--chevauche", action="store_true", help="retenir le chevauchement s'il est plus rapide (il apprend un peu moins bien)")
-    a = ap.parse_args()
+    ap.add_argument("--textes", default="1,2,3,4", help="nombres de textes par calcul à essayer, séparés par des virgules "
+                                                         "(une grosse carte en lit bien plus à la fois : 4,8,16,32,64)")
+    a = ap.parse_args(argv)
+    try:
+        wanted = tuple(sorted({int(n) for n in a.textes.split(",") if int(n) > 0}))
+    except ValueError:
+        wanted = ()
+    if not wanted:
+        print("--textes attend des nombres séparés par des virgules, par exemple 4,8,16")
+        return
     device = "cuda" if torch.cuda.is_available() else "cpu"
     if device != "cuda" and not a.essai:
         print("Pas de carte graphique utilisable par PyTorch : ce test ne peut pas tourner ici.\nLance d'abord : python -m jaris.pc")
@@ -122,7 +131,7 @@ def main():
     print(f"{card} : modèle de {params / 1e6:.0f} millions de paramètres, façon « {a.methode} ». Carte à {start} °C"
           + (f", {free[1] / GB:.0f} Go de RAM libres" if free else "") + ". Ferme les jeux et Jaris pendant le test.\n", flush=True)
 
-    found = search(engine, device, rounds=3 if a.essai else 6)
+    found = search(engine, device, wanted, rounds=3 if a.essai else 6)
     if not found:
         print("Aucun réglage ne tient dans la carte : libère de la mémoire et relance.")
         return
@@ -139,10 +148,10 @@ def main():
         r["groupe"], r["vitesse"] = speed(r["jetons"], r["calcul"], best_correction)
         r["vitesse"] = round(r["vitesse"])
     found.sort(key=lambda r: -r["vitesse"])
-    usual = next((r for r in found if r["sequences"] == 2), found[-1])
     best = choose(found)
 
-    print(f"\nCorrection des poids dans la RAM : {correction:.1f} s" + (f" ({pinned:.1f} s avec la zone réservée)" if pinned else ""))
+    print(f"\nCorrection des poids {'dans la RAM' if a.methode == 'deporte' else 'sur la carte'} : {correction:.2f} s"
+          + (f" ({pinned:.1f} s avec la zone réservée)" if pinned else ""))
     print("\nClassement (jetons par seconde, corrections des poids comprises)")
     for r in found:
         days = 20e9 / r["vitesse"] / 86400

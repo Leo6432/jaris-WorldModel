@@ -270,6 +270,17 @@ def test_the_large_model_lives_outside_the_program_folder():
     assert grand.GRAND is versions.GRAND and vitesse.GRAND is versions.GRAND
 
 
+def test_the_speed_test_can_try_the_big_batches_of_a_big_card(capsys):
+    """Sur une grosse carte (tout le modèle dessus, façon « classique »), on essaie bien plus de textes à la fois."""
+    from jaris import vitesse
+    found = vitesse.main(["--essai", "--methode", "classique", "--textes", "8,2,2,0"])
+    said = capsys.readouterr().out
+    assert sorted(r["sequences"] for r in found) == [2, 8] and all(r["vitesse"] > 0 and r["groupe"] >= 1 for r in found)
+    assert "Correction des poids sur la carte" in said and "jetons par seconde" in said
+    assert vitesse.main(["--essai", "--textes", "beaucoup"]) is None and "--textes attend des nombres" in capsys.readouterr().out
+    tok.use(None)
+
+
 def page(text):
     return dict(text=text, language_score=1.)
 
