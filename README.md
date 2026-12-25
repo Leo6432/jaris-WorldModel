@@ -147,6 +147,7 @@ python -m jaris.grand --heures 12
   part en un seul paquet dans un dépôt privé Hugging Face. Elle ne peut plus se perdre avec le PC, et une autre machine
   peut reprendre de là toute seule. Une seule machine entraîne à la fois : chacune lit l'annonce publique pour savoir si
   l'autre entraîne, et le tableau de bord montre alors ses chiffres en direct au lieu de proposer de démarrer.
+  `python -m jaris.relais` envoie tout de suite la sauvegarde de la machine, `--recevoir` la récupère.
 - **Il peut aussi s'entraîner sur une carte prêtée** (Google Colab), puis revenir sur le PC. `python studio.py --colab`
   y ouvre le même tableau de bord ; l'entraînement tourne par tours de 2 heures (`jaris/colab.py`), et chaque
   sauvegarde est recopiée dans Google Drive : une machine coupée ne fait perdre que le tour en cours. Une grosse carte

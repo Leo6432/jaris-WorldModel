@@ -6,7 +6,11 @@ sauvegarde est en ligne, soit l'ancienne y est encore, jamais un mélange. Une s
 de commencer, chacune lit le petit fichier public de l'annonce (jaris/annonce.py) pour savoir si l'autre entraîne.
 
 Il faut être connecté à Hugging Face sur chaque machine (python -m jaris.annonce sur le PC ; le secret HF_TOKEN sur Colab).
+
+    python -m jaris.relais              envoie maintenant en ligne la sauvegarde de cette machine (entraînement arrêté)
+    python -m jaris.relais --recevoir   récupère ici la sauvegarde en ligne
 """
+import argparse
 import json
 import os
 import shutil
@@ -14,7 +18,8 @@ import time
 import urllib.request
 from pathlib import Path
 
-from .annonce import FILE as NEWS, REPO as PUBLIC
+from .annonce import FILE as NEWS, REPO as PUBLIC, machine
+from .versions import GRAND
 
 REPO = "Jaris53/jaris-commun-modele"                        # le dépôt privé où vit la sauvegarde
 BATON = "relais.json"                                       # le témoin : ce que contient la sauvegarde en ligne, et qui l'a envoyée
@@ -135,3 +140,48 @@ class Relay:
         finally:
             shutil.rmtree(coming, ignore_errors=True)
         return baton
+
+
+def main(argv=None, say=print, relay=None):
+    ap = argparse.ArgumentParser(description="Mettre en ligne la sauvegarde du grand modèle, ou la récupérer")
+    ap.add_argument("--depot", default=REPO, help="le dépôt privé où vit la sauvegarde")
+    ap.add_argument("--local", default=str(GRAND), help="le dossier du modèle sur cette machine")
+    ap.add_argument("--recevoir", action="store_true", help="récupérer la sauvegarde en ligne, au lieu d'envoyer celle de cette machine")
+    ap.add_argument("--forcer", action="store_true", help="remplacer même une sauvegarde plus avancée")
+    a = ap.parse_args(argv)
+    relay = relay or Relay(a.depot, say=say)
+    problem = relay.missing()
+    if problem:
+        say(problem)
+        return 2
+    online, here = relay.state(), kept(a.local)
+    far, percent = int(online.get("jetons") or 0), lambda tokens: f"{100 * tokens / max(1, int(board(a.local).get('prevu_jetons') or online.get('prevu_jetons') or 1)):.3f} %"
+    say(f"En ligne : {percent(far) + ' (envoyée par ' + str(online.get('machine')) + ')' if online else 'rien pour l’instant'}. "
+        f"Sur cette machine : {percent(here) if here else 'pas de sauvegarde'}.")
+    if a.recevoir:
+        if not online:
+            say("Il n'y a rien à récupérer.")
+            return 1
+        if here > far and not a.forcer:
+            say("La sauvegarde de cette machine est plus avancée que celle en ligne : je ne la remplace pas.")
+            return 3
+        say("Je télécharge la sauvegarde en ligne (laisse cette fenêtre ouverte)…")
+        relay.fetch(a.local)
+        say("C'est fait : l'entraînement reprendra de là.")
+        return 0
+    if not here:
+        say("Il n'y a pas de sauvegarde à envoyer sur cette machine.")
+        return 1
+    if far > here and not a.forcer:
+        say("La sauvegarde en ligne est plus avancée que celle de cette machine : je ne la remplace pas.")
+        return 3
+    size = sum((Path(a.local) / name).stat().st_size for name in FILES if (Path(a.local) / name).is_file())
+    say(f"J'envoie la sauvegarde en ligne : {size / 2 ** 30:.1f} Go. Laisse cette fenêtre ouverte jusqu'à la fin…")
+    began = time.time()
+    relay.send(a.local, machine())
+    say(f"C'est en ligne (en {(time.time() - began) / 60:.0f} min), dans le dépôt privé {a.depot}. Une autre machine peut reprendre de là.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

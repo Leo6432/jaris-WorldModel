@@ -185,3 +185,20 @@ def test_without_internet_the_save_stays_on_the_machine_and_it_says_so(tmp_path,
     assert "La sauvegarde reste sur cette machine" in "\n".join(pc.said) and relais.kept(pc.local) == 2000 and pc.relay.state() == {}
     hub.create_commit, pc.rounds = real, ["arrêté"]
     assert pc.run(monkeypatch=monkeypatch) == 0 and pc.relay.state()["jetons"] == 4000            # la fois suivante, tout part
+
+
+def test_one_command_puts_the_save_online_or_brings_it_back(tmp_path, hub):
+    """Léo : « d'abord sur mon PC, pour que ça mette le modèle que j'ai entraîné dans Hugging Face »."""
+    relay, said = relais.Relay("moi/modele", hub, say=lambda line: None), []
+    run = lambda *more: relais.main(["--local", str(tmp_path / "pc"), *more], say=said.append, relay=relay)
+    assert run() == 1 and "pas de sauvegarde à envoyer" in said[-1]                                # rien sur cette machine
+    save(tmp_path / "pc", 1000, "du PC")
+    assert run() == 0 and relay.state()["jetons"] == 1000 and "C'est en ligne" in said[-1]
+    assert any("En ligne : rien pour l’instant. Sur cette machine : 10.000 %." in line for line in said)
+    relay.send(save(tmp_path / "colab", 3000, "de Colab"), "Colab")
+    assert run() == 3 and "plus avancée" in said[-1] and relay.state()["jetons"] == 3000           # on n'écrase pas un travail plus avancé
+    assert run("--recevoir") == 0 and relais.kept(tmp_path / "pc") == 3000 and (tmp_path / "pc" / "commun.pt").read_text(encoding="utf-8") == "commun.pt de Colab"
+    save(tmp_path / "pc", 5000, "du PC, plus loin")
+    assert run("--recevoir") == 3 and relais.kept(tmp_path / "pc") == 5000                        # ni dans l'autre sens
+    hub.down = True
+    assert run() == 2 and "n'est pas connectée" in said[-1]
