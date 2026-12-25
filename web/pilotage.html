@@ -184,7 +184,7 @@ pre{margin:0;font:12.5px/1.5 ui-monospace,Consolas,Menlo,monospace;white-space:p
       <details id="examtable" hidden><summary>Voir les valeurs</summary><div></div></details>
       <h3>Ce que veut dire sa note</h3>
       <table class="guide" id="scale"></table>
-      <p class="sub">0 veut dire « il répond au hasard », 100 « tout est juste » : ces deux-là sont exacts. Le reste est une estimation : aucun autre modèle n'a passé cet examen.</p>
+      <p class="sub">0 veut dire « il répond au hasard », 100 « tout est juste » : ces deux-là sont exacts. Le reste est estimé d'après les résultats publiés d'autres modèles sur les mêmes questions : aucun n'a passé cet examen tel quel.</p>
     </div>
     <div class="card">
       <h2>Température de la carte, dernière heure</h2>
@@ -239,8 +239,8 @@ const LEVELS = ['Français', 'Compréhension', 'Savoir et raisonner', 'Code'];
 const POWERS = { 1: 'Maximale', 0.75: 'Moyenne', 0.5: 'Douce' };
 const LIVE = ['en cours', 'sauvegarde', 'refroidit', 'recul'];
 // La note à l'examen (questions à choix, 0 = au hasard, 100 = tout juste) : à quoi elle correspond, à peu près.
-const SCALE = [[-Infinity, 5, 'moins de 5', 'Il répond au hasard'], [5, 15, '5 à 15', 'Il reconnaît quelques tournures du français, sans comprendre'], [15, 30, '15 à 30', 'Il reconnaît le français correct et comprend des phrases simples'],
-  [30, 50, '30 à 50', 'Un bon petit modèle : ce qu’on peut espérer de Jaris à la fin'], [50, 80, '50 à 80', 'Les modèles bien plus gros que lui'], [80, Infinity, 'plus de 80', 'Les meilleurs assistants, comme Claude Opus']];
+const SCALE = [[-Infinity, 5, 'moins de 5', 'Il répond au hasard'], [5, 15, '5 à 15', 'Il reconnaît quelques tournures du français, sans comprendre'], [15, 30, '15 à 30', 'Il reconnaît le français correct et comprend des phrases simples : le but réaliste pour Jaris'],
+  [30, 50, '30 à 50', 'Les bons petits modèles connus (CroissantLLM, Mistral 7B), qui ont lu bien plus de textes'], [50, 80, '50 à 80', 'Les modèles bien plus gros'], [80, Infinity, 'plus de 80', 'Les meilleurs assistants, comme Claude Opus']];
 // Des repères, pas des mesures de Jaris : ce qu'un modèle de langue sait faire, à peu près, selon son erreur.
 const GUIDE = [[7, Infinity, 'plus de 7', 'Rien encore : des morceaux de mots au hasard'], [6, 7, '6 à 7', 'Il connaît les mots les plus courants, sans ordre'], [5, 6, '5 à 6', 'Des mots qui vont ensemble, pas encore de phrases'],
   [4, 5, '4 à 5', 'Des débuts de phrases, souvent bancales'], [3, 4, '3 à 4', 'Des phrases correctes, mais il perd vite le fil'], [-Infinity, 3, 'moins de 3', 'Des paragraphes qui se tiennent, il commence à répondre']];
