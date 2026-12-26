@@ -160,14 +160,22 @@ python -m jaris.grand --heures 12
 - **Il tient dans 8 Go** parce que son optimiseur vit dans la mémoire du PC (`jaris/deporte.py`) :
   la carte ne garde que le modèle en demi-précision. Il faut environ 15 Go de RAM libres.
 - **Ses textes arrivent d'Internet pendant l'entraînement** (`jaris/flux.py`), par morceaux de
-  quelques Mo : pages web triées (FineWeb-2), Wikipédia, code Python sous licence permissive,
-  conversations et mini-Python. Il faut donc rester connecté.
+  quelques Mo : pages web triées (FineWeb-2, 63 %), Wikipédia (15 %), code Python sous licence
+  permissive (10 %), conversations (10 %) et mini-Python (2 %). Il faut donc rester connecté.
+- **Ses conversations viennent de cinq jeux lus à tour de rôle**, environ 360 millions de jetons :
+  `angeluriot/french_instruct`, `legmlai/openhermes-fr`, la partie WildChat de
+  `openeurollm/Dolci-Instruct-SFT-translated-decontaminated`, et deux petits jeux de CATIE-AQ, dont
+  des conversations de tous les jours qui commencent par « Bonjour » ou « Salut ». Au début il n'y
+  avait que le premier, relu en boucle, et 7 % de mini-Python : après 880 millions de jetons, le
+  modèle répondait souvent « Voici un programme qui… » à « Bonjour ». Une conversation n'est pas lue
+  si elle nomme une autre IA (« Je suis ChatGPT »), si elle contient une question de l'examen, ou si
+  sa réponse est un refus tout fait.
 - **Ses textes ont été vérifiés sur un échantillon** (`models/audit_textes.json`) : 9 000 pages web,
   1 900 fichiers Python, toutes les conversations. Le tri de `jaris/flux.py` écarte les contenus pour
   adultes et les jeux d'argent, les boutiques, les annuaires, les textes en anglais ou mal encodés,
   le code qui n'est pas du Python 3 correct, les refus tout faits. Ce n'est pas parfait : des
-  publicités bien rédigées passent encore, et la plupart des conversations sont traduites de
-  l'anglais par une machine.
+  publicités bien rédigées passent encore, la plupart des conversations sont traduites de
+  l'anglais par une machine, et presque toutes leurs réponses ont été écrites par des chatbots.
 - **Son tokenizer est fixé** dans `jaris/vocabulaire.json` (32 768 jetons, appris sur 132 millions de
   caractères de ce mélange, après le tri). Il sera le même sur tous les PC. Son découpage garde
   ensemble « l' », « qu' », « -il », l'espace et le chiffre qui le suit, les noms du code : un jeton

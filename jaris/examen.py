@@ -141,6 +141,46 @@ def questions(per=PER_TEST):
     return out
 
 
+SPAN = {"grammaire": 10, "vocabulaire": 10, "lecture": 10, "sciences": 10, "culture": 10, "suite": 20}      # mots à la suite qui font reconnaître une question
+STRIDE = 5                                  # pour « suite », on ne note qu'un morceau sur cinq : 24 mots à la suite suffisent à en contenir un
+HEAD = 6
+
+
+def plain_words(text):
+    return re.findall(r"[a-zàâçéèêëîïôûùüÿœ0-9]+", text.lower())
+
+
+@lru_cache(maxsize=None)
+def fragments():
+    """Des morceaux de toutes les questions des épreuves en français (pas seulement les 100 tirées au sort).
+
+    Renvoie (débuts, {longueur: morceaux}) : `débuts` sert à écarter vite un texte qui n'en contient aucun.
+    Une question courte y figure en entier ; une longue, par ses suites de SPAN mots.
+    """
+    known = {}
+    for test, n in SPAN.items():
+        for row in rows(test):
+            start, choices, _ = question(test, row)
+            texts = choices if test in ("grammaire", "vocabulaire") else [start + c for c in choices] if test == "suite" else [row["question"]]
+            for text in texts:
+                w = plain_words(text)
+                if HEAD <= len(w) < n:
+                    known.setdefault(len(w), set()).add(" ".join(w))
+                for i in range(0, len(w) - n + 1, STRIDE if test == "suite" else 1):
+                    known.setdefault(n, set()).add(" ".join(w[i:i + n]))
+    return {" ".join(f.split()[:HEAD]) for found in known.values() for f in found}, known
+
+
+def seen_in(text):
+    """Vrai si ce texte contient un morceau d'une question de l'examen : l'entraînement ne doit pas le lire."""
+    heads, known = fragments()
+    w = plain_words(text)
+    for i in range(len(w) - HEAD + 1):
+        if " ".join(w[i:i + HEAD]) in heads and any(" ".join(w[i:i + n]) in found for n, found in known.items() if i + n <= len(w)):
+            return True
+    return False
+
+
 def pieces(q):
     """Une question en jetons : le début, puis chaque suite."""
     if "code" in q:

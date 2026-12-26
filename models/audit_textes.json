@@ -89,5 +89,93 @@
   "gardes_avant": 1666,
   "gardes_apres": 1534,
   "defaut_connu": "des dates et des noms manquent dans certaines phrases : ils étaient dans des modèles de mise en page que ce jeu de données a retirés"
+ },
+ "conversations_2026_12_26": {
+  "quoi": "Quatre jeux de conversations ajoutés à french_instruct, et le mini-Python ramené de 7 % à 2 % de ce que le modèle lit. Mesuré avec le tri de jaris/flux.py sur un échantillon de morceaux de chaque jeu.",
+  "pourquoi": "Après 880 millions de jetons, le modèle répondait 4 fois sur 10 « Voici un programme qui… » à « Bonjour » (12 de ses 30 dernières sauvegardes). Il avait lu 22 conversations faites d'un simple bonjour sur 203 000, environ 110 000 réponses du mini-Python commençant par ces mots, et il aurait relu 25 fois le seul fichier de conversations (64 millions de jetons).",
+  "limites": "Un échantillon pour OpenHermes (14 morceaux sur 801), WildChat (5 sur 22) et french_instruct (3 sur 68) ; tout a été lu pour les deux petits jeux. Les réponses sont presque toutes écrites par des chatbots, et la plupart des questions traduites de l'anglais par une machine. La recherche des questions d'examen compare des suites de mots : une même question traduite autrement n'est pas reconnue. La qualité des traductions n'a été regardée que sur quelques dizaines d'exemples.",
+  "candidats_non_retenus": {
+   "openeurollm/Dolci-Instruct-SFT-translated-decontaminated (hors WildChat)": "47 fichiers sur 50 sont des exercices de maths et d'algorithmique : pas des conversations",
+   "PleIAs/SYNTH": "236 Go en fichiers de 470 Mo où toutes les langues sont mêlées : impossible à lire par petits morceaux",
+   "allenai/WildChat-4.8M": "le français y fait quelques pour cent de 15 Go : trop à télécharger pour ce qu'on garde",
+   "ministere-culture/comparia-conversations": "accès fermé : il faut accepter des conditions avec le compte",
+   "OpenLLM-France/Luciole-PostTraining-Dataset-1.1": "85 Go de fichiers JSONL, français et anglais mêlés",
+   "MBZUAI/Bactrian-X": "licence non commerciale"
+  },
+  "jeux": {
+   "hermes": {
+    "depot": "legmlai/openhermes-fr@67719909a528492d70b699a608b6ae0d7409ed41",
+    "morceaux": 801,
+    "morceaux_mesures": 14,
+    "conversations_lues": 14000,
+    "gardees": 11233,
+    "part_gardee": 0.802,
+    "jetons_estimes": 262259358,
+    "commencent_par_une_salutation": 9,
+    "ecartees_pour_question_d_examen": 2,
+    "autre_ia_nommee_dans_les_gardees": 0,
+    "passages_par_tour": 1
+   },
+   "instruct": {
+    "depot": "angeluriot/french_instruct",
+    "morceaux": 68,
+    "morceaux_mesures": 3,
+    "conversations_lues": 12000,
+    "gardees": 8957,
+    "part_gardee": 0.746,
+    "jetons_estimes": 62431367,
+    "commencent_par_une_salutation": 5,
+    "ecartees_pour_question_d_examen": 3,
+    "autre_ia_nommee_dans_les_gardees": 0,
+    "passages_par_tour": 1
+   },
+   "quotidien": {
+    "depot": "CATIE-AQ/everyday-conversations-llama3.1-2k-in-french@42ffcd31a2f6a2532811ec695b3f50d9f51999cb",
+    "morceaux": 3,
+    "morceaux_mesures": 3,
+    "conversations_lues": 2260,
+    "gardees": 2259,
+    "part_gardee": 1.0,
+    "jetons_estimes": 427097,
+    "commencent_par_une_salutation": 2259,
+    "ecartees_pour_question_d_examen": 1,
+    "autre_ia_nommee_dans_les_gardees": 0,
+    "passages_par_tour": 9
+   },
+   "wildchat": {
+    "depot": "openeurollm/Dolci-Instruct-SFT-translated-decontaminated@76408ffd6a75a31bf86d55c0928c56a54f89ecd7",
+    "morceaux": 22,
+    "morceaux_mesures": 5,
+    "conversations_lues": 5000,
+    "gardees": 4171,
+    "part_gardee": 0.834,
+    "jetons_estimes": 30521770,
+    "commencent_par_une_salutation": 28,
+    "ecartees_pour_question_d_examen": 0,
+    "autre_ia_nommee_dans_les_gardees": 0,
+    "passages_par_tour": 1
+   },
+   "alignement": {
+    "depot": "CATIE-AQ/facebook-community-alignment-dataset_french_conversation@85377ffe4075d1f8e3c9e1c15db4bd18cea8463e",
+    "morceaux": 12,
+    "morceaux_mesures": 12,
+    "conversations_lues": 11433,
+    "gardees": 11255,
+    "part_gardee": 0.984,
+    "jetons_estimes": 4699707,
+    "commencent_par_une_salutation": 55,
+    "ecartees_pour_question_d_examen": 0,
+    "autre_ia_nommee_dans_les_gardees": 0,
+    "passages_par_tour": 1
+   }
+  },
+  "un_tour": {
+   "morceaux": 930,
+   "jetons_estimes": 363756075,
+   "jetons_differents_estimes": 360339299,
+   "tours_d_ici_la_fin_du_plan": 5.2,
+   "avant": "64 millions de jetons, relus 25 fois"
+  },
+  "verifie": "Une sauvegarde faite avec l'ancien programme (petit modèle, vrais textes) a été reprise par le nouveau : il continue, sans erreur, et lit les nouveaux jeux."
  }
 }

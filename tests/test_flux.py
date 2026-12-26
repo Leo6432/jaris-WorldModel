@@ -34,6 +34,18 @@ class FakeNet:
             return [dict(text=f"{tag} {i}. " + PROSE, language_score=1.) for i in range(6)], 3
         if "wikipedia" in repo:
             return [dict(title=f"Article {tag} {i}", text=PROSE + "\nNotes et références\nà couper") for i in range(6)], 3
+        long = "Voici une réponse assez longue pour être gardée, écrite en français. "
+        if "openhermes" in repo:
+            return [dict(prompt=f"Question {tag} {i} ?", accepted_completion=long, bad_entry=i == 5, bad_prompt_detected=False, bad_response_detected=False)
+                    for i in range(6)], 3
+        if "Dolci" in repo:                                  # un seul bloc de 2 500 lignes, dont 400 ne viennent pas de WildChat
+            return [dict(id=("maths_" if i < 400 else "wildchat_") + str(i), messages=[dict(role="user", content=f"Question {tag} {i} ?"), dict(role="assistant", content=long)])
+                    for i in range(2500)], 1
+        if "community-alignment" in repo or "everyday" in repo:
+            hello = "everyday" in repo
+            return [{"messages" if hello else "conversation": [dict(role="user", content="Salut" if hello else f"Question {tag} {i} ?"),
+                                                              dict(role="assistant", content="Bonjour !" if hello else long),
+                                                              dict(role="user", content=f"Et ensuite {i} ?"), dict(role="assistant", content=long)]} for i in range(6)], 3
         return [dict(code=f"# {tag} {i}\n" + SCRIPT, repo_name="moi/outil", path=f"x{i}.py", language="Python", license="mit") for i in range(6)], 3
 
     def talk_rows(self, k):
@@ -103,6 +115,107 @@ def test_the_piece_kept_for_checking_is_never_read_by_training(words):
     flux.piece("web", -1, net)
     assert net.asked[-1][1].startswith(flux.UNSEEN[1]) and net.asked[-2][1].startswith(flux.REPOS["web"][1])
     assert flux.piece("monde", 3, net) == flux.piece("monde", 3, net) != flux.piece("monde", 4, net)
+
+
+def test_conversations_come_from_five_sets_read_in_turn(words):
+    """Léo, après 880 millions de jetons : « il ne sait même pas répondre à bonjour ». Un seul fichier de conversations, relu en boucle, sans bonjours."""
+    order = flux.tour()
+    count = lambda name: sum(spot[0] == name for spot in order)
+    assert [count(n) for n in ("instruct", "hermes", "wildchat", "alignement", "quotidien")] == [68, 801, 22, 12, 27] and len(order) == 930
+    assert len(set(order)) == 930 - 24 and flux.tour() is order                                # seuls les bonjours reviennent : 3 morceaux, 9 fois chacun
+    hellos = [k for k, spot in enumerate(order) if spot[0] == "quotidien"]
+    assert hellos[0] < 40 and max(b - a for a, b in zip(hellos, hellos[1:])) < 40              # jamais longtemps sans bonjours
+    assert {spot[0] for spot in flux.tour(True)} == {"instruct"} and len(flux.tour(True)) == 68   # écrites par des personnes : le seul jeu qui le dit
+    first = {name: next(k for k, spot in enumerate(order) if spot[0] == name) for name in flux.SETS}
+    net = FakeNet()
+    for name, k in first.items():
+        texts = flux.piece("conversations", k + 2 * len(order), net)                            # le tour recommence, toujours dans le même ordre
+        assert texts and all(t.startswith("<toi>") and "<jaris>" in t and t.endswith("<fin>") for t in texts), name
+        asked = net.asked[-1]
+        assert asked == ("conversations", 0) if name == "instruct" else (asked[0] == flux.SETS[name][0] and asked[1] == flux.SETS[name][1][0][0]), name
+    assert len(flux.piece("conversations", first["hermes"], net)) == 5                         # la ligne marquée « ratée » par ses traducteurs n'est pas lue
+    wild = [k for k, spot in enumerate(order) if spot[0] == "wildchat"]
+    sizes = [len(flux.piece("conversations", k, net)) for k in wild[:4]]
+    assert sizes == [1000, 1000, 100, 0]                                                       # 2 100 lignes de WildChat sur 2 500, par tranches de 1 000
+    hello = flux.piece("conversations", first["quotidien"], net)[0]
+    assert hello.startswith("<toi>Salut<jaris>Bonjour !<fin><toi>Et ensuite 0 ?<jaris>")       # un bonjour garde sa réponse courte
+    flux.piece("conversations", -1, net)
+    assert net.asked[-1] == ("conversations", -1)                                              # le morceau du contrôle n'a pas changé
+    assert all("@" in repo and len(repo.split("@")[1]) == 40 for name, (repo, _, _) in flux.SETS.items() if name != "instruct")     # une version précise, vérifiée
+    assert abs(sum(flux.PARTS.values()) - 1) < 1e-9 and flux.PARTS["monde"] == .02 and flux.PARTS["conversations"] == .10
+
+
+def test_a_conversation_that_names_another_ai_is_not_read():
+    long = "une réponse assez longue pour être gardée, écrite en français pour cet essai."
+    keep = lambda ask, answer: flux.chat([("user", ask), ("assistant", answer)])
+    assert keep("Qui es-tu ?", "Je suis un assistant, " + long) and keep("Parle-moi de Claude Monet.", "Claude Monet est un peintre, voici " + long)
+    for answer in ("Je suis ChatGPT, " + long, "J'ai été créé par OpenAI : " + long, "Je suis Olmo, un assistant de l'Allen Institute. Voici " + long,
+                   "Je m'appelle Claude et voici " + long, "En tant que modèle GPT-4, voici " + long):
+        assert keep("Qui es-tu ?", answer) is None, answer
+    assert keep("Que penses-tu de ChatGPT ?", "Voici " + long) is None                          # nommée dans la question aussi
+    assert flux.chat([("system", "Tu es ChatGPT."), ("user", "Bonjour"), ("assistant", "Bonjour ! Voici " + long)]) is None
+    assert flux.chat([("system", "Réponds en vers."), ("user", "Bonjour"), ("assistant", "Bonjour ! Voici " + long)]).startswith("<toi>Réponds en vers.\n\nBonjour<jaris>")
+    assert flux.chat([("assistant", "Bonjour"), ("user", "Salut")]) is None and flux.chat([("user", "Bonjour")]) is None
+    pasted = "def f(x):\n    return x\n" * 30                                                # une longue question qui n'est pas du français : du code collé
+    assert keep(pasted, "Voici " + long) is None and keep("Explique ce code : def f(x): return x", "Voici " + long)
+
+
+def test_the_instruction_to_another_assistant_is_removed():
+    row = dict(prompt="Vous êtes un assistant IA. L'utilisateur vous donnera une tâche. Votre objectif est de l'accomplir aussi fidèlement que possible. "
+                      "Quelle est la capitale de l'Italie ?", accepted_completion="La capitale de l'Italie est Rome, une ville vieille de près de trois mille ans.",
+               bad_entry=False, bad_prompt_detected=False, bad_response_detected=False)
+    assert flux.hermes(row).startswith("<toi>Quelle est la capitale de l'Italie ?<jaris>La capitale")
+    child = dict(row, prompt="Vous êtes un assistant serviable, qui fournit toujours des explications. Pensez comme si vous répondiez à un enfant de cinq ans. Pourquoi le ciel est bleu ?")
+    assert flux.hermes(child).startswith("<toi>Pensez comme si vous répondiez à un enfant de cinq ans. Pourquoi")     # une vraie consigne, elle, reste
+    assert flux.hermes(dict(row, prompt="Vous êtes libre ce soir ? Dites-moi ce que vous aimeriez faire.")).startswith("<toi>Vous êtes libre ce soir ?")
+    assert flux.hermes(dict(row, bad_response_detected=True)) is None and flux.hermes(row, human=True) is None
+
+
+def test_exam_questions_are_never_read(monkeypatch):
+    """Les questions de l'examen (toutes, pas seulement les 100 tirées au sort) ne doivent pas se trouver dans ce qu'il lit."""
+    from jaris import examen
+    story = "il met la casserole sur le feu puis il attend que l'eau commence doucement à bouillir avant d'y verser les pâtes et une grosse pincée de sel de mer"
+    fake = dict(sciences=[dict(question="Quelle planète du système solaire est la plus proche du Soleil et pourquoi fait-il si chaud à sa surface ?", choices=list("abcd"), answerKey="A")],
+                culture=[dict(question="La courbe de demande globale est", option_a="a", option_b="b", option_c="c", option_d="d", answer="A")],
+                grammaire=[dict(question="Il faut que tu <...> avant la tombée de la nuit sinon tu seras perdu.", answerA="viennes", answerB="viens", answerC="venir", answerD="venu", answer="A")],
+                vocabulaire=[], lecture=[], suite=[dict(activity_label="Cuisine", ctx_a=story, ctx_b="ensuite", endings=["il remue.", "il dort.", "il part.", "il rit."], label=0)])
+    monkeypatch.setattr(examen, "rows", lambda test: fake[test])
+    examen.fragments.cache_clear()
+    try:
+        seen = examen.seen_in
+        assert seen("Dis-moi : quelle planète du système solaire est la plus proche du Soleil et pourquoi ? Merci.")       # dix mots à la suite d'une question
+        assert seen("Question : la courbe de demande globale est… ?") and not seen("La courbe de la demande est une notion d'économie.")   # une question courte, en entier
+        assert seen("Il faut que tu viens avant la tombée de la nuit sinon tu seras perdu.")                               # même avec une mauvaise réponse
+        assert seen("Hier, " + story + ", comme toujours.") and not seen(story[:70])                                       # une longue situation : il en faut un bon morceau
+        assert not seen("Quelle planète est la plus proche du Soleil ?") and not seen("") and not seen("Bonjour, comment vas-tu ?")
+        asked = "Quelle planète du système solaire est la plus proche du Soleil et pourquoi fait-il si chaud ?"
+        answer = "Mercure est la planète la plus proche du Soleil, voici une réponse assez longue."
+        assert flux.chat([("user", asked), ("assistant", answer)]) and flux.chat([("user", asked), ("assistant", answer)], leak=seen) is None
+
+        class Checked(FakeNet):
+            def exam(self):
+                return lambda text: "1 ?" in text
+        k = next(k for k, spot in enumerate(flux.tour()) if spot[0] == "alignement")
+        assert len(flux.piece("conversations", k, FakeNet())) == 6 and len(flux.piece("conversations", k, Checked())) == 5     # la vraie lecture s'en sert
+    finally:
+        examen.fragments.cache_clear()
+
+
+def test_a_training_started_with_the_old_mix_resumes_with_the_new_one(words, tmp_path):
+    """La sauvegarde de Léo a été faite avec 7 % de mini-Python : elle doit reprendre telle quelle, avec le nouveau dosage."""
+    old = flux.Flux(tmp_path, 32, room=ROOM, net=FakeNet(), parts={"web": .60, "wiki": .15, "code": .10, "conversations": .08, "monde": .07})
+    old.wait(lambda line: None, limit=60)
+    old.batch(64, np.random.default_rng(0))
+    old.close()
+    old.save()
+    new = flux.Flux(tmp_path, 32, room=ROOM, net=FakeNet())
+    assert new.cursor == old.cursor and new.read == old.read and new.ready() and new.parts == flux.PARTS
+    assert all(np.array_equal(new.pools[s].data, old.pools[s].data) for s in flux.PARTS)       # il retrouve les textes qu'il avait en réserve
+    before = {s: p.debt for s, p in new.pools.items()}
+    for seed in range(40):
+        new.batch(100, np.random.default_rng(seed))
+    drawn = {s: (p.debt - before[s]) / 32 for s, p in new.pools.items()}
+    assert sum(drawn.values()) == 4000 and 40 <= drawn["monde"] <= 130 and 320 <= drawn["conversations"] <= 480      # 2 % et 10 % de ce qu'il lit
 
 
 def test_a_pool_replaces_its_oldest_tokens():

@@ -1,6 +1,6 @@
 {
-  "maj": "2026-12-24",
-  "etat": "L'entraînement complet n'a pas encore commencé : on prépare et on mesure. Un premier essai réel s'est arrêté après une vingtaine de minutes.",
+  "maj": "2026-12-26",
+  "etat": "L'entraînement complet est en cours. Au 26 décembre 2026 : 4,4 % du plan lus (878 millions de jetons), d'abord sur le PC, puis sur des cartes prêtées par Google. Note à l'examen : 39 sur 100.",
   "chiffres": [
     [
       "Paramètres",
@@ -191,11 +191,21 @@
         "Mesuré sur une carte L4 de 24 Go : 4 156 jetons par seconde (le PC : 2 974). Les deux ne peuvent pas entraîner le même modèle en même temps.",
         "Le relais : la sauvegarde est gardée en ligne, dans un dépôt privé. Le PC et la carte prêtée se la passent tout seuls, et le PC peut regarder l'autre machine entraîner."
       ]
+    },
+    {
+      "titre": "Lui apprendre à dire bonjour",
+      "points": [
+        "Après 880 millions de jetons lus, sa note à l'examen était de 39 sur 100, mais à « Bonjour » il répondait 4 fois sur 10 « Voici un programme qui… ».",
+        "La cause était dans ses textes : 22 conversations faites d'un simple bonjour, contre environ 110 000 réponses du mini-Python commençant par ces mots. Et un seul fichier de conversations, qu'il aurait relu 25 fois.",
+        "Le mini-Python passe de 7 % à 2 % de ce qu'il lit, les conversations de 8 % à 10 %.",
+        "Quatre jeux de conversations en français s'ajoutent au premier : environ 360 millions de jetons au lieu de 64, dont 2 259 conversations de tous les jours qui commencent par une salutation.",
+        "Une conversation n'est pas lue si elle nomme une autre IA, ou si elle contient une question de l'examen.",
+        "Vérifié : une sauvegarde faite avant ce changement reprend sans erreur et lit les nouveaux textes. Pas encore vérifié : l'effet sur ses réponses, qui ne se verra qu'après plusieurs heures d'entraînement."
+      ]
     }
   ],
   "suite": [
-    "Une première séance de 2 heures sans erreur sur la carte.",
-    "Le plan complet : environ 20 milliards de jetons à lire.",
-    "L'entraînement à plusieurs PC, depuis l'application Jaris. Le serveur commun et le programme qui s'y connecte marchent déjà sur une seule machine."
+    "Continuer le plan : environ 20 milliards de jetons à lire.",
+    "Regarder, après plusieurs heures avec les nouveaux textes, s'il répond mieux à « Bonjour »."
   ]
 }

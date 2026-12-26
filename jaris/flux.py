@@ -5,15 +5,16 @@ source est découpée en « morceaux » numérotés d'environ mille documents. O
 a besoin (quelques Mo), on le transforme en jetons, et il prend la place de textes déjà lus.
 
 Les sources, et la part de chacune dans ce que le modèle lit :
-  web             60 %  FineWeb-2 en français (licence ODC-By) : des pages web triées, qu'on retrie ici
+  web             63 %  FineWeb-2 en français (licence ODC-By) : des pages web triées, qu'on retrie ici
   wiki            15 %  Wikipédia en français (CC BY-SA)
   code            10 %  des fichiers Python de GitHub sous licence permissive (codeparrot/github-code-clean)
-  conversations    8 %  angeluriot/french_instruct (MIT), en partie écrites par des chatbots
-  monde            7 %  le mini-Python de Jaris, fabriqué sur place
+  conversations   10 %  cinq jeux de conversations en français (SETS), aux réponses écrites pour la plupart par des chatbots
+  monde            2 %  le mini-Python de Jaris, fabriqué sur place
 
     python -m jaris.flux          montre un morceau de chaque source et ce qui en est gardé
 """
 import ast
+import functools
 import random
 import re
 import threading
@@ -26,13 +27,30 @@ import torch
 
 from . import data, tokenizer as tok
 
-PARTS = {"web": .60, "wiki": .15, "code": .10, "conversations": .08, "monde": .07}
+# Jusqu'au 26 décembre 2026 : web 60 %, conversations 8 %, monde 7 %. Vu chez Léo après 880 millions de jetons : à « Bonjour »,
+# le modèle répondait 4 fois sur 10 « Voici un programme qui… ». Il avait lu 22 bonjours et 110 000 de ces réponses du
+# mini-Python, et il allait relire 25 fois le seul fichier de conversations (64 millions de jetons).
+PARTS = {"web": .63, "wiki": .15, "code": .10, "conversations": .10, "monde": .02}
 ROOM = {"web": 16_000_000, "wiki": 8_000_000, "code": 4_000_000, "conversations": 6_000_000, "monde": 2_000_000}   # jetons gardés en mémoire
 REPOS = {"web": ("HuggingFaceFW/fineweb-2", "data/fra_Latn/train"), "wiki": ("wikimedia/wikipedia", "20231101.fr"),
          "code": ("codeparrot/github-code-clean", "data")}
 UNSEEN = ("HuggingFaceFW/fineweb-2", "data/fra_Latn/test")          # des pages web que l'entraînement ne lit jamais
 TALKS = ("angeluriot/french_instruct", "dataset.parquet")
 SKIP = {"Logic Inference OA (translated)"}                          # des exercices de logique, pas des conversations
+SLICE = 1000                                                        # conversations par morceau, dans un fichier fait d'un seul bloc
+# Les jeux de conversations, lus à tour de rôle : nom -> (dépôt@version vérifiée, [(fichier, groupes de lignes, morceaux par groupe)],
+# passages par tour). Mesurés sur un échantillon le 26 décembre 2026 (models/audit_textes.json) : environ 360 millions de jetons.
+SETS = {
+    "instruct": (TALKS[0], [(TALKS[1], 68, 1)], 1),                 # MIT ; 62 millions de jetons ; lu d'un bloc par Net.talk_rows
+    "hermes": ("legmlai/openhermes-fr@67719909a528492d70b699a608b6ae0d7409ed41",        # ODC-By ; 262 millions : des consignes de toutes sortes
+               [(f"data/train-0000{i}-of-00003.parquet", 267, 1) for i in range(3)], 1),
+    "wildchat": ("openeurollm/Dolci-Instruct-SFT-translated-decontaminated@76408ffd6a75a31bf86d55c0928c56a54f89ecd7",    # Apache-2.0 ; 31 millions :
+                 [("fr/shard47-of-50.parquet", 1, 7), ("fr/shard48-of-50.parquet", 1, 10), ("fr/shard49-of-50.parquet", 1, 5)], 1),    # de vraies demandes, traduites
+    "alignement": ("CATIE-AQ/facebook-community-alignment-dataset_french_conversation@85377ffe4075d1f8e3c9e1c15db4bd18cea8463e",    # CC-BY ; 5 millions :
+                   [("data/train-00000-of-00001.parquet", 12, 1)], 1),                                                              # questions écrites en français
+    "quotidien": ("CATIE-AQ/everyday-conversations-llama3.1-2k-in-french@42ffcd31a2f6a2532811ec695b3f50d9f51999cb",     # Apache-2.0 ; 0,4 million :
+                  [("data/train-00000-of-00001.parquet", 3, 1)], 9),                    # « Bonjour », « Salut »… et la suite ; lu neuf fois par tour
+}
 CUT = ["\nNotes et références", "\nVoir aussi", "\nLiens externes", "\nBibliographie", "\nArticles connexes", "\nRéférences\n"]
 FREE = {"mit", "apache-2.0", "bsd-2-clause", "bsd-3-clause", "isc", "cc0-1.0", "unlicense"}
 EXAMS = ("humaneval", "human_eval", "human-eval", "mbpp", "cruxeval", "openai_humaneval")   # les questions de nos examens ne doivent pas être lues
@@ -55,6 +73,16 @@ BROKEN = re.compile(r"[ÃĂ][©¨ȘȘª§¹»¢®´\u00a0\u0080-\u009f]|â€|Ĺ
 LOCAL = re.compile(r"\b\d{5}\b|\b0\d([ .]?\d\d){4}\b|\bdevis\b", re.I)      # codes postaux, téléphones, « devis » : annuaires et pages d'artisans
 LEGAL = re.compile(r"conditions générales|mentions légales|politique de confidentialité|données personnelles|\bcookies\b", re.I)
 REFUSAL = re.compile(r"^(je suis désolée?|désolée?[, ]|en tant qu'(ia|intelligence|assistant|modèle)|je ne peux pas|as an ai)", re.I)
+# Jaris n'est aucune de ces IA : une conversation où l'une d'elles est nommée ou se présente n'est pas lue
+OTHERS = re.compile(r"\b(chat ?gpt|open ?ai|gpt-?[2345]|olmo|anthropic|deepseek|qwen|ai2|allen institute|openhermes|teknium|llama ?[234]|meta ai|google bard"
+                    r"|mistral ai)\b|\b(je suis|je m'appelle|mon nom est)\b[^.\n]{0,40}\b(claude|gemini|bard|bing|copilot|llama|mistral|hermes|alexa|siri)\b", re.I)
+HELLO = re.compile(r"^\W*(bonjour|bonsoir|salut|coucou|hello|hey|yo|bien le bonjour)\b", re.I)
+# OpenHermes colle au début de la question une consigne adressée à un autre assistant : on l'enlève, personne n'écrit ça à Jaris
+LEAD = re.compile(r"^\s*(?:vous êtes|tu es) (?:un|une) (?:assistant|ia\b|intelligence artificielle)[^.\n]*\.\s*"
+                  r"(?:(?:l'utilisateur (?:vous|te) (?:donnera|posera)[^.\n]*\.|(?:vous recevrez|tu recevras) une tâche\.|une tâche (?:vous|te) sera (?:confiée|donnée)\."
+                  r"|aide[zs]? autant que possible\.|(?:votre|ton) (?:tâche|objectif) est de [^.\n]*\.|vous devez générer une réponse détaillée et longue\."
+                  r"|(?:en répondant|pendant que vous effectuez la tâche), réfléchissez étape par étape et justifiez (?:votre réponse|vos étapes)\."
+                  r"|fournissez une réponse détaillée afin que l'utilisateur n'ait pas besoin de chercher ailleurs pour comprendre la réponse\.)\s*)*", re.I)
 
 
 def french(text):
@@ -127,20 +155,80 @@ def code(row):
     return tok.plain(text.rstrip()) + "<fin>"
 
 
-def talk(row, human=False):
-    turns = row["conversation"]
-    if row["source"] in SKIP or (human and row["author"] != "human") or len(turns) < 2 or turns[0]["role"] != "user":
+def chat(turns, context="", leak=None):
+    """Une conversation — des tours (rôle, texte) — écrite comme Jaris la lira, ou None si elle ne vaut pas la peine.
+
+    `leak(texte)` dit si le texte contient une question de l'examen : celles-là ne sont jamais lues.
+    """
+    turns = [(role, (text or "").strip()) for role, text in turns]
+    if turns and turns[0][0] == "system":
+        context, turns = (context + "\n" + turns[0][1]).strip(), turns[1:]
+    if len(turns) < 2 or turns[0][0] != "user":
         return None
-    out, first = [], (row["context"].strip() + "\n\n" if row["context"] and row["context"].strip() else "")
-    for a, b in zip(turns[::2], turns[1::2]):
-        ask, answer = a["text"].strip(), b["text"].strip()
-        if a["role"] != "user" or b["role"] != "assistant" or not ask or not answer:
+    out, first = [], (context.strip() + "\n\n" if context and context.strip() else "")
+    for (a, ask), (b, answer) in zip(turns[::2], turns[1::2]):
+        if a != "user" or b != "assistant" or not ask or not answer:
             break
-        if len(answer) < 40 and not out or REFUSAL.match(answer) or (len(answer) > 200 and not french(answer)):
+        if OTHERS.search(answer) or OTHERS.search(first + ask):
+            return None                                 # une autre IA y est nommée
+        if len(answer) < 40 and not out and not HELLO.match(ask) or REFUSAL.match(answer) or (len(answer) > 200 and not french(answer)):
             break                                       # réponse expédiée, refus tout fait, ou réponse restée en anglais
+        if len(ask) > 400 and not french(ask):
+            break                                       # une longue question qui n'est pas du français : du code collé, une autre langue
         out.append(f"<toi>{tok.plain(first + ask)}<jaris>{tok.plain(answer)}<fin>")
         first = ""
-    return "".join(out) or None
+    text = "".join(out)
+    return text if text and not (leak and leak(text)) else None
+
+
+def talk(row, human=False, leak=None):
+    """angeluriot/french_instruct."""
+    if row["source"] in SKIP or (human and row["author"] != "human"):
+        return None
+    return chat([(t["role"], t["text"]) for t in row["conversation"]], row["context"] or "", leak)
+
+
+def hermes(row, human=False, leak=None):
+    """legmlai/openhermes-fr : une question, une réponse, et les marques de ceux qui l'ont traduit quand la traduction a raté."""
+    if human or row["bad_entry"] or row["bad_prompt_detected"] or row["bad_response_detected"]:
+        return None
+    return chat([("user", LEAD.sub("", row["prompt"] or "", count=1)), ("assistant", row["accepted_completion"])], "", leak)
+
+
+def wildchat(row, human=False, leak=None):
+    """Dolci en français : on n'y lit que les conversations venues de WildChat. Le reste est surtout fait d'exercices de maths."""
+    if human or not row["id"].startswith("wildchat_"):
+        return None
+    return chat([(m["role"], m["content"]) for m in row["messages"]], "", leak)
+
+
+def wild(rows):
+    """Les lignes venues de WildChat, avant le découpage en morceaux : les trois fichiers en comptent 6 971, 10 000 et 4 556."""
+    return [row for row in rows if row["id"].startswith("wildchat_")]
+
+
+def turns_of(column):
+    return lambda row, human=False, leak=None: None if human else chat([(m["role"], m["content"]) for m in row[column]], "", leak)
+
+
+READ = {"instruct": talk, "hermes": hermes, "wildchat": wildchat, "alignement": turns_of("conversation"), "quotidien": turns_of("messages")}
+TALK_COLUMNS = {"hermes": ["prompt", "accepted_completion", "bad_prompt_detected", "bad_response_detected", "bad_entry"], "wildchat": ["id", "messages"],
+                "alignement": ["conversation"], "quotidien": ["messages"]}
+
+
+@functools.lru_cache(maxsize=None)
+def tour(human=False):
+    """Un tour complet des conversations : chaque morceau (jeu, fichier, groupe, tranche), les jeux bien mêlés les uns aux autres.
+
+    `human` : seulement les conversations écrites par des personnes, donc le seul jeu qui dit lesquelles le sont.
+    """
+    spots = []
+    for name, (_, files, times) in SETS.items():
+        if human and name != "instruct":
+            continue
+        mine = [(name, path, group, part) for path, groups, parts in files for group in range(groups) for part in range(parts)] * times
+        spots += [((i + .5) / len(mine), spot) for i, spot in enumerate(mine)]
+    return [spot for _, spot in sorted(spots)]
 
 
 MAKE = {"web": web, "wiki": wiki, "code": code, "conversations": talk}
@@ -154,6 +242,11 @@ class Net:
 
     def __init__(self):
         self.lists, self.talks = {}, None
+
+    def exam(self):
+        """La fonction qui reconnaît une question de l'examen dans un texte."""
+        from . import examen
+        return examen.seen_in
 
     def files(self, repo, folder):
         if (repo, folder) not in self.lists:
@@ -212,7 +305,14 @@ def piece(source, k, net, human=False):
     if source == "monde":
         return [data.to_text(s) for s in data.held_out()] if k < 0 else world(k)
     if source == "conversations":
-        return [t for t in (talk(row, human) for row in net.talk_rows(k)) if t]
+        name, path, group, part = ("instruct", TALKS[1], -1, 0) if k < 0 else tour(human)[k % len(tour(human))]
+        if name == "instruct":
+            rows = net.talk_rows(group)
+        else:
+            rows = net.rows(SETS[name][0], path, group, TALK_COLUMNS[name])[0]
+            rows = (wild(rows) if name == "wildchat" else rows)[part * SLICE:(part + 1) * SLICE]
+        leak = net.exam() if hasattr(net, "exam") else None
+        return [t for t in (READ[name](row, human, leak) for row in rows) if t]
     repo, folder = UNSEEN if source == "web" and k < 0 else REPOS[source]
     files = net.files(repo, folder)
     if k < 0:                                           # web : un fichier jamais lu ; sinon le dernier groupe du dernier fichier
@@ -405,9 +505,11 @@ class Flux:
 
 def main():
     net = Net()
-    for source in PARTS:
+    first = {name: next(k for k, spot in enumerate(tour()) if spot[0] == name) for name in SETS}       # le premier morceau de chaque jeu de conversations
+    for source, k in [(s, 0) for s in PARTS if s != "conversations"] + [("conversations", k) for k in first.values()]:
         start = time.time()
-        texts = piece(source, 0, net)
+        texts = piece(source, k, net)
+        source = source if source != "conversations" else f"conversations, {tour()[k][0]}"
         ids = tokens(texts)
         print(f"\n=== {source} : {len(texts)} textes gardés, {len(ids) / 1e3:.0f} milliers de jetons, {time.time() - start:.1f} s")
         if texts:
