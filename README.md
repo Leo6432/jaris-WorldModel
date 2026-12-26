@@ -313,6 +313,7 @@ La façon « deporte » n'a encore jamais tourné sur une vraie carte graphique.
 | `jaris/train.py`, `jaris/pc.py` | l'entraînement, et le diagnostic de ton PC |
 | `jaris/evaluate.py`, `jaris/controle.json` | la note, sur 600 exemples jamais vus |
 | `jaris/official.py` | l'examen officiel (lm-evaluation-harness) |
+| `jaris/bareme.py` | ce qu'est l'examen officiel : ses tests, ses poids, les modèles de comparaison |
 | `jaris/commun.py`, `jaris/centre.py`, `jaris/poste.py` | l'entraînement à plusieurs : la fusion vérifiée, le serveur commun, le PC qui aide |
 | `jaris/examen.py` | l'examen à 4 niveaux |
 | `jaris/mesure.py`, `jaris/deporte.py` | mesure le plus gros modèle que ta carte graphique peut entraîner ; l'optimiseur qui vit dans la RAM |
@@ -362,6 +363,27 @@ python -m jaris.official --rapide
 python -m jaris.official
 ```
 
+**Depuis le tableau de bord** (`python studio.py --grand`), le bloc « Examen officiel » fait tout ça avec des boutons :
+choisir rapide ou complet, lancer l'examen de Jaris, voir le temps qu'il reste, l'arrêter, et comparer le résultat
+sur un graphique. L'entraînement doit être arrêté : la carte ne peut pas faire les deux.
+
+**Trois autres modèles pour comparer** : LFM2-700M, Qwen3.5-0.8B et Qwen3-0.6B passent le même examen, dans les
+mêmes conditions que Jaris (la question posée comme un message, 256 jetons au plus par réponse). Jaris ne s'en sert
+jamais. Chacun se mesure une seule fois, en rapide ou en complet, puis son résultat est gardé dans
+`models/references/` : le bouton « Mesurer les modèles de comparaison » du tableau de bord, ou
+
+```bash
+pip install transformers accelerate
+```
+
+```bash
+python -m jaris.official --rapide --reference toutes
+```
+
+- Pendant l'examen, le programme dit le temps qu'il reste. Avant d'en savoir assez, il donne un ordre de grandeur :
+  10 minutes en rapide et 1 heure en complet sur une carte graphique, 2 heures et une demi-journée sans carte.
+  Ces ordres de grandeur ne sont pas mesurés sur une carte ; après un premier examen, il se sert de sa vraie durée.
+- Un examen arrêté reprend où il s'était arrêté. Si le modèle a appris entre-temps, il recommence au début.
 - `--grand` note le grand modèle de ce PC. Arrête d'abord l'entraînement : la carte ne peut pas faire les deux.
 - Deux tests passent en plus, hors note : CRUXEval (deviner ce que renvoie une fonction) et MGSM (des problèmes
   de maths en français).

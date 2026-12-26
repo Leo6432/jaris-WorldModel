@@ -17,6 +17,7 @@ Tout se passe sur ton ordinateur : la page ne parle qu'à ce programme.
                                    recopiée dans Google Drive)
 """
 import argparse
+import importlib.util
 import json
 import shutil
 import subprocess
@@ -29,6 +30,7 @@ from pathlib import Path
 
 from jaris import relais
 from jaris.annonce import machine
+from jaris.bareme import EXAM, GUESS, OTHERS, QUICK, REFERENCES
 from jaris.colab import DRIVE
 from jaris.machine import Watch
 from jaris.prevision import forecast, soon
@@ -36,6 +38,7 @@ from jaris.versions import GRAND, following, latest
 
 ROOT = Path(__file__).parent
 WEB, MODELS, CORPUS = ROOT / "web", ROOT / "models", ROOT / "data" / "corpus"
+KNOWN = MODELS                                                         # les examens officiels du grand modèle déjà gardés dans le projet (grand.rapide.json…)
 TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml"}
 SIZES = {"petit": "1,5 Go", "moyen": "3 Go", "grand": "5 Go"}          # corpus : ce qu'il faut télécharger
 LIVE = ("en cours", "sauvegarde", "textes", "refroidit", "recul")      # ce que dit un entraînement qui tourne
@@ -63,6 +66,7 @@ class Studio:
         self.away = away or bool(colab)                       # sur une carte prêtée : tours de 2 heures, page vue à travers le relais de Colab
         self.far = dict(news=None, baton={})                  # ce qu'on sait de l'autre machine et de la sauvegarde en ligne
         self.watch, self.asking = Watch(pace=self.pace), threading.Lock()
+        self.stopped = False                                  # l'examen officiel a été arrêté par un clic, pas par une panne
 
     def home(self):
         """Le dossier des modèles : celui du programme pour les versions 1 et 2, un dossier fixe du PC pour le grand modèle."""
@@ -170,6 +174,58 @@ class Studio:
             return []
         return sorted(found, key=lambda r: -r["note"])
 
+    def marks(self, path, name):
+        """Ce qu'un fichier de résultat de l'examen officiel dit d'un modèle (None s'il n'existe pas ou n'est pas lisible)."""
+        try:
+            r = json.loads(Path(path).read_text(encoding="utf-8"))
+            tests, model, whole = r["tests"], r.get("modele") or {}, r.get("modele_seul") or {}
+            due = [t for c in EXAM for t in c["tests"]]
+            done = [t for t in due if tests.get(t, {}).get("principale")]
+            return dict(nom=name, jetons=model.get("jetons"), parametres=model.get("parametres"), machine=r.get("machine"),
+                        points=whole.get("points"), sur=whole.get("sur"), hasard=whole.get("hasard"), passes=len(done), prevus=len(due),
+                        capacites=[dict(nom=c["nom"], poids=c["poids"], points=c.get("points"), hasard=c.get("hasard")) for c in r.get("capacites", []) if "plus_tard" not in c],
+                        tests={t: dict(note=x["notes"].get(x["principale"]), hasard=x.get("hasard"), questions=x.get("questions"))
+                               for t, x in tests.items() if x.get("principale")})
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            return None
+
+    def official(self):
+        """L'examen officiel (jaris/official.py) : ce qui tourne, le temps qu'il reste, et les résultats de Jaris et des modèles de comparaison."""
+        home, name = self.home(), "commun" if self.grand else (latest().stem if latest() else "")
+        running = self.alive("examen")
+        try:
+            follow = json.loads((home / "examen.suivi.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            follow = None
+        failed = not running and "examen" in self.jobs and not self.stopped and self.jobs["examen"].returncode != 0
+        seen = dict(en_cours=running, suivi=follow if running else None, erreur=tail(home / "examen.log", 8) if failed else "",
+                    manque=[m for m in ("lm_eval",) if importlib.util.find_spec(m) is None],
+                    manque_modeles=[m for m in ("transformers", "accelerate") if importlib.util.find_spec(m) is None],
+                    questions=QUICK, total=sum(c["poids"] for c in EXAM if c["tests"]), modeles=list(REFERENCES),
+                    minutes={mode: GUESS[("carte" if self.pc()["carte"] else "processeur", mode)] for mode in ("rapide", "complet")}, resultats={})
+        for mode, kind in (("rapide", "rapide"), ("complet", "officiel")):
+            mine = self.marks(home / f"{name}.{kind}.json", "Jaris") or (self.marks(KNOWN / f"grand.{kind}.json", "Jaris") if self.grand else None)
+            others = [self.marks(OTHERS / f"{ref}.{kind}.json", ref) for ref in REFERENCES]
+            seen["resultats"][mode] = dict(jaris=mine, references=[o for o in others if o])
+        return seen
+
+    def exam(self, mode, who):
+        """Lance l'examen officiel de Jaris (who = "jaris") ou des modèles de comparaison (who = "modeles"), s'il ne tourne rien d'autre."""
+        if mode not in ("rapide", "complet") or who not in ("jaris", "modeles") or self.alive("train") or self.alive("examen"):
+            return
+        home = self.home()
+        target = ["--reference", "toutes"] if who == "modeles" else ["--grand"] if self.grand else []
+        self.stopped = False
+        (home / "examen.suivi.json").unlink(missing_ok=True)
+        self.launch("examen", ["-m", "jaris.official", *target, *(["--rapide"] if mode == "rapide" else []), "--suivi", str(home / "examen.suivi.json")],
+                    home / "examen.log")
+
+    def stop_exam(self):
+        """Arrête l'examen : les tests déjà passés sont gardés, il reprendra au suivant."""
+        if self.alive("examen"):
+            self.stopped = True
+            self.jobs["examen"].terminate()
+
     def pace(self):
         """La vitesse de l'entraînement (jetons par seconde) à noter avec chaque relevé de la machine ; None s'il ne tourne pas."""
         if not self.alive("train"):
@@ -188,6 +244,7 @@ class Studio:
             seen.update(machine=self.watch.now, mesures=list(self.watch.past), journal=tail(GRAND / "journal.log", 14),
                         tourne=self.alive("train"), prevision=forecast(run.get("examens"), run.get("prevu_jetons")), pret=self.away,
                         relais=dict(en_ligne=self.far["baton"]) if self.relay else None, references=self.references(), bientot=soon(run),
+                        officiel=self.official(),
                         arret=(GRAND / "commun.stop").exists())      # l'arrêt est demandé, pas encore fait : la page le dit tout de suite
         return seen
 
@@ -224,6 +281,8 @@ class Studio:
 
     def start(self, hours, power=1.):
         """Démarre un entraînement, ou reprend celui qui a été arrêté."""
+        if self.alive("examen"):                              # la carte ne peut pas faire les deux
+            return
         run = self.run()
         if self.colab or self.relay:                          # la sauvegarde part en lieu sûr : après chaque tour (carte prêtée) ou à l'arrêt (PC)
             where = ["--depot", self.relay] if self.relay else ["--drive", str(self.colab)]
@@ -256,7 +315,7 @@ class Studio:
 
     def close(self):
         self.stop()
-        for name in ("corpus", "chat"):
+        for name in ("corpus", "chat", "examen"):
             if self.alive(name):
                 self.jobs[name].terminate()
         if self.alive("train"):
@@ -314,6 +373,10 @@ def make_handler(studio, port):
                     studio.start(None if free else min(max(float(q["heures"]), .02), 240), min(max(float(q.get("puissance", 1)), .25), 1))
                 elif self.path == "/api/arreter":
                     studio.stop()
+                elif self.path == "/api/examen":
+                    studio.exam(str(q["mode"]), str(q.get("qui", "jaris")))
+                elif self.path == "/api/examen/arreter":
+                    studio.stop_exam()
                 elif self.path == "/api/discuter":
                     studio.talk(port + 1)
                 elif self.path == "/api/question":

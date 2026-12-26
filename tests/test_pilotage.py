@@ -26,6 +26,29 @@ class Job:
     def poll(self):
         return self.returncode
 
+    def terminate(self):
+        self.returncode = -15
+
+
+def exam_file(path, total, mode="rapide", tests=None, **model):
+    """Un résultat d'examen officiel comme l'écrit jaris/official.py : `total` points sur 65, partagés selon le poids des capacités."""
+    from jaris.bareme import EXAM
+    names = [t for c in EXAM for t in c["tests"]] if tests is None else tests
+    caps = []
+    for c in EXAM:
+        if not c["tests"]:
+            caps.append(dict(nom=c["nom"], poids=c["poids"], plus_tard=c["plus_tard"]))
+        elif all(t in names for t in c["tests"]):
+            caps.append(dict(nom=c["nom"], poids=c["poids"], points=round(total * c["poids"] / 65, 2), hasard=round(c["poids"] / 10, 2)))
+        else:
+            caps.append(dict(nom=c["nom"], poids=c["poids"], manque=[t for t in c["tests"] if t not in names]))
+    done = [c for c in caps if "points" in c]
+    data = dict(tests={t: dict(questions=100, notes={"acc,none": round(total / 65, 4)}, principale="acc,none", hasard=.25, secondes=30) for t in names},
+                mode=mode, modele=model, machine="sur la carte graphique (NVIDIA GeForce RTX 3070)", capacites=caps,
+                modele_seul=dict(points=round(sum(c["points"] for c in done), 2), sur=sum(c["poids"] for c in done), hasard=round(sum(c["hasard"] for c in done), 2)))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data), encoding="utf-8")
+
 
 def board(home, etat, now, free=False, exams=10, tours=None):
     minutes = 600.0
@@ -41,9 +64,11 @@ def board(home, etat, now, free=False, exams=10, tours=None):
     (home / "journal.log").write_text("étape 4321  erreur 5.004\n<b>pas du HTML</b>\n", encoding="utf-8")
 
 
-def look(tmp_path, monkeypatch, etat, alive=True, question="", pick="24", free=False, exams=10, colab=None, relay=None, news=None, tours=None):
+def look(tmp_path, monkeypatch, etat, alive=True, question="", pick="24", free=False, exams=10, colab=None, relay=None, news=None, tours=None, official=None, act=""):
     """Sert le tableau de bord sur un faux entraînement et renvoie ce que le navigateur y lit."""
     monkeypatch.setattr(studio, "GRAND", tmp_path)
+    monkeypatch.setattr(studio, "OTHERS", tmp_path / "references")              # les modèles de comparaison : seulement ceux de l'essai
+    monkeypatch.setattr(studio, "KNOWN", tmp_path / "connus")                   # … et aucun examen de Jaris déjà gardé dans le projet
     (tmp_path / "commun.stop").unlink(missing_ok=True)                        # reste d'un clic « Arrêter » de l'essai précédent
     now = time.time()
     desk = studio.Studio(True, colab, relay)
@@ -57,6 +82,8 @@ def look(tmp_path, monkeypatch, etat, alive=True, question="", pick="24", free=F
         board(tmp_path, etat, now, free, exams, tours(now) if tours else None)
     if alive:
         desk.jobs["train"] = Job(None)
+    if official:
+        official(desk, now)
     hot = 86.0 if etat == "refroidit" else 71.0
     desk.watch.read_cards = lambda: [dict(temperature=hot, utilisation=97.0, memoire_prise=4.6, memoire=8.0, watts=212.0, ventilateur=68.0, nom="NVIDIA GeForce RTX 3070")]
     desk.watch.read_ram = lambda: dict(prise=12.4, total=63.9)
@@ -78,7 +105,7 @@ def look(tmp_path, monkeypatch, etat, alive=True, question="", pick="24", free=F
     server.RequestHandlerClass = studio.make_handler(desk, server.server_port)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
-        r = subprocess.run(["node", "tests/pilotage_check.js", f"http://127.0.0.1:{server.server_port}/", question, pick], cwd=ROOT, capture_output=True, text=True,
+        r = subprocess.run(["node", "tests/pilotage_check.js", f"http://127.0.0.1:{server.server_port}/", question, pick, act], cwd=ROOT, capture_output=True, text=True,
                            timeout=120, env=dict(os.environ, PLAYWRIGHT_MODULE=os.environ.get("PLAYWRIGHT_MODULE", "playwright")))
     finally:
         stop.set()
@@ -218,3 +245,68 @@ def test_on_a_lent_card_the_page_counts_the_whole_session_not_the_two_hour_round
     assert free["session"].startswith("Séance libre, commencée depuis") and free["clock"].startswith("1 h 30")
     started, desk = look(tmp_path, monkeypatch, "pause", alive=False, colab=str(safe))          # un clic sur « Reprendre » se voit tout de suite aussi
     assert started["main"] == "Reprendre l’entraînement" and started["after"]["main"] == "Démarrage…" and started["after"]["off"] and started["after"]["pill"] == "Démarrage…"
+
+
+def test_the_official_exam_compares_jaris_with_the_other_models(tmp_path, monkeypatch):
+    """Le bloc « Examen officiel » : rapide ou complet, un graphique face aux modèles de comparaison, et de quoi mesurer ceux qui manquent."""
+    def results(desk, now):
+        exam_file(tmp_path / "commun.rapide.json", 26, jetons=1_690_000_000, taille="milliard")
+        exam_file(tmp_path / "references" / "LFM2-700M.rapide.json", 39, nom="LFM2-700M", parametres=742_489_344)
+        exam_file(tmp_path / "references" / "Qwen3.5-0.8B.rapide.json", 32.5, nom="Qwen3.5-0.8B", parametres=800_000_000)
+    seen, desk = look(tmp_path, monkeypatch, "pause", alive=False, official=results, act="go")
+    off = seen["official"]
+    assert seen["errors"] == [] and not seen["overflow"] and not seen["narrow"] and off["shown"]
+    assert off["intro"].startswith("Les vrais tests de lm-evaluation-harness : 18 tests, 65 points pour le modèle seul. Rapide : 100 questions par test")
+    assert off["modes"] == ["Examen rapide *", "Examen complet"] and off["legend"] and not off["bar"] and not off["stop"]
+    assert [b["title"] for b in off["blocks"]] == ["Note du modèle seul · sur 65", "Parler français · sur 15", "Comprendre les consignes · sur 15", "Coder · sur 20", "Raisonner · sur 15"]
+    total, french, _, code, _ = off["blocks"]
+    assert [r["text"] for r in total["rows"]] == ["Jaris entraîné à 8,5 % 26", "LFM2-700M 39", "Qwen3.5-0.8B 32,5"]      # Jaris d'abord, puis du meilleur au moins bon
+    assert [r["me"] for r in total["rows"]] == [True, False, False]                 # une seule couleur pour Jaris, les autres en gris
+    assert [r["width"] for r in total["rows"]] == ["40%", "60%", "50%"] and {r["chance"] for r in total["rows"]} == {"10%"}       # 26, 39 et 32,5 sur 65 ; le hasard à 6,5
+    assert [r["text"].split()[-1] for r in french["rows"]] == ["6", "9", "7,5"] and [r["text"].split()[-1] for r in code["rows"]] == ["8", "12", "10"]
+    assert total["rows"][1]["tip"] == "LFM2-700M : 39 sur 65 (en répondant au hasard : 6,5)"
+    assert off["table"][0] == "Test | Jaris | LFM2-700M | Qwen3.5-0.8B | Au hasard" and len(off["table"]) == 19 and off["table"][1] == "Grammaire | 40 % | 60 % | 50 % | 25 %"
+    assert off["go"] == dict(text="Lancer l’examen rapide de Jaris", off=False) and off["refs"] == dict(text="Mesurer le modèle qui manque", off=False)
+    assert off["say"].startswith("Durée estimée : environ 10 minutes pour Jaris, environ 10 minutes pour le modèle.")
+    assert off["note"] == "Pas encore mesuré : Qwen3-0.6B. Chaque modèle se mesure une seule fois, puis son résultat est gardé."
+    assert ["-m", "jaris.official", "--grand", "--rapide", "--suivi", str(tmp_path / "examen.suivi.json")] in desk.launched      # le clic lance l'examen de Jaris
+
+    seen, desk = look(tmp_path, monkeypatch, "pause", alive=False, official=results, act="complet")
+    after = seen["officialAfter"]                                                    # l'examen complet : personne ne l'a encore passé
+    assert after["modes"] == ["Examen rapide", "Examen complet *"] and after["empty"] == "Pas encore d’examen complet." and not after["blocks"] and not after["legend"]
+    assert after["go"]["text"] == "Lancer l’examen complet de Jaris" and after["refs"]["text"] == "Mesurer les 3 modèles de comparaison"
+    assert after["say"].startswith("Durée estimée : environ 60 minutes pour Jaris, environ 3 heures pour les 3 modèles.")
+
+    seen, desk = look(tmp_path, monkeypatch, "en cours", official=results)                 # pendant l'entraînement : la carte est prise, les boutons sont éteints
+    off = seen["official"]
+    assert off["go"]["off"] and off["refs"]["off"] and off["say"] == "Arrête d’abord l’entraînement : la carte ne peut pas faire les deux."
+    assert not [a for a in desk.launched if "jaris.official" in a]
+
+
+def test_while_the_exam_runs_the_page_says_how_long_is_left(tmp_path, monkeypatch):
+    def running(desk, now):
+        exam_file(tmp_path / "commun.rapide.json", 26, tests=["french_bench_grammar", "french_bench_arc_challenge", "global_mmlu_fr"], jetons=1_690_000_000)
+        desk.jobs["examen"] = Job(None)
+        (tmp_path / "examen.suivi.json").write_text(json.dumps(dict(etat="en cours", qui="Jaris", mode="rapide", test="ifeval", numero=14, sur=20, part=.62, reste=400,
+                                                                    debut=round(now - 300), maj=round(now))), encoding="utf-8")
+    seen, desk = look(tmp_path, monkeypatch, "pause", alive=False, official=running, act="stop")
+    off = seen["official"]
+    assert seen["errors"] == [] and off["bar"] == "62%" and not off["go"] and not off["refs"] and off["stop"] == dict(text="Arrêter l’examen", off=False)
+    assert off["say"].startswith("Jaris, examen rapide · test 14 sur 20 : Suivre des consignes (IFEval) · reste environ 6 min")
+    assert off["mainOff"] and seen["session"].endswith("Un examen officiel est en cours : attends sa fin, ou arrête-le plus bas.")     # pas d'entraînement en même temps
+    total, french, consignes, code, reason = off["blocks"]                          # un examen pas fini : seules les notes complètes s'affichent
+    assert total["rows"][0]["text"].endswith("—") and total["rows"][0]["width"] == "" and total["rows"][0]["tip"] == "Jaris : il manque des tests pour cette note"
+    assert french["rows"][0]["text"].endswith("—") and reason["rows"][0]["text"].endswith(" 6") and reason["rows"][0]["width"] == "40%"
+    assert off["note"].startswith("Jaris a passé 3 tests sur 18 : sa note totale s’affichera quand ils seront tous passés.")
+    assert desk.stopped and desk.jobs["examen"].returncode == -15                   # le bouton arrête l'examen
+    after = seen["officialAfter"]
+    assert not after["bar"] and after["go"]["text"] == "Lancer l’examen rapide de Jaris" and not after["crash"]
+
+    def missing(desk, now):
+        real = studio.importlib.util.find_spec
+        monkeypatch.setattr(studio.importlib.util, "find_spec", lambda name, *more: None if name == "lm_eval" else real(name, *more))
+    (tmp_path / "neuf").mkdir()
+    seen, desk = look(tmp_path / "neuf", monkeypatch, "pause", alive=False, official=missing)
+    off = seen["official"]                                                           # un PC où l'examen n'est pas installé : la page dit quoi taper
+    assert not off["go"] and not off["refs"] and "pip install -r tests/requirements.txt" in off["say"]
+

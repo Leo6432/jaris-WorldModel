@@ -117,6 +117,19 @@ dl div.wide{grid-column:1/-1}
 #rivals td:first-child,#rivals th:first-child{text-align:left;white-space:normal}
 #rivals small{color:var(--dim);font-size:12px}
 #rivals tr.me td{font-weight:700;background:color-mix(in srgb,var(--s1) 14%,transparent)}
+.duel{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px 30px}
+.duel h3{margin:0 0 7px}
+.duel h3 small{font-weight:500;color:var(--dim)}
+.duel .levels div{grid-template-columns:minmax(0,128px) minmax(0,1fr) 44px}
+.duel .levels span:first-child small{display:block;color:var(--dim);font-size:12px}
+.duel .levels span:last-child{color:var(--ink);font-weight:600}
+.meter{position:relative;height:10px;border-radius:999px;background:var(--track)}
+.meter>i{display:block;height:100%;border-radius:999px;background:var(--dim);min-width:4px}
+.meter.me>i{background:var(--s1)}
+.meter>b{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;border-radius:1px;background:var(--ink);opacity:.62}
+.key.block{height:8px;border-radius:4px}
+.key.other{background:var(--dim)}
+.key.tick{width:2px;height:12px;background:var(--ink);opacity:.62}
 .said{font-size:17px;line-height:1.45;overflow-wrap:anywhere;max-height:9em;overflow:auto}
 .asked{color:var(--dim);font-size:13.5px}
 .ask{display:flex;gap:8px}
@@ -126,7 +139,7 @@ pre{margin:0;font:12.5px/1.5 ui-monospace,Consolas,Menlo,monospace;white-space:p
 .banner{background:var(--card);border:1px solid var(--warn);border-radius:12px;padding:10px 14px;font-weight:600}
 [hidden]{display:none!important}
 @media(max-width:980px){.top,.two,.half{grid-template-columns:minmax(0,1fr)}.pill{margin-left:0}}
-@media(max-width:460px){.levels div{grid-template-columns:minmax(0,1fr) 44px}.levels .bar{grid-column:1/-1;grid-row:2}}
+@media(max-width:460px){.levels div,.duel .levels div{grid-template-columns:minmax(0,1fr) 44px}.levels .bar,.levels .meter{grid-column:1/-1;grid-row:2}}
 @media(prefers-reduced-motion:reduce){.bar>i{transition:none}}
 </style>
 </head>
@@ -212,6 +225,20 @@ pre{margin:0;font:12.5px/1.5 ui-monospace,Consolas,Menlo,monospace;white-space:p
     </div>
   </section>
 
+  <section class="card" id="official" hidden>
+    <h2>Examen officiel</h2>
+    <p class="sub" id="offintro"></p>
+    <div class="chips" id="offmode" role="group" aria-label="Sorte d'examen"></div>
+    <div class="row"><button class="go" id="offgo" hidden></button><button class="ghost" id="offrefs" hidden></button><button class="ghost" id="offstop" hidden></button></div>
+    <div class="bar thin" id="offbar" role="progressbar" aria-label="Avancement de l'examen officiel" aria-valuemin="0" aria-valuemax="100" hidden><i></i></div>
+    <p class="sub num" id="offsay"></p>
+    <pre id="offcrash" hidden></pre>
+    <div class="legend" id="offlegend" hidden><span><i class="key block"></i>Jaris</span><span><i class="key block other"></i>modèles de comparaison</span><span><i class="key tick"></i>niveau du hasard</span></div>
+    <div class="duel" id="duel"></div>
+    <details id="offtable" hidden><summary>Voir les valeurs, test par test</summary><div></div></details>
+    <p class="sub" id="offnote"></p>
+  </section>
+
   <section class="card">
     <h2>Où il en est</h2>
     <dl id="facts"></dl>
@@ -263,6 +290,14 @@ const SCALE = [[-Infinity, 5, 'moins de 5', 'Il répond au hasard'], [5, 15, '5 
 // Des repères, pas des mesures de Jaris : ce qu'un modèle de langue sait faire, à peu près, selon son erreur.
 const GUIDE = [[7, Infinity, 'plus de 7', 'Rien encore : des morceaux de mots au hasard'], [6, 7, '6 à 7', 'Il connaît les mots les plus courants, sans ordre'], [5, 6, '5 à 6', 'Des mots qui vont ensemble, pas encore de phrases'],
   [4, 5, '4 à 5', 'Des débuts de phrases, souvent bancales'], [3, 4, '3 à 4', 'Des phrases correctes, mais il perd vite le fil'], [-Infinity, 3, 'moins de 3', 'Des paragraphes qui se tiennent, il commence à répondre']];
+// Les tests de l'examen officiel, en mots simples (le tableau « Voir les valeurs » et la ligne d'avancement).
+const TESTS = { french_bench_grammar: 'Grammaire', french_bench_vocab: 'Vocabulaire', french_bench_reading_comp: 'Lecture', french_bench_boolqa: 'Questions oui-non',
+  french_bench_hellaswag: 'Suite logique', french_bench_xnli: 'Déduction', french_bench_topic_based_nli: 'Avis sur un sujet', french_bench_fquadv2_bool: 'Oui ou non d’après un texte',
+  french_bench_trivia: 'Culture, réponse écrite', french_bench_fquadv2: 'Trouver la réponse dans un texte', french_bench_fquadv2_hasAns: 'Réponse présente dans le texte',
+  french_bench_multifquad: 'Réponse en plusieurs morceaux', french_bench_fquadv2_genq: 'Écrire la question', ifeval: 'Suivre des consignes (IFEval)', humaneval: 'Code (HumanEval)',
+  mbpp: 'Code (MBPP)', french_bench_arc_challenge: 'Sciences (ARC)', global_mmlu_fr: 'Culture générale (MMLU)', cruxeval_output: 'Deviner un résultat, hors note', mgsm_direct_fr: 'Maths, hors note' };
+let offMode = 'rapide';                                     // l'examen officiel qu'on regarde et qu'on lance : rapide ou complet
+try { if (localStorage.jarisExam === 'complet') offMode = 'complet'; } catch {}
 let pending = null;                                         // la demande qu'on vient de faire (démarrer, arrêter), tant qu'elle n'a pas pris effet
 let S = null, at = 0, lost = false, sending = false, hours = 12, power = 1, asking = false, answer = null;
 const HOURS = [0, 2, 6, 12, 24];                              // 0 : séance libre, elle dure jusqu'à ce qu'on l'arrête
@@ -407,6 +442,63 @@ $('askform').onsubmit = async e => {
   asking = false; answer = { texte: text, ...(got || { erreur: 'Le programme ne répond pas.' }) };
   $('question').value = ''; draw();
 };
+
+// ---- l'examen officiel -----------------------------------------------------------------------------------------------
+/** Le bloc « Examen officiel » : choisir rapide ou complet, le lancer, voir le temps qu'il reste, et comparer Jaris aux autres modèles. */
+function official(now) {
+  const O = S.officiel, R = S.entrainement;
+  $('official').hidden = !O;
+  if (!O) return;
+  const res = O.resultats[offMode] || {}, mine = res.jaris, others = (res.references || []).slice().sort((a, b) => (b.points || 0) - (a.points || 0));
+  const missing = O.modeles.filter(n => !others.some(o => o.nom === n && o.passes >= o.prevus)), F = O.suivi, word = offMode === 'rapide' ? 'rapide' : 'complet';
+  const dur = m => m >= 90 ? `${num(m / 60)} ${plural(m / 60, 'heure')}` : `${num(m)} minutes`;
+  $('offintro').textContent = `Les vrais tests de lm-evaluation-harness : ${mine ? mine.prevus : 18} tests, ${O.total} points pour le modèle seul. Rapide : ${O.questions} questions par test, toujours les mêmes. Complet : toutes les questions.`;
+  const box = $('offmode');
+  if (box.dataset.sig !== offMode) { box.dataset.sig = offMode; box.innerHTML = ['rapide', 'complet'].map(m => `<button type="button" aria-pressed="${m === offMode}" data-v="${m}">Examen ${m}</button>`).join(''); }
+  box.onclick = e => { const b = e.target.closest('button'); if (b) { offMode = b.dataset.v; try { localStorage.jarisExam = offMode; } catch {} draw(); } };
+
+  // les boutons, et ce qui tourne
+  button('offgo'); button('offrefs'); button('offstop'); $('offbar').hidden = true; show('offcrash', false);
+  if (O.en_cours) {
+    const left = F && ok(F.reste) ? Math.max(0, F.reste - Math.max(0, now - F.maj)) : null, who = F ? (F.qui === 'Jaris' ? 'Jaris' : F.qui) : '';
+    $('offbar').hidden = false; $('offbar').firstChild.style.width = `${100 * (F ? F.part : 0)}%`; $('offbar').setAttribute('aria-valuenow', (100 * (F ? F.part : 0)).toFixed(0));
+    $('offsay').textContent = !F ? 'L’examen démarre : le modèle se charge…'
+      : `${who}, examen ${F.mode} · test ${num(F.numero)} sur ${num(F.sur)}${F.test ? ` : ${TESTS[F.test] || F.test}` : ''} · ${left === null ? 'temps restant : calcul en cours' : left < 50 ? 'reste moins d’une minute' : `reste environ ${span(left / 60)}`}`;
+    button('offstop', 'Arrêter l’examen', () => post('/api/examen/arreter'));
+  } else if (O.manque.length) {
+    $('offsay').textContent = 'L’examen n’est pas encore installé sur cette machine. Dans la fenêtre noire, tape : pip install -r tests/requirements.txt  puis relance le tableau de bord.';
+  } else {
+    const busy = !!S.tourne, n = missing.length;
+    button('offgo', `Lancer l’examen ${word} de Jaris`, () => post('/api/examen', { mode: offMode, qui: 'jaris' }), busy);
+    if (n && !O.manque_modeles.length) button('offrefs', n === O.modeles.length ? `Mesurer les ${n} modèles de comparaison` : `Mesurer ${n === 1 ? 'le modèle qui manque' : `les ${n} modèles qui manquent`}`, () => post('/api/examen', { mode: offMode, qui: 'modeles' }), busy);
+    $('offsay').textContent = busy ? 'Arrête d’abord l’entraînement : la carte ne peut pas faire les deux.'
+      : `Durée estimée : environ ${dur(O.minutes[offMode])} pour Jaris${n && !O.manque_modeles.length ? `, environ ${dur(n * O.minutes[offMode])} pour ${n === 1 ? 'le modèle' : `les ${n} modèles`}` : ''}. C’est un ordre de grandeur : le vrai temps restant s’affiche pendant l’examen.`
+        + (n && O.manque_modeles.length ? ' Pour mesurer les modèles de comparaison, tape d’abord : pip install transformers accelerate' : '');
+    if (O.erreur) show('offcrash', true, O.erreur);
+  }
+
+  // le graphique : une barre par modèle, pour la note totale puis pour chaque capacité
+  const rows = [mine && { ...mine, moi: true }, ...others].filter(Boolean), sig = JSON.stringify([offMode, rows, R.prevu_jetons]);
+  $('offlegend').hidden = !rows.length;
+  if ($('duel').dataset.sig !== sig) {
+    $('duel').dataset.sig = sig;
+    const caps = (rows.find(r => r.capacites.length) || { capacites: [] }).capacites;
+    const blocks = [{ nom: 'Note du modèle seul', poids: O.total, of: r => r.sur === O.total ? r : null }, ...caps.map(c => ({ nom: c.nom, poids: c.poids, of: r => r.capacites.find(x => x.nom === c.nom && ok(x.points)) }))];
+    const line = (r, b) => {
+      const got = b.of(r), v = got ? got.points : null, chance = got && ok(got.hasard) ? got.hasard : null, at = r.moi && ok(r.jetons) && R.prevu_jetons ? `entraîné à ${num(100 * r.jetons / R.prevu_jetons, 1)} %` : '';
+      const tip = v === null ? `${r.nom} : il manque des tests pour cette note` : `${r.nom} : ${num(v, 1)} sur ${b.poids}${chance !== null ? ` (en répondant au hasard : ${num(chance, 1)})` : ''}`;
+      return `<div title="${esc(tip)}"><span>${esc(r.nom)}${at ? `<small>${esc(at)}</small>` : ''}</span><span class="meter${r.moi ? ' me' : ''}">${v === null ? '' : `<i style="width:${Math.min(100, Math.max(0, 100 * v / b.poids))}%"></i>`}${chance !== null ? `<b style="left:${Math.min(100, 100 * chance / b.poids)}%"></b>` : ''}</span><span class="num">${esc(v === null ? '—' : num(v, 1))}</span></div>`;
+    };
+    $('duel').innerHTML = rows.length ? blocks.map(b => `<div><h3>${esc(b.nom)} <small>· sur ${b.poids}</small></h3><div class="levels">${rows.map(r => line(r, b)).join('')}</div></div>`).join('')
+      : `<p class="empty">Pas encore d’examen ${word}.</p>`;
+  }
+  const names = Object.keys(TESTS).filter(t => rows.some(r => r.tests[t])), chanceOf = t => (rows.find(r => r.tests[t]) || { tests: {} }).tests[t];
+  table('offtable', ['Test', ...rows.map(r => r.nom), 'Au hasard'], names.map(t => [TESTS[t], ...rows.map(r => r.tests[t] && ok(r.tests[t].note) ? `${num(100 * r.tests[t].note, 1)} %` : '—'), ok(chanceOf(t).hasard) ? `${num(100 * chanceOf(t).hasard)} %` : '—']));
+  const notes = [];
+  if (mine && mine.passes < mine.prevus) notes.push(`Jaris a passé ${num(mine.passes)} tests sur ${num(mine.prevus)} : sa note totale s’affichera quand ils seront tous passés. L’examen reprend où il s’était arrêté.`);
+  if (rows.length) notes.push(missing.length ? `Pas encore ${missing.length === 1 ? 'mesuré' : 'mesurés'} : ${missing.join(', ')}. Chaque modèle se mesure une seule fois, puis son résultat est gardé.` : `Les ${O.modeles.length} modèles de comparaison sont mesurés une fois pour toutes, dans les mêmes conditions que Jaris.`);
+  $('offnote').textContent = notes.join(' ');
+}
 
 // ---- l'affichage -----------------------------------------------------------------------------------------------------
 const TILES = ['vitesse', 'chaleur', 'carte', 'memcarte', 'ram', 'cpu'];
@@ -562,6 +654,11 @@ function draw() {
     line: { name: 'note sur 100', pts: exams.map(e => [far ? 100 * e.jetons / R.prevu_jetons : e.minutes, e.note]) },     // l'autre machine ne dit pas ses minutes : on place par avancement
     xfmt: far ? v => `${num(v, 2)} %` : xmin, xtip: far ? v => `À ${num(v, 2)} % de l’entraînement` : m => `Après ${span(m)} d’entraînement`, yfmt: y => num(y, 1) });
   table('examtable', [far ? 'Entraînement fait' : 'Temps d’entraînement', 'Note', ...LEVELS], exams.slice(-12).map(e => [far ? `${num(100 * e.jetons / R.prevu_jetons, 2)} %` : span(e.minutes), num(e.note, 1), ...LEVELS.map(k => num(Number((e.niveaux || {})[k]) || 0, 1))]));
+
+  official(now);
+  if ((S.officiel || {}).en_cours && !S.tourne && !$('main').hidden) {      // la carte est prise par l'examen
+    $('main').disabled = true; $('sesnote').textContent = 'Un examen officiel est en cours : attends sa fin, ou arrête-le plus bas.';
+  }
 
   // la température
   const temps = (S.mesures || []).filter(r => ok(r[1])).map(r => [r[0], r[1]]);

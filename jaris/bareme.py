@@ -1,0 +1,36 @@
+"""L'examen officiel, sur le papier : ses tests, ses poids, les modèles de comparaison, et de quoi estimer sa durée.
+
+Rien ici ne fait passer l'examen (c'est jaris/official.py, qui a besoin de lm-evaluation-harness) : ce fichier ne dépend
+de rien, pour que le tableau de bord (studio.py) puisse le lire sur un PC où l'examen n'est pas encore installé.
+"""
+from .versions import MODELS
+
+QUICK = 100                                       # questions par test dans l'examen rapide
+# FrenchBench sans 5 de ses 18 tests : ARC est compté dans « raisonner », les 2 tests de perplexité ne donnent pas
+# une note sur 100, et les 2 tests de résumé (orangesum) ne se chargent plus avec les versions récentes de `datasets`.
+FRENCH = ["boolqa", "fquadv2", "fquadv2_bool", "fquadv2_genq", "fquadv2_hasAns", "grammar", "hellaswag", "multifquad",
+          "reading_comp", "topic_based_nli", "trivia", "vocab", "xnli"]
+EXAM = [
+    dict(nom="Parler français", poids=15, tests=["french_bench_" + t for t in FRENCH]),
+    dict(nom="Comprendre les consignes", poids=15, tests=["ifeval"]),
+    dict(nom="Coder", poids=20, tests=["humaneval", "mbpp"]),
+    dict(nom="Raisonner", poids=15, tests=["french_bench_arc_challenge", "global_mmlu_fr"]),
+    dict(nom="Chercher sur Internet", poids=15, tests=[], plus_tard="GAIA, niveau 1"),
+    dict(nom="Utiliser des outils", poids=20, tests=[], plus_tard="BFCL V4"),
+]
+# Hors note : deviner ce que renvoie une fonction (côté world model), et des problèmes de maths en français (MGSM).
+BONUS = ["cruxeval_output", "mgsm_direct_fr"]
+CAP = 256                                         # jetons au plus par réponse écrite : la limite de Jaris, donnée aussi aux autres modèles
+# D'autres modèles, pour comparer : ils passent le même examen, dans les mêmes conditions. Jaris ne s'en sert jamais.
+REFERENCES = {"LFM2-700M": "LiquidAI/LFM2-700M", "Qwen3.5-0.8B": "Qwen/Qwen3.5-0.8B", "Qwen3-0.6B": "Qwen/Qwen3-0.6B"}
+OTHERS = MODELS / "references"                    # leurs résultats restent dans le projet : on ne les mesure qu'une fois
+# Pour estimer le temps restant : le nombre de questions de chaque test, et ce que coûte une question par rapport
+# aux autres (mesuré sur le grand modèle, sur un processeur). Seules les proportions comptent.
+SIZE = dict(french_bench_boolqa=178, french_bench_fquadv2=800, french_bench_fquadv2_bool=800, french_bench_fquadv2_genq=400,
+            french_bench_fquadv2_hasAns=400, french_bench_grammar=119, french_bench_hellaswag=9338, french_bench_multifquad=400,
+            french_bench_reading_comp=71, french_bench_topic_based_nli=600, french_bench_trivia=380, french_bench_vocab=119,
+            french_bench_xnli=5010, ifeval=541, humaneval=164, mbpp=500, french_bench_arc_challenge=1169, global_mmlu_fr=400,
+            cruxeval_output=800, mgsm_direct_fr=250)
+COST = dict(french_bench_grammar=.5, french_bench_vocab=.5, french_bench_reading_comp=7, french_bench_boolqa=3, global_mmlu_fr=3.5,
+            french_bench_arc_challenge=1, french_bench_hellaswag=1.5, french_bench_xnli=1.3, french_bench_topic_based_nli=1.5)
+GUESS = {("carte", "rapide"): 10, ("carte", "complet"): 60, ("processeur", "rapide"): 120, ("processeur", "complet"): 720}     # minutes, pour un gros modèle

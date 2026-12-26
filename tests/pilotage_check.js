@@ -2,7 +2,7 @@
 // Sans Playwright sur la machine, il sort avec le code 3 et le test est ignoré.
 let chromium;
 try { ({ chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright')); } catch { process.exit(3); }
-const [url, question, pick = '24'] = process.argv.slice(2);
+const [url, question, pick = '24', act = ''] = process.argv.slice(2);
 (async () => {
   const browser = await chromium.launch(), out = { errors: [] };
   try {
@@ -45,6 +45,22 @@ const [url, question, pick = '24'] = process.argv.slice(2);
       await page.fill('#question', question); await page.click('#asksend');
       await page.waitForFunction(q => document.querySelector('#said').textContent === q.toUpperCase(), question, { timeout: 15000 });
       out.answer = clean(await text('#asked')) + ' -> ' + clean(await text('#said'));
+    }
+    // l'examen officiel : ses boutons, le temps qu'il reste, et le graphique qui compare Jaris aux autres modèles
+    const official = () => page.locator('#official').evaluate(e => {
+      const tidy = s => (s || '').replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim(), seen = x => !!x && !x.hidden;
+      const knob = id => { const b = e.querySelector(id); return seen(b) ? { text: tidy(b.textContent), off: b.disabled } : null; };
+      return { shown: !e.hidden, intro: tidy(e.querySelector('#offintro').textContent), modes: [...e.querySelectorAll('#offmode button')].map(b => tidy(b.textContent) + (b.getAttribute('aria-pressed') === 'true' ? ' *' : '')),
+        go: knob('#offgo'), refs: knob('#offrefs'), stop: knob('#offstop'), say: tidy(e.querySelector('#offsay').textContent), bar: seen(e.querySelector('#offbar')) ? e.querySelector('#offbar i').style.width : '',
+        crash: seen(e.querySelector('#offcrash')) ? e.querySelector('#offcrash').textContent : '', legend: seen(e.querySelector('#offlegend')), empty: tidy(e.querySelector('#duel .empty')?.textContent),
+        blocks: [...e.querySelectorAll('#duel > div')].map(b => ({ title: tidy(b.querySelector('h3').textContent), rows: [...b.querySelectorAll('.levels > div')].map(r => ({ text: tidy(r.innerText), me: !!r.querySelector('.meter.me'),
+          width: r.querySelector('.meter i')?.style.width || '', chance: r.querySelector('.meter b')?.style.left || '', tip: r.title })) })),
+        table: [...e.querySelectorAll('#offtable tr')].map(r => tidy([...r.cells].map(c => c.textContent).join(' | '))), note: tidy(e.querySelector('#offnote').textContent), mainOff: document.querySelector('#main').disabled };
+    });
+    out.official = await official();
+    if (act) {
+      await page.click({ complet: '#offmode button[data-v="complet"]', go: '#offgo', refs: '#offrefs', stop: '#offstop' }[act]); await page.waitForTimeout(700);
+      out.officialAfter = await official();
     }
     // les boutons
     out.main = (await page.locator('#main').isVisible()) ? clean(await text('#main')) : ''; out.pickers = await page.locator('#hours button').count();

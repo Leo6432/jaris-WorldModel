@@ -1,6 +1,8 @@
 """L'examen officiel (jaris/official.py) : répartir le travail selon la machine, répondre à plusieurs questions à la fois, choisir les questions de l'examen rapide."""
+import argparse
 import json
 import sys
+import types
 
 import pytest
 import torch
@@ -120,3 +122,110 @@ def test_a_quick_exam_never_lands_in_the_file_of_a_complete_one(tmp_path, monkey
     with pytest.raises(SystemExit, match="examen complet"):
         official.main()
     assert set(json.loads(out.read_text(encoding="utf-8"))["tests"]) == {"humaneval"}
+
+
+def test_the_time_left_follows_the_work_already_done(tmp_path):
+    """Le temps restant : le temps passé, rapporté à la part du travail faite. Avant d'en savoir assez, l'ordre de grandeur donné au départ."""
+    now, path = [1000.], tmp_path / "suivi" / "examen.json"
+    read = lambda: json.loads(path.read_text(encoding="utf-8"))
+    eta = official.Eta(["french_bench_grammar", "ifeval"], True, path, guess=600, clock=lambda: now[0], mode="rapide", qui="Jaris")
+    assert eta.total == .5 * 100 + 4 * 100 and eta.left() == 600                # rien de fait : ce qu'on attend au départ
+    eta.begin("french_bench_grammar")
+    assert read() == dict(mode="rapide", qui="Jaris", etat="en cours", test="french_bench_grammar", numero=1, sur=2, part=0, reste=600, debut=1000, maj=1000)
+    now[0] += 30
+    eta.end("french_bench_grammar")                                             # 50 faits sur 450 en 30 s : il reste 8 fois plus
+    assert round(eta.left()) == 240 and read()["test"] is None
+    eta.begin("ifeval")
+    now[0] += 60
+    eta.move(.5)                                                                # la moitié du second test : 250 sur 450 en 90 s
+    assert round(eta.left()) == 72 and read() == dict(mode="rapide", qui="Jaris", etat="en cours", test="ifeval", numero=2, sur=2, part=.5556, reste=72, debut=1000, maj=1090)
+    eta.move(.2)                                                                # il ne recule jamais
+    assert round(eta.left()) == 72
+    now[0] += 1
+    eta.move(.9)
+    assert read()["maj"] == 1090                                                # pendant un test, le fichier n'est pas réécrit à chaque question
+    now[0] += 59
+    eta.end("ifeval")
+    eta.tell("fini", force=True)
+    assert read()["etat"] == "fini" and read()["part"] == 1 and read()["reste"] == 0
+    unknown = official.Eta(["humaneval"], False, None, clock=lambda: now[0])
+    assert unknown.left() is None and unknown.total == 4 * 164                  # sans ordre de grandeur : il ne dit rien avant de savoir
+    unknown.tell(force=True)                                                    # et sans fichier, il n'écrit rien
+    assert [official.lasts(s) for s in (20, 240, 3540, 7500)] == ["moins d'une minute", "4 min", "59 min", "2 h 05"]
+    assert set(official.SIZE) == {t for c in official.EXAM for t in c["tests"]} | set(official.BONUS)     # chaque test a sa taille
+
+
+def test_a_finished_exam_is_remembered_and_gives_the_next_duration(tmp_path):
+    log = tmp_path / "commun.examens.json"
+    result = dict(tests={"ifeval": dict(secondes=200), "mbpp": dict(secondes=100)}, modele=dict(jetons=5), machine="sur la carte graphique (RTX)",
+                  capacites=[dict(nom="Coder", poids=20, points=4.0)], modele_seul=dict(points=21.5, sur=65, hasard=6.8))
+    assert official.expected(log, "rapide", "sur la carte graphique (RTX)", True, True) == 600          # jamais passé ici : un ordre de grandeur, 10 minutes sur une carte
+    assert official.expected(log, "complet", "sur le processeur", True, False) == 720 * 60 and official.expected(log, "rapide", "x", False, False) is None
+    official.remember(log, result, "rapide")
+    official.remember(log, result, "rapide")                                    # le même examen deux fois : une seule ligne
+    past = json.loads(log.read_text(encoding="utf-8"))
+    assert len(past) == 1 and past[0]["points"] == 21.5 and past[0]["secondes"] == 300 and past[0]["jetons"] == 5 and past[0]["capacites"] == {"Coder": 4.0}
+    assert official.expected(log, "rapide", "sur la carte graphique (RTX)", True, True) == 300          # la durée mesurée la dernière fois, sur cette machine
+    assert official.expected(log, "rapide", "sur le processeur", True, False) == 120 * 60                # une autre machine : pas comparable
+    official.remember(log, dict(result, modele_seul=dict(points=3., sur=15, hasard=3.7)), "complet")      # un examen incomplet n'est pas une note
+    official.remember(log, dict(result, modele=dict(jetons=9)), "rapide")
+    assert [(e["mode"], e["jetons"]) for e in json.loads(log.read_text(encoding="utf-8"))] == [("rapide", 5), ("rapide", 9)]
+
+
+def test_an_exam_resumes_where_it_stopped_and_starts_again_when_the_model_has_learned(tmp_path, monkeypatch, capsys):
+    """Un examen coupé ne refait pas les tests déjà passés ; mais si le modèle a appris depuis, ses anciens résultats ne sont plus les siens."""
+    model, who, asked = tmp_path / "commun.pt", dict(taille="milliard", jetons=5), []
+    model.write_bytes(b"x")
+
+    class Exam:
+        """Un faux lm-evaluation-harness : il note tout à 50 %, et peut tomber en panne sur un test."""
+        __version__, breaks = "0.4.13", None
+        tasks = types.SimpleNamespace(TaskManager=lambda: None)
+
+        def simple_evaluate(self, model, tasks, **more):
+            asked.append(tasks[0])
+            if tasks[0] == self.breaks:
+                raise KeyboardInterrupt
+            return dict(samples={tasks[0]: [dict(doc_id=i, arguments=[("question", " a"), ("question", " b")], resps=[["a"]]) for i in range(4)]},
+                        results={tasks[0]: {"acc,none": .5, "acc_stderr,none": .1}}, configs={tasks[0]: dict(output_type="multiple_choice")})
+
+    class Model:
+        def __init__(self, *a, **k): pass
+        where, close = (lambda self: "sur le processeur, 1 processus de 4 fil(s)"), (lambda self: None)
+
+    monkeypatch.setattr(official, "JarisLM", Model)
+    monkeypatch.setattr(official, "identity", lambda path: dict(who))
+    exam = Exam()
+
+    def sit(*tests, **more):
+        del asked[:]
+        a = argparse.Namespace(modele=str(model), grand=False, reference=None, rapide=False, tests=list(tests), limite=None, sortie=None, suivi=None, refaire=False,
+                               processus=None, processeur=True)
+        vars(a).update(more)
+        official.sit(a, exam)
+        return list(asked)
+
+    out, follow = tmp_path / "commun.officiel.json", tmp_path / "commun.examen.json"
+    read = lambda path: json.loads(path.read_text(encoding="utf-8"))
+    assert sit("french_bench_grammar", "french_bench_vocab") == ["french_bench_grammar", "french_bench_vocab"]
+    assert set(read(out)["tests"]) == {"french_bench_grammar", "french_bench_vocab"} and read(out)["modele"] == who and read(out)["mode"] == "complet"
+    assert read(out)["tests"]["french_bench_vocab"]["questions"] == 4 and read(out)["tests"]["french_bench_vocab"]["hasard"] == .5
+    assert read(follow)["etat"] == "fini" and read(follow)["part"] == 1 and read(follow)["qui"] == "Jaris" and official.REPORT is None
+    assert sit("french_bench_grammar", "french_bench_vocab") == [] and "déjà passé" in capsys.readouterr().out          # rien n'est refait
+    assert sit("french_bench_grammar", "french_bench_vocab", "ifeval") == ["ifeval"]                                     # seulement ce qui manque
+    assert sit("french_bench_grammar", "ifeval", refaire=True) == ["french_bench_grammar", "ifeval"]                    # sauf si on le demande
+    exam.breaks = "mbpp"                                                         # coupé pendant un test : les tests d'avant sont gardés
+    with pytest.raises(KeyboardInterrupt):
+        sit("humaneval", "mbpp", "french_bench_xnli")
+    assert "humaneval" in read(out)["tests"] and "mbpp" not in read(out)["tests"] and read(follow)["etat"] == "arrêté" and official.REPORT is None
+    exam.breaks = None
+    assert sit("humaneval", "mbpp", "french_bench_xnli") == ["mbpp", "french_bench_xnli"]                                # il reprend où il s'était arrêté
+    who["jetons"] = 9                                                            # le modèle a appris depuis : tout est à refaire, rien d'ancien ne reste
+    assert sit("french_bench_grammar") == ["french_bench_grammar"]
+    assert set(read(out)["tests"]) == {"french_bench_grammar"} and read(out)["modele"]["jetons"] == 9
+    quick = tmp_path / "commun.rapide.json"                                      # l'examen rapide a son propre fichier, à côté
+    quick.write_text(json.dumps(dict(tests={"ifeval": dict(principale="x", notes=dict(x=1))}, mode="rapide", modele=who)), encoding="utf-8")
+    assert set(read(out)["tests"]) == {"french_bench_grammar"}
+    with pytest.raises(SystemExit, match="examen rapide"):
+        sit("french_bench_grammar", sortie=str(quick))
+

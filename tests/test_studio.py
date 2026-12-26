@@ -24,6 +24,37 @@ class Job:
         return self.returncode
 
 
+def exam_file(path, total, mode="rapide", tests=None, **model):
+    """Un résultat d'examen officiel comme l'écrit jaris/official.py : `total` points sur 65, partagés selon le poids des capacités."""
+    from jaris.bareme import EXAM
+    names = [t for c in EXAM for t in c["tests"]] if tests is None else tests
+    caps = []
+    for c in EXAM:
+        if not c["tests"]:
+            caps.append(dict(nom=c["nom"], poids=c["poids"], plus_tard=c["plus_tard"]))
+        elif all(t in names for t in c["tests"]):
+            caps.append(dict(nom=c["nom"], poids=c["poids"], points=round(total * c["poids"] / 65, 2), hasard=round(c["poids"] / 10, 2)))
+        else:
+            caps.append(dict(nom=c["nom"], poids=c["poids"], manque=[t for t in c["tests"] if t not in names]))
+    done = [c for c in caps if "points" in c]
+    data = dict(tests={t: dict(questions=100, notes={"acc,none": round(total / 65, 4)}, principale="acc,none", hasard=.25, secondes=30) for t in names},
+                mode=mode, modele=model, machine="sur la carte graphique (NVIDIA GeForce RTX 3070)", capacites=caps,
+                modele_seul=dict(points=round(sum(c["points"] for c in done), 2), sur=sum(c["poids"] for c in done), hasard=round(sum(c["hasard"] for c in done), 2)))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+
+class Running(Job):
+    """Un faux examen en cours, qu'on peut arrêter."""
+
+    def __init__(self):
+        super().__init__(None)
+        self.stopped = False
+
+    def terminate(self):
+        self.stopped, self.returncode = True, -15
+
+
 @pytest.fixture
 def desk(tmp_path, monkeypatch):
     monkeypatch.setattr(studio, "MODELS", tmp_path / "models")
@@ -278,3 +309,91 @@ def test_with_the_relay_the_pc_sends_its_save_online_and_watches_the_other_machi
     monkeypatch.setattr(studio.relais, "news", lambda: (_ for _ in ()).throw(OSError("pas d'Internet")))
     desk.hear()                                                                   # sans Internet : on garde ce qu'on savait, sans planter
     assert desk.far["news"] is news
+
+
+def test_the_official_exam_is_launched_followed_and_compared(desk, monkeypatch, tmp_path):
+    """L'examen officiel dans le tableau de bord : rapide ou complet, pour Jaris ou pour les modèles de comparaison (une seule fois chacun)."""
+    desk.grand = True
+    monkeypatch.setattr(studio, "GRAND", studio.MODELS)
+    monkeypatch.setattr(studio, "OTHERS", tmp_path / "autres")
+    monkeypatch.setattr(studio, "KNOWN", tmp_path / "connus")
+    desk.launched = []
+    monkeypatch.setattr(desk, "launch", lambda name, args, log: desk.launched.append((name, args, log)))
+    seen = desk.official()
+    assert not seen["en_cours"] and seen["suivi"] is None and seen["erreur"] == ""
+    assert seen["resultats"] == dict(rapide=dict(jaris=None, references=[]), complet=dict(jaris=None, references=[]))
+    assert seen["total"] == 65 and seen["questions"] == 100 and seen["modeles"] == ["LFM2-700M", "Qwen3.5-0.8B", "Qwen3-0.6B"]
+    assert seen["minutes"] == dict(rapide=120, complet=720)                         # sans carte graphique : un ordre de grandeur
+    desk._pc["carte"] = "NVIDIA GeForce RTX 3070"
+    assert desk.official()["minutes"] == dict(rapide=10, complet=60) and "officiel" in desk.state()
+
+    exam_file(studio.GRAND / "commun.rapide.json", 26, jetons=911_114_240, taille="milliard")
+    exam_file(studio.OTHERS / "LFM2-700M.rapide.json", 39, nom="LFM2-700M", parametres=742_489_344)
+    exam_file(studio.OTHERS / "Qwen3-0.6B.officiel.json", 32.5, mode="complet", nom="Qwen3-0.6B", parametres=596_049_920)
+    (studio.OTHERS / "Qwen3.5-0.8B.rapide.json").write_text("{pas du json", encoding="utf-8")       # un fichier abîmé ne casse pas la page
+    seen = desk.official()["resultats"]
+    mine = seen["rapide"]["jaris"]
+    assert mine["nom"] == "Jaris" and mine["points"] == 26 and mine["sur"] == 65 and mine["jetons"] == 911_114_240 and mine["passes"] == mine["prevus"] == 18
+    assert [(c["nom"], c["poids"], c["points"]) for c in mine["capacites"]] == [("Parler français", 15, 6), ("Comprendre les consignes", 15, 6), ("Coder", 20, 8), ("Raisonner", 15, 6)]
+    assert mine["tests"]["ifeval"] == dict(note=.4, hasard=.25, questions=100)
+    assert [(r["nom"], r["points"], r["parametres"]) for r in seen["rapide"]["references"]] == [("LFM2-700M", 39, 742_489_344)]
+    assert [r["nom"] for r in seen["complet"]["references"]] == ["Qwen3-0.6B"] and seen["complet"]["jaris"] is None
+    exam_file(studio.GRAND / "commun.officiel.json", 26, mode="complet", tests=["french_bench_grammar", "french_bench_arc_challenge", "global_mmlu_fr"], jetons=5)
+    part = desk.official()["resultats"]["complet"]["jaris"]                          # un examen pas fini : seulement les capacités complètes
+    assert part["passes"] == 3 and part["sur"] == 15 and [c["points"] for c in part["capacites"]] == [None, None, None, 6]
+    (studio.GRAND / "commun.officiel.json").unlink()                                # rien passé sur ce PC : l'examen gardé dans le projet, s'il y en a un
+    exam_file(studio.KNOWN / "grand.officiel.json", 13, mode="complet", jetons=911_114_240)
+    assert desk.official()["resultats"]["complet"]["jaris"]["points"] == 13 and desk.official()["resultats"]["rapide"]["jaris"]["points"] == 26
+
+    desk.exam("rapide", "jaris")
+    name, args, log = desk.launched[-1]
+    follow = str(studio.GRAND / "examen.suivi.json")
+    assert name == "examen" and args == ["-m", "jaris.official", "--grand", "--rapide", "--suivi", follow] and log == studio.GRAND / "examen.log"
+    desk.exam("complet", "modeles")
+    assert desk.launched[-1][1] == ["-m", "jaris.official", "--reference", "toutes", "--suivi", follow]
+    count = len(desk.launched)
+    desk.exam("moyen", "jaris")
+    desk.exam("rapide", "tout le monde")
+    desk.jobs["train"] = Job(None)                                                 # pendant l'entraînement : la carte ne peut pas faire les deux
+    desk.exam("rapide", "jaris")
+    assert len(desk.launched) == count
+    desk.jobs["train"] = Job(0)
+
+    job = desk.jobs["examen"] = Running()
+    (studio.GRAND / "examen.suivi.json").write_text(json.dumps(dict(etat="en cours", qui="Jaris", mode="rapide", test="ifeval", numero=14, sur=20, part=.62, reste=240, maj=1)), encoding="utf-8")
+    seen = desk.official()
+    assert seen["en_cours"] and seen["suivi"]["reste"] == 240 and seen["suivi"]["test"] == "ifeval" and seen["erreur"] == ""
+    desk.exam("rapide", "jaris")                                                   # un seul examen à la fois…
+    desk.start(2)                                                                  # … et pas d'entraînement pendant l'examen
+    assert len(desk.launched) == count
+    desk.stop_exam()
+    assert job.stopped and not desk.official()["en_cours"] and desk.official()["erreur"] == "" and desk.official()["suivi"] is None      # arrêté par un clic : pas une panne
+    desk.exam("rapide", "jaris")
+    assert len(desk.launched) == count + 1 and not desk.stopped
+    desk.jobs["examen"] = Job(1)                                                   # planté : la page montre la fin de son journal
+    (studio.GRAND / "examen.log").write_text("Traceback\nModuleNotFoundError: No module named 'lm_eval'\n", encoding="utf-8")
+    assert "No module named 'lm_eval'" in desk.official()["erreur"]
+    real = studio.importlib.util.find_spec
+    monkeypatch.setattr(studio.importlib.util, "find_spec", lambda name, *more: None if name in ("lm_eval", "transformers", "accelerate") else real(name, *more))
+    assert desk.official()["manque"] == ["lm_eval"] and desk.official()["manque_modeles"] == ["transformers", "accelerate"]
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), studio.make_handler(desk, 0))
+    server.RequestHandlerClass = studio.make_handler(desk, server.server_port)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        desk.jobs.pop("examen")
+        for body, wanted in ((dict(mode="complet"), ["-m", "jaris.official", "--grand", "--suivi", follow]), (dict(mode="rapide", qui="modeles"), ["-m", "jaris.official", "--reference", "toutes", "--rapide", "--suivi", follow])):
+            c = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=10)
+            c.request("POST", "/api/examen", json.dumps(body))
+            got = json.loads(c.getresponse().read())
+            assert "officiel" in got and desk.launched[-1][1] == wanted
+        job = desk.jobs["examen"] = Running()
+        c = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=10)
+        c.request("POST", "/api/examen/arreter", "{}")
+        assert c.getresponse().status == 200 and job.stopped
+        c = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=10)
+        c.request("POST", "/api/examen", json.dumps(dict(qui="jaris")))               # sans dire lequel : demande incomprise
+        assert c.getresponse().status == 400
+    finally:
+        server.shutdown()
+

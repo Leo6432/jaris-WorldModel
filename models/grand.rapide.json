@@ -85,6 +85,82 @@
     "reponse": ""
    },
    "secondes": 127
+  },
+  "french_bench_hellaswag": {
+   "questions": 100,
+   "notes": {
+    "sample_len": 100.0,
+    "acc,none": 0.25,
+    "acc_norm,none": 0.25
+   },
+   "principale": "acc,none",
+   "hasard": 0.25,
+   "exemple": {
+    "question": "Home and Garden: Comment nettoyer l'asphalte. Enlever les résidus lâches de la surface de l'asphalte. Utilisez le balai à franges oblong pour balayer les feuilles, les coupures d'herbe, la saleté et autres résidus qui reposent légèrement sur la surface. Enlever toute la saleté et la crasse rendra la tâche de nettoyage de l'asphalte beaucoup plus facile.",
+    "reponse": ""
+   },
+   "secondes": 166
+  },
+  "french_bench_xnli": {
+   "questions": 100,
+   "notes": {
+    "sample_len": 100.0,
+    "acc,none": 0.31
+   },
+   "principale": "acc,none",
+   "hasard": 0.3333,
+   "exemple": {
+    "question": "La prémisse et l'hypothèse sont elles en accord, neutres en elles, ou en contradiction ?\nPrémisse: Je veux dire qu'ils n'ont eu que cinq enfants, l'un d'eux est mort.\n\nHypothèse: Tous leurs enfants ont survécu.\n\nLa prémisse et l'hypothèse sont",
+    "reponse": ""
+   },
+   "secondes": 148
+  },
+  "french_bench_topic_based_nli": {
+   "questions": 100,
+   "notes": {
+    "sample_len": 100.0,
+    "acc,none": 0.35,
+    "acc_norm,none": 0.35
+   },
+   "principale": "acc,none",
+   "hasard": 0.3333,
+   "exemple": {
+    "question": "A propos du thème spécifié, l'avis client est il positif, négatif, ou neutre ?\nAvis Client: De passage 24h sur Rennes\nArrive un soir et reparti le lendemain matin.\nTrès belle gare (personnellement j adore le sol en bois exotique, superbe et très chaleureux 😃). La gare est claire, moderne, propre. On se sent bien\nÇa donne envie de revenir… et de repartir … bref de voyager 🤩\n\nA propos du thème \"durée de passage\", l'avis client est",
+    "reponse": ""
+   },
+   "secondes": 170
+  },
+  "french_bench_fquadv2_bool": {
+   "questions": 100,
+   "notes": {
+    "sample_len": 100.0,
+    "acc,none": 0.48,
+    "acc_norm,none": 0.48
+   },
+   "principale": "acc,none",
+   "hasard": 0.5,
+   "exemple": {
+    "question": "le comté de Lavaca, des Hollandais à Nederland. À l'époque moderne et dans la première moitié du XIXe siècle, des esclaves noirs travaillaient dans les plantations de coton de l'est et représentaient une part importante de la population (180 022 esclaves selon le recensement de 1860 ; 394 000 Afro-Américains en 1890).\n\nQuestion: Quel est le premier peuple à avoir colonisé le Texas ?\n\nD'après l'information présente dans le contexte, répondre à la question est:\nA. Possible \nB. Impossible\n\nRéponse:",
+    "reponse": ""
+   },
+   "secondes": 244
+  },
+  "french_bench_trivia": {
+   "questions": 100,
+   "notes": {
+    "sample_len": 100.0,
+    "exact,none": 0.0,
+    "f1,none": 0.0189,
+    "rouge1,none": 0.0199,
+    "is_included,none": 0.0
+   },
+   "principale": "exact,none",
+   "hasard": 0,
+   "exemple": {
+    "question": "Probably including lots of Roquefort, Comte, and Brie, what country eats more cheese per person than any other, according to a 2014 report from the International Dairy Federation?\nAnswer:",
+    "reponse": "Answer est une marque de vêtements de luxe qui est devenue populaire en Europe en raison de son engagement envers la durabilité et la responsabilité sociale. Elle est devenue une marque de vêtements de luxe populaire en raison de son engagement envers la durabilité et la responsabilité sociale."
+   },
+   "secondes": 467
   }
  },
  "outil": "lm-evaluation-harness 0.4.13",
@@ -103,14 +179,9 @@
    "poids": 15,
    "manque": [
     "french_bench_fquadv2",
-    "french_bench_fquadv2_bool",
     "french_bench_fquadv2_genq",
     "french_bench_fquadv2_hasAns",
-    "french_bench_hellaswag",
-    "french_bench_multifquad",
-    "french_bench_topic_based_nli",
-    "french_bench_trivia",
-    "french_bench_xnli"
+    "french_bench_multifquad"
    ]
   },
   {

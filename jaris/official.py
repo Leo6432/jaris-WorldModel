@@ -5,6 +5,11 @@
     python -m jaris.official --rapide           l'examen rapide : les mêmes tests, 100 questions par test tirées au sort une fois pour toutes
     python -m jaris.official --grand --rapide   … pour le grand modèle de ce PC
     python -m jaris.official --tests humaneval  un seul test
+    python -m jaris.official --rapide --reference toutes      le même examen pour trois autres modèles, pour comparer
+                                                (pip install transformers accelerate ; mesurés une seule fois)
+
+Pendant l'examen, le programme dit le temps qu'il reste, et l'écrit dans un petit fichier que le tableau de bord relit.
+Un examen interrompu reprend où il s'était arrêté : les tests déjà passés par la même sauvegarde ne sont pas refaits.
     python -m jaris.official --modele CHEMIN/commun.pt --sortie models/grand.officiel.json      une sauvegarde précise
 
 S'il y a une carte graphique, l'examen s'en sert (--processeur pour s'en passer, par exemple pendant un entraînement) : le
@@ -30,6 +35,7 @@ import json
 import multiprocessing
 import os
 import random
+import signal
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
@@ -39,28 +45,15 @@ import torch
 from lm_eval.api.model import LM
 
 from . import tokenizer as tok
+from .bareme import BONUS, CAP, COST, EXAM, GUESS, OTHERS, QUICK, REFERENCES, SIZE
 from .deporte import half
 from .model import load
 from .versions import GRAND, latest
 
-# FrenchBench sans 5 de ses 18 tests : ARC est compté dans « raisonner », les 2 tests de perplexité ne donnent pas
-# une note sur 100, et les 2 tests de résumé (orangesum) ne se chargent plus avec les versions récentes de `datasets`.
-FRENCH = ["boolqa", "fquadv2", "fquadv2_bool", "fquadv2_genq", "fquadv2_hasAns", "grammar", "hellaswag", "multifquad",
-          "reading_comp", "topic_based_nli", "trivia", "vocab", "xnli"]
-EXAM = [
-    dict(nom="Parler français", poids=15, tests=["french_bench_" + t for t in FRENCH]),
-    dict(nom="Comprendre les consignes", poids=15, tests=["ifeval"]),
-    dict(nom="Coder", poids=20, tests=["humaneval", "mbpp"]),
-    dict(nom="Raisonner", poids=15, tests=["french_bench_arc_challenge", "global_mmlu_fr"]),
-    dict(nom="Chercher sur Internet", poids=15, tests=[], plus_tard="GAIA, niveau 1"),
-    dict(nom="Utiliser des outils", poids=20, tests=[], plus_tard="BFCL V4"),
-]
-# Hors note : deviner ce que renvoie une fonction (côté world model), et des problèmes de maths en français (MGSM).
-BONUS = ["cruxeval_output", "mgsm_direct_fr"]
 MAIN = ["acc,none", "exact,none", "rouge1,none", "pass@1,create_test", "pass_at_1,none", "prompt_level_strict_acc,none",
         "exact_match,flexible-extract"]
-QUICK = 100                                       # questions par test dans l'examen rapide
 MODEL, DEVICE = None, "cpu"
+REPORT = None                                     # pendant un test : appelé avec la part déjà faite (entre 0 et 1)
 CPU_BUDGET = 4_096                                # sur un processeur : jetons lus à la fois pour un QCM
 
 
@@ -169,8 +162,9 @@ def likelies(jobs):
         todo.append((k, prompt(context, len(end)) + end, len(end)))
     todo.sort(key=lambda t: len(t[1]))
     budget = 16_384 if DEVICE != "cpu" else CPU_BUDGET     # jetons lus à la fois
-    out, words = [None] * len(jobs), MODEL.embed.weight
+    out, words, seen = [None] * len(jobs), MODEL.embed.weight, 0
     for group in packs(todo, lambda n, last: n * len(last[1]) <= budget, 256):
+        seen += len(group)
         width = len(group[-1][1])
         x = torch.tensor([ids + [tok.PAD] * (width - len(ids)) for _, ids, _ in group], device=DEVICE)
         state = MODEL.read(x[:, :-1])
@@ -178,6 +172,7 @@ def likelies(jobs):
             scores = (state[row, len(ids) - n - 1:len(ids) - 1] @ words.T).float().log_softmax(-1)
             target = x[row, len(ids) - n:len(ids)]
             out[k] = float(scores.gather(1, target[:, None]).sum()), bool((scores.argmax(-1) == target).all())
+        REPORT and REPORT(seen / len(jobs))
     return out
 
 
@@ -216,6 +211,7 @@ def answers(jobs):
         else:
             todo.append((k, prompt(context, limit), until, limit))
     todo.sort(key=lambda t: len(t[1]))
+    seen = len(jobs) - len(todo)
     for limit in sorted({t[3] for t in todo}):
         same = [t for t in todo if t[3] == limit]
         for group in packs(same, lambda n, last: n * (len(last[1]) + limit) <= room, 64 if DEVICE != "cpu" else 32):
@@ -252,6 +248,8 @@ def answers(jobs):
                 for u in until:
                     text = text.split(u)[0]
                 out[k] = text
+            seen += len(group)
+            REPORT and REPORT(seen / len(jobs))
     return out
 
 
@@ -273,17 +271,26 @@ class JarisLM(LM):
         else:
             self.pool = ProcessPoolExecutor(self.workers, multiprocessing.get_context("spawn"), start, (str(path), self.threads))
 
+    def share(self, work, jobs, chunk):
+        """Répartit un travail sur les processus, en disant où il en est."""
+        out = []
+        for done in self.pool.map(work, jobs, chunksize=chunk):
+            out.append(done)
+            if REPORT and len(out) % (4 * chunk) == 0:
+                REPORT(len(out) / len(jobs))
+        return out
+
     def generate_until(self, requests, disable_tqdm=False):
         jobs = [(i, *r.args) for i, r in enumerate(requests)]
-        return list(self.pool.map(answer, jobs, chunksize=16)) if self.pool else answers(jobs)
+        return self.share(answer, jobs, 16) if self.pool else answers(jobs)
 
     def loglikelihood(self, requests, disable_tqdm=False):
         jobs = [r.args for r in requests]
-        return list(self.pool.map(likely, jobs, chunksize=32)) if self.pool else likelies(jobs)
+        return self.share(likely, jobs, 32) if self.pool else likelies(jobs)
 
     def loglikelihood_rolling(self, requests, disable_tqdm=False):
         jobs = [r.args[0] for r in requests]
-        return list(self.pool.map(rolling, jobs, chunksize=4)) if self.pool else [rolling(text) for text in jobs]
+        return self.share(rolling, jobs, 4) if self.pool else [rolling(text) for text in jobs]
 
     def close(self):
         if self.pool:
@@ -371,55 +378,223 @@ def summarize(tests):
     return dict(capacites=parts, modele_seul=dict(points=round(points, 2), sur=top, hasard=round(chance, 2)))
 
 
-def main():
+def lasts(seconds):
+    """Une durée en mots : « moins d'une minute », « 12 min », « 2 h 05 »."""
+    minutes = round(seconds / 60)
+    return "moins d'une minute" if seconds < 50 else f"{minutes} min" if minutes < 60 else f"{minutes // 60} h {minutes % 60:02d}"
+
+
+class Eta:
+    """Où en est l'examen, et le temps qu'il reste : le temps déjà passé, rapporté à la part du travail déjà faite.
+
+    Chaque test pèse son nombre de questions fois ce que coûte une question (COST). Tant que trop peu est fait pour
+    le calculer, il donne `guess` (secondes pour tout l'examen), s'il y en a un. Ce qu'il sait est écrit dans `path`,
+    que le tableau de bord relit.
+    """
+
+    def __init__(self, tests, quick, path=None, guess=None, clock=time.time, **about):
+        size = lambda t: min(QUICK, SIZE.get(t, 500)) if quick else SIZE.get(t, 500)
+        self.work = {t: COST.get(t, 4) * size(t) for t in tests}
+        self.total, self.done, self.inside, self.test = sum(self.work.values()) or 1, 0., 0., None
+        self.path, self.guess, self.clock, self.about = path, guess, clock, about
+        self.start, self.told, self.count = clock(), 0, 0
+
+    def share(self):
+        """La part du travail déjà faite, entre 0 et 1."""
+        return min(1., (self.done + (self.work[self.test] * self.inside if self.test else 0)) / self.total)
+
+    def left(self):
+        """Les secondes qu'il reste, ou None si rien ne permet encore de le dire."""
+        share, spent = self.share(), self.clock() - self.start
+        if share >= .03 and spent >= 15:
+            return spent * (1 - share) / share
+        return self.guess * (1 - share) if self.guess else None
+
+    def begin(self, test):
+        self.test, self.inside, self.count = test, 0., self.count + 1
+        self.tell(force=True)
+
+    def move(self, part):
+        self.inside = max(self.inside, min(1., part))
+        self.tell()
+
+    def end(self, test):
+        self.done, self.test, self.inside = self.done + self.work[test], None, 0.
+        self.tell(force=True)
+
+    def tell(self, state="en cours", force=False):
+        """Écrit l'avancement pour le tableau de bord (au plus toutes les 2 secondes pendant un test)."""
+        now = self.clock()
+        if not self.path or not (force or now - self.told >= 2):
+            return
+        self.told, left = now, self.left()
+        seen = dict(self.about, etat=state, test=self.test, numero=self.count, sur=len(self.work), part=round(self.share(), 4),
+                    reste=None if left is None else round(left), debut=round(self.start), maj=round(now))
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            fresh = self.path.with_name(self.path.name + ".part")
+            fresh.write_text(json.dumps(seen, ensure_ascii=False), encoding="utf-8")
+            fresh.replace(self.path)                     # d'un coup : le tableau de bord ne lit jamais un fichier à moitié écrit
+        except OSError:
+            pass
+
+
+def other(name, place):
+    """Un autre modèle, pour comparer : il passe l'examen dans les conditions de Jaris.
+
+    La question lui arrive comme un message (son propre format de discussion), il ne « réfléchit » pas avant de répondre,
+    et une réponse écrite fait au plus CAP jetons.
+    """
+    from lm_eval.models.huggingface import HFLM
+
+    class Other(HFLM):
+        def pieces(self, run, requests, size):
+            out = []
+            for i in range(0, len(requests), size):       # par morceaux, pour dire où on en est
+                out += run(requests[i:i + size])
+                REPORT and REPORT(min(1., (i + size) / len(requests)))
+            return out
+
+        def generate_until(self, requests, disable_tqdm=False):
+            for r in requests:
+                r.args[1]["max_gen_toks"] = min(int(r.args[1].get("max_gen_toks", CAP)), CAP)
+            return self.pieces(lambda some: HFLM.generate_until(self, some, disable_tqdm=True), requests, 64)
+
+        def loglikelihood(self, requests, disable_tqdm=False):
+            return self.pieces(lambda some: HFLM.loglikelihood(self, some, disable_tqdm=True), requests, 256)
+
+    card = place != "cpu"
+    lm = Other(pretrained=REFERENCES[name], device=place, dtype="auto" if card else "float32", batch_size=16 if card else 4, enable_thinking=False)
+    lm.where = lambda: f"sur la carte graphique ({torch.cuda.get_device_name(0)})" if card else "sur le processeur"
+    lm.close = lambda: None
+    return lm
+
+
+def identity(path):
+    """De quoi reconnaître une sauvegarde de Jaris sans charger ses poids : sa taille et ce qu'elle a déjà lu."""
+    ck = torch.load(path, map_location="cpu", weights_only=True, mmap=True)
+    return {k: ck[k] for k in ("taille", "jetons", "minutes") if k in ck}
+
+
+def remember(log, result, mode):
+    """Ajoute un examen terminé à la liste des examens passés (une ligne par sauvegarde et par sorte d'examen)."""
+    whole = result.get("modele_seul") or {}
+    if not log or whole.get("sur") != sum(c["poids"] for c in EXAM if c["tests"]):
+        return                                           # il manque des tests : pas encore une note
+    try:
+        past = json.loads(log.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        past = []
+    jetons = (result.get("modele") or {}).get("jetons")
+    line = dict(date=time.strftime("%Y-%m-%d %H:%M"), mode=mode, jetons=jetons, machine=result.get("machine"),
+                secondes=sum(t.get("secondes", 0) for t in result["tests"].values()), points=whole["points"], sur=whole["sur"],
+                capacites={c["nom"]: c["points"] for c in result["capacites"] if "points" in c})
+    past = [e for e in past if (e.get("mode"), e.get("jetons")) != (mode, jetons)] + [line]
+    log.write_text(json.dumps(past, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def expected(log, mode, machine, big, card):
+    """Combien de secondes l'examen devrait durer : ce qu'il a duré la dernière fois sur cette machine, sinon un ordre de grandeur."""
+    try:
+        same = [e for e in json.loads(log.read_text(encoding="utf-8")) if e.get("mode") == mode and e.get("machine") == machine and e.get("secondes")]
+        if same:
+            return same[-1]["secondes"]
+    except (OSError, ValueError, AttributeError, TypeError):
+        pass
+    return 60 * GUESS[("carte" if card else "processeur", mode)] if big else None
+
+
+def sit(a, lm_eval, who=None):
+    """Fait passer l'examen à Jaris, ou à un autre modèle (`who`, un nom de REFERENCES)."""
+    mode, kind = "rapide" if a.rapide else "complet", "rapide" if a.rapide else "officiel"
+    place = "cuda" if torch.cuda.is_available() and not a.processeur else "cpu"
+    tests = a.tests or [t for c in EXAM for t in c["tests"]] + BONUS
+    if who:
+        path, about = None, dict(nom=who, depot=REFERENCES[who])
+        out = Path(a.sortie) if a.sortie else None if a.limite else OTHERS / f"{who}.{kind}.json"
+    else:
+        path = Path(a.modele or (GRAND / "commun.pt" if a.grand else latest()) or sys.exit("Aucun modèle. Entraîne-le d'abord : python -m jaris.train")).absolute()
+        path.exists() or sys.exit(f"Je ne trouve pas le modèle {path}")
+        out, about = Path(a.sortie) if a.sortie else None if a.limite else path.with_suffix(f".{kind}.json"), identity(path)
+    result = json.loads(out.read_text(encoding="utf-8")) if out and out.exists() else dict(tests={})
+    if result["tests"] and result.get("mode", "complet") != mode:
+        sys.exit(f"{out} contient déjà un examen {result.get('mode', 'complet')} : donne un autre fichier avec --sortie")
+    if not who and result["tests"] and result.get("modele", about) != about:
+        result = dict(tests={})                          # le modèle a appris depuis : ses anciens résultats ne sont plus les siens
+    todo = [t for t in tests if a.refaire or a.limite or not result["tests"].get(t, {}).get("principale")]
+    name = who or path.name
+    if not todo:
+        print(f"{name} : examen {mode} déjà passé ({out}). Ajoute --refaire pour le repasser.", flush=True)
+        return result
+    result.update(outil=f"lm-evaluation-harness {lm_eval.__version__}", protocole=1, mode=mode)
+    if a.rapide:
+        result["questions_par_test"] = QUICK
+    lm = other(who, place) if who else JarisLM(path, a.processus, place=place)
+    if who:
+        about["parametres"] = sum(p.numel() for p in lm.model.parameters())
+    result.update(modele=about, machine=lm.where())
+    log = None if who or not out else out.with_name(out.name.split(".")[0] + ".examens.json")
+    big = bool(who) or path.stat().st_size > 2e9
+    guess = expected(log, mode, result["machine"], big, place != "cpu") if not a.tests and not a.limite else None
+    follow = Path(a.suivi) if a.suivi else out.with_name(out.name.split(".")[0] + ".examen.json") if out else None
+    eta = Eta(todo, a.rapide, follow, guess, mode=mode, qui=who or "Jaris")
+    global REPORT
+    REPORT = eta.move
+    print(f"{name} : examen {mode} {lm.where()}" + (f", environ {lasts(guess)}" if guess else ""), flush=True)
+    manager = lm_eval.tasks.TaskManager()                # la liste de tous les tests : longue à dresser, on ne le fait qu'une fois
+    try:
+        for test in todo:
+            t = time.time()
+            eta.begin(test)
+            try:
+                r = lm_eval.simple_evaluate(model=lm, tasks=[test], limit=a.limite, samples=chosen(parts(test, manager), QUICK, test) if a.rapide and not a.limite else None,
+                                            task_manager=manager, apply_chat_template=bool(who), confirm_run_unsafe_code=True, bootstrap_iters=0,
+                                            log_samples=True)
+                result["tests"][test] = x = record(test, r)
+                line = f"{x['questions']:5d} questions   {x['principale']} = {x['notes'].get(x['principale'])}   hasard {x['hasard']}"
+            except Exception as e:                       # un test qui ne se charge pas n'arrête pas les autres
+                result["tests"][test] = dict(erreur=f"{type(e).__name__}: {e}"[:300])
+                line = "ERREUR " + result["tests"][test]["erreur"]
+            result["tests"][test]["secondes"] = round(time.time() - t)
+            eta.end(test)
+            left = eta.left()
+            print(f"{test:34s} {line}   ({time.time() - t:.0f} s)" + (f"   reste {'environ ' if left >= 50 else ''}{lasts(left)}" if left and test != todo[-1] else ""), flush=True)
+            result.update(summarize(result["tests"]))
+            if out:
+                out.parent.mkdir(parents=True, exist_ok=True)
+                out.write_text(json.dumps(result, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    finally:
+        REPORT = None
+        eta.tell("fini" if eta.done >= eta.total else "arrêté", force=True)
+        lm.close()
+    if not a.limite and not a.tests:
+        remember(log, result, mode)
+    print(json.dumps(summarize(result["tests"]), indent=1, ensure_ascii=False), flush=True)
+    return result
+
+
+def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--modele")
     ap.add_argument("--grand", action="store_true", help=f"le grand modèle de ce PC ({GRAND / 'commun.pt'})")
+    ap.add_argument("--reference", choices=[*REFERENCES, "toutes"], help="faire passer l'examen à un autre modèle, pour comparer (une seule fois)")
     ap.add_argument("--rapide", action="store_true", help=f"l'examen rapide : les mêmes tests, {QUICK} questions par test, toujours les mêmes")
     ap.add_argument("--tests", nargs="*", help="seulement ces tests")
     ap.add_argument("--limite", type=int, help="essai sur les premières questions (résultat non officiel)")
     ap.add_argument("--sortie", help="fichier de résultat (par défaut : à côté du modèle, en .officiel.json ou .rapide.json)")
+    ap.add_argument("--suivi", help="fichier où écrire l'avancement et le temps restant (par défaut : à côté du résultat)")
+    ap.add_argument("--refaire", action="store_true", help="repasser aussi les tests déjà passés")
     ap.add_argument("--processus", type=int, help="copies du modèle qui travaillent en même temps (par défaut : ce qui tient en mémoire, 4 au plus)")
     ap.add_argument("--processeur", action="store_true", help="ne pas se servir de la carte graphique (par exemple pendant un entraînement)")
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
     os.environ.setdefault("HF_ALLOW_CODE_EVAL", "1")
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))       # arrêté depuis le tableau de bord : le temps de dire « arrêté » et de fermer proprement
     import lm_eval
-    path = Path(a.modele or (GRAND / "commun.pt" if a.grand else latest()) or sys.exit("Aucun modèle. Entraîne-le d'abord : python -m jaris.train")).resolve()
-    path.exists() or sys.exit(f"Je ne trouve pas le modèle {path}")
-    mode = "rapide" if a.rapide else "complet"
-    tests = a.tests or [t for c in EXAM for t in c["tests"]] + BONUS
-    out = Path(a.sortie) if a.sortie else None if a.limite else path.with_suffix(f".{'rapide' if a.rapide else 'officiel'}.json")
-    result = json.loads(out.read_text(encoding="utf-8")) if out and out.exists() else dict(tests={})
-    if result["tests"] and result.get("mode", "complet") != mode:
-        sys.exit(f"{out} contient déjà un examen {result.get('mode', 'complet')} : donne un autre fichier avec --sortie")
-    result.update(outil=f"lm-evaluation-harness {lm_eval.__version__}", protocole=1, mode=mode)
-    if a.rapide:
-        result["questions_par_test"] = QUICK
-    lm = JarisLM(path, a.processus, place="cuda" if torch.cuda.is_available() and not a.processeur else "cpu")
-    ck = torch.load(path, map_location="cpu", weights_only=True, mmap=True)          # sans charger les poids : seulement de quoi dire quel modèle c'est
-    result["modele"] = {k: ck[k] for k in ("taille", "jetons", "minutes") if k in ck}
-    del ck
-    result["machine"] = lm.where()
-    print(f"{path.name} : examen {mode} {lm.where()}", flush=True)
-    from lm_eval.tasks import TaskManager
-    manager = TaskManager()                              # la liste de tous les tests : longue à dresser, on ne le fait qu'une fois
-    for name in tests:
-        t = time.time()
-        try:
-            r = lm_eval.simple_evaluate(model=lm, tasks=[name], limit=a.limite, samples=chosen(parts(name, manager), QUICK, name) if a.rapide else None,
-                                        task_manager=manager, confirm_run_unsafe_code=True, bootstrap_iters=0, log_samples=True)
-            result["tests"][name] = x = record(name, r)
-            line = f"{x['questions']:5d} questions   {x['principale']} = {x['notes'].get(x['principale'])}   hasard {x['hasard']}"
-        except Exception as e:                           # un test qui ne se charge pas n'arrête pas les autres
-            result["tests"][name] = dict(erreur=f"{type(e).__name__}: {e}"[:300])
-            line = "ERREUR " + result["tests"][name]["erreur"]
-        result["tests"][name]["secondes"] = round(time.time() - t)
-        print(f"{name:34s} {line}   ({time.time() - t:.0f} s)", flush=True)
-        result.update(summarize(result["tests"]))
-        if out:
-            out.write_text(json.dumps(result, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(json.dumps(summarize(result["tests"]), indent=1, ensure_ascii=False))
-    lm.close()
+    import lm_eval.tasks                                 # noqa: F401  (pour lm_eval.tasks.TaskManager)
+    if a.sortie and a.reference == "toutes":
+        sys.exit("--sortie ne va qu'avec un seul modèle")
+    for who in (list(REFERENCES) if a.reference == "toutes" else [a.reference]):
+        sit(a, lm_eval, who)
 
 
 if __name__ == "__main__":
