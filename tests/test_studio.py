@@ -346,7 +346,7 @@ def test_the_official_exam_is_launched_followed_and_compared(desk, monkeypatch, 
     desk.launched = []
     monkeypatch.setattr(desk, "launch", lambda name, args, log: desk.launched.append((name, args, log)))
     seen = desk.official()
-    assert not seen["en_cours"] and seen["suivi"] is None and seen["erreur"] == ""
+    assert not seen["en_cours"] and seen["suivi"] is None and seen["lance"] is None and seen["erreur"] == ""
     assert seen["resultats"] == dict(rapide=dict(jaris=None, references=[], courbe=[]), complet=dict(jaris=None, references=[], courbe=[]))
     assert seen["total"] == 65 and seen["questions"] == 100 and seen["modeles"] == ["LFM2-700M", "Qwen3.5-0.8B", "Qwen3-0.6B"]
     assert seen["minutes"] == dict(rapide=120, complet=720)                         # sans carte graphique : un ordre de grandeur
@@ -360,6 +360,7 @@ def test_the_official_exam_is_launched_followed_and_compared(desk, monkeypatch, 
     seen = desk.official()["resultats"]
     mine = seen["rapide"]["jaris"]
     assert mine["nom"] == "Jaris" and mine["points"] == 26 and mine["sur"] == 65 and mine["jetons"] == 911_114_240 and mine["passes"] == mine["prevus"] == 18
+    assert mine["a_faire"] == 1                                                    # les 18 tests notés sont passés ; il reste le test de maths, hors note
     assert [(c["nom"], c["poids"], c["points"]) for c in mine["capacites"]] == [("Parler français", 15, 6), ("Comprendre les consignes", 15, 6), ("Coder", 20, 8), ("Raisonner", 15, 6)]
     assert mine["tests"]["ifeval"] == dict(note=.4, hasard=.25, questions=100)
     assert [(r["nom"], r["points"], r["parametres"]) for r in seen["rapide"]["references"]] == [("LFM2-700M", 39, 742_489_344)]
@@ -372,18 +373,23 @@ def test_the_official_exam_is_launched_followed_and_compared(desk, monkeypatch, 
                                                                   dict(mode="complet", jetons=400_000_000, points=13.9, sur=65), dict(mode="rapide", jetons=5, points=3, sur=15), "abîmé"]), encoding="utf-8")
     seen = desk.official()["resultats"]                                            # la courbe : chaque examen terminé, dans l'ordre de l'entraînement ; l'examen affiché fait foi
     assert seen["rapide"]["courbe"] == [[400_000_000, 14.5], [911_114_240, 26]] and seen["complet"]["courbe"] == [[400_000_000, 13.9]]
-    (studio.GRAND / "commun.officiel.json").unlink()                                # rien passé sur ce PC : l'examen gardé dans le projet, s'il y en a un
-    exam_file(studio.KNOWN / "grand.officiel.json", 13, mode="complet", jetons=911_114_240)
-    assert desk.official()["resultats"]["complet"]["jaris"]["points"] == 13 and desk.official()["resultats"]["rapide"]["jaris"]["points"] == 26
+    (studio.GRAND / "commun.officiel.json").unlink()                                # plus de fichier de résultat ici : la note vient de la liste des examens terminés
+    noted = desk.official()["resultats"]["complet"]["jaris"]
+    assert noted["points"] == 13.9 and noted["jetons"] == 400_000_000 and noted["tests"] == {} and noted["a_faire"] == 0 and noted["passes"] == noted["prevus"] == 18
+    (studio.KNOWN / "grand.examens.json").parent.mkdir(parents=True, exist_ok=True)   # … y compris ceux déjà gardés dans le projet (les notes relevées par Léo)
+    (studio.KNOWN / "grand.examens.json").write_text(json.dumps([dict(mode="complet", jetons=911_114_240, points=8.4, sur=65, hasard=6.84, capacites={"Coder": 0.0, "Raisonner": 3.2},
+                                                                     hasards={"Raisonner": 3.76})]), encoding="utf-8")
+    seen = desk.official()["resultats"]["complet"]
+    assert seen["jaris"]["points"] == 8.4 and seen["jaris"]["jetons"] == 911_114_240 and seen["courbe"] == [[400_000_000, 13.9], [911_114_240, 8.4]]
+    assert [(c["nom"], c["points"], c["hasard"]) for c in seen["jaris"]["capacites"]][2:] == [("Coder", 0.0, None), ("Raisonner", 3.2, 3.76)]
+    assert desk.official()["resultats"]["rapide"]["jaris"]["points"] == 26          # l'examen rapide, lui, a son fichier : il fait foi
 
     desk.exam("rapide", "jaris")
     name, args, log = desk.launched[-1]
     follow = str(studio.GRAND / "examen.suivi.json")
     assert name == "examen" and args == ["-m", "jaris.official", "--grand", "--rapide", "--suivi", follow] and log == studio.GRAND / "examen.log"
-    desk.exam("rapide", "modeles")
-    assert desk.launched[-1][1] == ["-m", "jaris.official", "--reference", "toutes", "--rapide", "--suivi", follow]
-    desk.exam("complet", "modeles")                                                # les modèles de comparaison : seulement l'examen rapide
-    assert len(desk.launched) == 2
+    desk.exam("complet", "modeles")                                                # les modèles de comparaison passent les deux examens, une fois chacun
+    assert desk.launched[-1][1] == ["-m", "jaris.official", "--reference", "toutes", "--suivi", follow] and desk.examining == dict(mode="complet", qui="modeles")
     desk.relay = "moi/modele"                                                      # avec le relais : l'examen va d'abord chercher la dernière sauvegarde en ligne
     desk.exam("rapide", "jaris")
     assert desk.launched[-1][1] == ["-m", "jaris.official", "--grand", "--depot", "moi/modele", "--rapide", "--suivi", follow]
@@ -401,7 +407,7 @@ def test_the_official_exam_is_launched_followed_and_compared(desk, monkeypatch, 
     job = desk.jobs["examen"] = Running()
     (studio.GRAND / "examen.suivi.json").write_text(json.dumps(dict(etat="en cours", qui="Jaris", mode="rapide", test="ifeval", numero=14, sur=20, part=.62, reste=240, maj=1)), encoding="utf-8")
     seen = desk.official()
-    assert seen["en_cours"] and seen["suivi"]["reste"] == 240 and seen["suivi"]["test"] == "ifeval" and seen["erreur"] == ""
+    assert seen["en_cours"] and seen["suivi"]["reste"] == 240 and seen["suivi"]["test"] == "ifeval" and seen["erreur"] == "" and seen["lance"] == desk.examining
     desk.exam("rapide", "jaris")                                                   # un seul examen à la fois…
     desk.start(2)                                                                  # … et pas d'entraînement pendant l'examen
     assert len(desk.launched) == count

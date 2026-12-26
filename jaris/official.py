@@ -5,8 +5,8 @@
     python -m jaris.official --rapide           l'examen rapide : les mêmes tests, 100 questions par test tirées au sort une fois pour toutes
     python -m jaris.official --grand --rapide   … pour le grand modèle de ce PC
     python -m jaris.official --tests humaneval  un seul test
-    python -m jaris.official --rapide --reference toutes      l'examen rapide pour trois autres modèles, pour comparer
-                                                (mesurés une seule fois, et seulement en rapide)
+    python -m jaris.official --rapide --reference toutes      le même examen pour trois autres modèles, pour comparer
+                                                (chacun une seule fois en rapide, une seule fois en complet)
 
 Pendant l'examen, le programme dit le temps qu'il reste, et l'écrit dans un petit fichier que le tableau de bord relit.
 Un examen interrompu reprend où il s'était arrêté : les tests déjà passés par la même sauvegarde ne sont pas refaits.
@@ -45,7 +45,7 @@ import torch
 from lm_eval.api.model import LM
 
 from . import tokenizer as tok
-from .bareme import BONUS, CAP, COST, EXAM, GUESS, OTHERS, QUICK, REFERENCES, SIZE, gather, merged, past
+from .bareme import BONUS, CAP, COST, EXAM, GUESS, OTHERS, QUICK, REFERENCES, SIZE, gather, merged, past, planned
 from .deporte import half
 from .model import load
 from .versions import GRAND, latest
@@ -201,23 +201,23 @@ def answers(jobs):
 
     Les questions d'un paquet n'ont pas la même longueur : les plus courtes sont complétées à gauche par des jetons vides,
     que personne ne regarde. Le modèle ne compte que l'écart entre deux jetons, pas leur place : ce décalage ne change donc
-    pas les réponses. Une réponse tirée au sort s'écrit seule, comme avant, pour garder le même tirage.
+    pas les réponses. Une réponse tirée au sort a son propre tirage, qui dépend seulement de son numéro : elle est la même
+    seule ou dans un paquet, sur n'importe quelle machine. (Un test demande 10 réponses tirées au sort par question :
+    écrites une par une, elles prenaient à elles seules plus de temps que tout le reste de l'examen.)
     """
     out, todo, room = [None] * len(jobs), [], slots()
     for k, (i, context, opts) in enumerate(jobs):
         until, limit, hot = settings(opts)
-        if hot:
-            out[k] = answer((i, context, opts))
-        else:
-            todo.append((k, prompt(context, limit), until, limit))
+        todo.append((k, prompt(context, limit), until, limit, hot, i))
     todo.sort(key=lambda t: len(t[1]))
-    seen = len(jobs) - len(todo)
+    seen = 0
     for limit in sorted({t[3] for t in todo}):
         same = [t for t in todo if t[3] == limit]
         for group in packs(same, lambda n, last: n * (len(last[1]) + limit) <= room, 64 if DEVICE != "cpu" else 32):
             width = len(group[-1][1])
-            ids = torch.tensor([[tok.PAD] * (width - len(p)) + p for _, p, _, _ in group], device=DEVICE)
-            keep = torch.tensor([[False] * (width - len(p)) + [True] * len(p) for _, p, _, _ in group], device=DEVICE)
+            ids = torch.tensor([[tok.PAD] * (width - len(t[1])) + t[1] for t in group], device=DEVICE)
+            keep = torch.tensor([[False] * (width - len(t[1])) + [True] * len(t[1]) for t in group], device=DEVICE)
+            draws = [torch.Generator().manual_seed(t[5]) if t[4] else None for t in group]      # le tirage de chaque réponse tirée au sort
             see = torch.ones(width, width, dtype=torch.bool, device=DEVICE).tril()[None] & keep[:, None, :]
             see = see | torch.eye(width, dtype=torch.bool, device=DEVICE)       # un jeton vide se regarde lui-même, sinon son calcul n'a pas de sens
             scores, past = step(ids, None, see[:, None])
@@ -225,6 +225,13 @@ def answers(jobs):
             alive = list(range(len(group)))                 # à quelle question correspond chaque ligne encore calculée
             for n in range(limit):
                 nxt = scores.argmax(-1)
+                if any(draws[g] for g in alive):            # tirage au sort parmi les 40 jetons les plus probables, comme Jaris.write
+                    best = scores.topk(min(40, scores.shape[-1]), dim=-1)
+                    values, choices, picked = best.values.cpu(), best.indices.cpu(), nxt.tolist()
+                    for row, g in enumerate(alive):
+                        if draws[g] and not done[g]:
+                            picked[row] = int(choices[row, torch.multinomial((values[row] / group[g][4]).softmax(-1), 1, generator=draws[g])])
+                    nxt = torch.tensor(picked, device=DEVICE)
                 for g, t in zip(alive, nxt.tolist()):
                     if done[g]:
                         continue
@@ -243,7 +250,7 @@ def answers(jobs):
                 keep = torch.cat([keep, keep.new_ones(len(alive), 1)], 1)
                 scores, past = step(nxt[:, None], past, keep[:, None, None, :])
             del past
-            for g, (k, _, until, _) in enumerate(group):
+            for g, (k, _, until, *_) in enumerate(group):
                 text = texts[g]
                 for u in until:
                     text = text.split(u)[0]
@@ -482,8 +489,9 @@ def remember(log, result, mode):
     if not log or whole.get("sur") != sum(c["poids"] for c in EXAM if c["tests"]):
         return                                           # il manque des tests : pas encore une note
     line = dict(date=time.strftime("%Y-%m-%d %H:%M:%S"), mode=mode, jetons=(result.get("modele") or {}).get("jetons"), machine=result.get("machine"),
-                secondes=sum(t.get("secondes", 0) for t in result["tests"].values()), points=whole["points"], sur=whole["sur"],
-                capacites={c["nom"]: c["points"] for c in result["capacites"] if "points" in c})
+                secondes=sum(t.get("secondes", 0) for t in result["tests"].values()), points=whole["points"], sur=whole["sur"], hasard=whole.get("hasard"),
+                capacites={c["nom"]: c["points"] for c in result["capacites"] if "points" in c},
+                hasards={c["nom"]: c.get("hasard") for c in result["capacites"] if "points" in c})
     log.write_text(json.dumps(merged(past(log), [line]), indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
@@ -553,9 +561,8 @@ def sit(a, lm_eval, who=None):
     """Fait passer l'examen à Jaris, ou à un autre modèle (`who`, un nom de REFERENCES)."""
     mode, kind = "rapide" if a.rapide else "complet", "rapide" if a.rapide else "officiel"
     place = "cuda" if torch.cuda.is_available() and not a.processeur else "cpu"
-    tests = a.tests or [t for c in EXAM for t in c["tests"]] + BONUS
+    tests = a.tests or planned(a.rapide)
     if who:
-        a.rapide or sys.exit("Les modèles de comparaison ne passent que l'examen rapide, une seule fois : ajoute --rapide.")
         path, about = None, dict(nom=who, depot=REFERENCES[who])
         out = Path(a.sortie) if a.sortie else None if a.limite else OTHERS / f"{who}.{kind}.json"
         if a.depot:
@@ -644,7 +651,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--modele")
     ap.add_argument("--grand", action="store_true", help=f"le grand modèle de ce PC ({GRAND / 'commun.pt'})")
-    ap.add_argument("--reference", choices=[*REFERENCES, "toutes"], help="faire passer l'examen rapide à un autre modèle, pour comparer (une seule fois, avec --rapide)")
+    ap.add_argument("--reference", choices=[*REFERENCES, "toutes"], help="faire passer l'examen à un autre modèle, pour comparer (une seule fois en rapide, une seule fois en complet)")
     ap.add_argument("--rapide", action="store_true", help=f"l'examen rapide : les mêmes tests, {QUICK} questions par test, toujours les mêmes")
     ap.add_argument("--tests", nargs="*", help="seulement ces tests")
     ap.add_argument("--limite", type=int, help="essai sur les premières questions (résultat non officiel)")

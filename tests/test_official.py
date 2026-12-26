@@ -69,11 +69,18 @@ def test_answers_written_several_at_a_time_are_the_same_as_one_by_one(version_1,
     assert official.answers(jobs) == one and max(sizes) < most
 
 
-def test_a_drawn_answer_keeps_its_own_draw(version_1):
-    """Certains tests tirent la réponse au sort : elle s'écrit seule, avec le même tirage qu'avant."""
+def test_a_drawn_answer_keeps_its_own_draw(version_1, monkeypatch):
+    """Certains tests tirent la réponse au sort, 10 fois par question : chacune garde son tirage, seule ou dans un paquet."""
     job = (3, "Bonjour", dict(until=[], max_gen_toks=60, do_sample=True, temperature=.8))
     plain = (4, "Bonjour", dict(until=[], max_gen_toks=60))
     assert official.answers([job, plain]) == [official.answer(job), official.answer(plain)]
+    drawn = [(i, q, dict(until=["\n\n"], max_gen_toks=80, do_sample=True, temperature=.8)) for i, q in enumerate(QUESTIONS * 2)]     # 18 tirages : deux par question
+    one = [official.answer(job) for job in drawn]
+    assert len(set(one)) > 12 and one[:9] != one[9:]                              # ce sont bien des tirages : la même question ne donne pas deux fois la même réponse
+    sizes, real = [], official.step
+    monkeypatch.setattr(official, "step", lambda ids, *rest: sizes.append(len(ids)) or real(ids, *rest))
+    assert official.answers(drawn) == one and max(sizes) > 8                      # écrites à plusieurs, elles sont les mêmes qu'une par une
+    assert official.answers(list(reversed(drawn))) == list(reversed(one))         # … et ne dépendent pas de leurs voisines dans le paquet
 
 
 def test_choices_scored_several_at_a_time_are_the_same_as_one_by_one(version_1):
@@ -129,28 +136,30 @@ def test_the_time_left_follows_the_work_already_done(tmp_path):
     """Le temps restant : le temps passé, rapporté à la part du travail faite. Avant d'en savoir assez, l'ordre de grandeur donné au départ."""
     now, path = [1000.], tmp_path / "suivi" / "examen.json"
     read = lambda: json.loads(path.read_text(encoding="utf-8"))
-    eta = official.Eta(["french_bench_grammar", "ifeval"], True, path, guess=600, clock=lambda: now[0], mode="rapide", qui="Jaris")
+    eta = official.Eta(["french_bench_grammar", "french_bench_trivia"], True, path, guess=600, clock=lambda: now[0], mode="rapide", qui="Jaris")
     assert eta.total == .5 * 100 + 4 * 100 and eta.left() == 600                # rien de fait : ce qu'on attend au départ
     eta.begin("french_bench_grammar")
     assert read() == dict(mode="rapide", qui="Jaris", etat="en cours", test="french_bench_grammar", numero=1, sur=2, part=0, reste=600, debut=1000, maj=1000)
     now[0] += 30
     eta.end("french_bench_grammar")                                             # 50 faits sur 450 en 30 s : il reste 8 fois plus
     assert round(eta.left()) == 240 and read()["test"] is None
-    eta.begin("ifeval")
+    eta.begin("french_bench_trivia")
     now[0] += 60
     eta.move(.5)                                                                # la moitié du second test : 250 sur 450 en 90 s
-    assert round(eta.left()) == 72 and read() == dict(mode="rapide", qui="Jaris", etat="en cours", test="ifeval", numero=2, sur=2, part=.5556, reste=72, debut=1000, maj=1090)
+    assert round(eta.left()) == 72 and read() == dict(mode="rapide", qui="Jaris", etat="en cours", test="french_bench_trivia", numero=2, sur=2, part=.5556, reste=72, debut=1000, maj=1090)
     eta.move(.2)                                                                # il ne recule jamais
     assert round(eta.left()) == 72
     now[0] += 1
     eta.move(.9)
     assert read()["maj"] == 1090                                                # pendant un test, le fichier n'est pas réécrit à chaque question
     now[0] += 59
-    eta.end("ifeval")
+    eta.end("french_bench_trivia")
     eta.tell("fini", force=True)
     assert read()["etat"] == "fini" and read()["part"] == 1 and read()["reste"] == 0
-    unknown = official.Eta(["humaneval"], False, None, clock=lambda: now[0])
-    assert unknown.left() is None and unknown.total == 4 * 164                  # sans ordre de grandeur : il ne dit rien avant de savoir
+    unknown = official.Eta(["french_bench_fquadv2"], False, None, clock=lambda: now[0])
+    assert unknown.left() is None and unknown.total == 4 * 800                  # sans ordre de grandeur : il ne dit rien avant de savoir
+    long = official.Eta(["cruxeval_output", "french_bench_trivia"], True, None, clock=lambda: now[0])
+    assert long.work["cruxeval_output"] == 10 * long.work["french_bench_trivia"]     # ce test demande 10 réponses par question : il pèse dix fois plus (vu chez Léo : « reste moins d'une minute » pendant 6 minutes)
     unknown.tell(force=True)                                                    # et sans fichier, il n'écrit rien
     assert [official.lasts(s) for s in (20, 240, 3540, 7500)] == ["moins d'une minute", "4 min", "59 min", "2 h 05"]
     assert set(official.SIZE) == {t for c in official.EXAM for t in c["tests"]} | set(official.BONUS)     # chaque test a sa taille
@@ -346,7 +355,9 @@ def test_jaris_retakes_the_exam_whenever_asked_but_another_model_is_measured_onl
     """Léo : « les 3 modèles, on peut juste faire une seule fois rapide et complet et plus jamais, mais Jaris tout le temps quand on veut »."""
     model, asked = tmp_path / "commun.pt", []
     model.write_bytes(b"x")
-    every = [t for c in official.EXAM for t in c["tests"]] + official.BONUS
+    every, full = official.planned(True), official.planned(False)
+    assert len(every) == 19 and len(full) == 20 and set(full) - set(every) == {"cruxeval_output"}      # l'examen rapide laisse de côté le test aux 10 réponses par question
+    assert every[:18] == full[:18] == [t for c in official.EXAM for t in c["tests"]]                 # les 18 tests de la note sont les mêmes, dans le même ordre
 
     class Exam:
         __version__ = "0.4.13"
@@ -386,9 +397,9 @@ def test_jaris_retakes_the_exam_whenever_asked_but_another_model_is_measured_onl
     capsys.readouterr()
     assert sit("LFM2-700M") == [] and "ne se mesure qu'une fois" in capsys.readouterr().out      # un modèle de comparaison : mesuré une fois, plus jamais
     assert sit("LFM2-700M", refaire=True) == []                                   # même en le demandant
-    with pytest.raises(SystemExit, match="que l'examen rapide"):                 # et jamais l'examen complet : pour eux, seulement le rapide
-        sit("LFM2-700M", rapide=False)
-    assert asked == [] and sit("Qwen3-0.6B") == every                            # chaque modèle a son propre compte
+    assert sit("LFM2-700M", rapide=False) == full                                # l'examen complet : une fois aussi, à part du rapide
+    assert sit("LFM2-700M", rapide=False) == [] and sit("Qwen3-0.6B") == every   # et chaque modèle a son propre compte
+    assert sit(rapide=False) == full and sit(rapide=False) == full               # Jaris, lui, repasse aussi le complet quand on veut
     assert official.merged([dict(mode="rapide", jetons=9, points=2, date="2026-12-27"), dict(mode="complet", jetons=5, points=1, date="2026-12-26")],
                            [dict(mode="rapide", jetons=9, points=3, date="2026-12-28"), dict(mode="rapide", jetons=5, points=4, date="2026-12-20")]) == [
         dict(mode="complet", jetons=5, points=1, date="2026-12-26"), dict(mode="rapide", jetons=5, points=4, date="2026-12-20"), dict(mode="rapide", jetons=9, points=3, date="2026-12-28")]

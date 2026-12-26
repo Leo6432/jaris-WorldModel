@@ -46,23 +46,25 @@ const [url, question, pick = '24', act = ''] = process.argv.slice(2);
       await page.waitForFunction(q => document.querySelector('#said').textContent === q.toUpperCase(), question, { timeout: 15000 });
       out.answer = clean(await text('#asked')) + ' -> ' + clean(await text('#said'));
     }
-    // l'examen officiel : ses boutons, le temps qu'il reste, et le graphique qui compare Jaris aux autres modèles
-    const official = () => page.locator('#official').evaluate(e => {
-      const tidy = s => (s || '').replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim(), seen = x => !!x && !x.hidden;
-      const knob = id => { const b = e.querySelector(id); return seen(b) ? { text: tidy(b.textContent), off: b.disabled } : null; };
-      return { shown: !e.hidden, intro: tidy(e.querySelector('#offintro').textContent), modes: [...e.querySelectorAll('#offmode button')].map(b => tidy(b.textContent) + (b.getAttribute('aria-pressed') === 'true' ? ' *' : '')),
-        go: knob('#offgo'), refs: knob('#offrefs'), stop: knob('#offstop'), say: tidy(e.querySelector('#offsay').textContent), bar: seen(e.querySelector('#offbar')) ? e.querySelector('#offbar i').style.width : '',
-        crash: seen(e.querySelector('#offcrash')) ? e.querySelector('#offcrash').textContent : '', legend: seen(e.querySelector('#offlegend')), empty: tidy(e.querySelector('#duel .empty')?.textContent),
-        blocks: [...e.querySelectorAll('#duel > div')].map(b => ({ title: tidy(b.querySelector('h3').textContent), rows: [...b.querySelectorAll('.levels > div')].map(r => ({ text: tidy(r.innerText), me: !!r.querySelector('.meter.me'),
+    // l'examen officiel : deux cases (rapide, complet), chacune avec ses boutons, le temps qu'il reste, son graphique et sa courbe
+    const exam = mode => page.locator(`#off-${mode}`).evaluate((e, mode) => {
+      const tidy = s => (s || '').replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim(), seen = x => !!x && !x.hidden, q = name => e.querySelector(`#${name}-${mode}`);
+      const knob = name => { const b = q(name); return seen(b) ? { text: tidy(b.textContent), off: b.disabled } : null; };
+      return { title: tidy(q('offtitle').textContent), go: knob('offgo'), refs: knob('offrefs'), stop: knob('offstop'), say: tidy(q('offsay').textContent), bar: seen(q('offbar')) ? q('offbar').querySelector('i').style.width : '',
+        crash: seen(q('offcrash')) ? q('offcrash').textContent : '', legend: seen(q('offlegend')), empty: tidy(q('duel').querySelector('.empty')?.textContent),
+        blocks: [...q('duel').querySelectorAll(':scope > div')].map(b => ({ title: tidy(b.querySelector('h3').textContent), rows: [...b.querySelectorAll('.levels > div')].map(r => ({ text: tidy(r.innerText), me: !!r.querySelector('.meter.me'),
           width: r.querySelector('.meter i')?.style.width || '', chance: r.querySelector('.meter b')?.style.left || '', tip: r.title })) })),
-        table: [...e.querySelectorAll('#offtable tr')].map(r => tidy([...r.cells].map(c => c.textContent).join(' | '))), note: tidy(e.querySelector('#offnote').textContent), mainOff: document.querySelector('#main').disabled,
-        curve: { points: e.querySelector('#offplot .ln') ? e.querySelector('#offplot .ln').getAttribute('d').split('L').length : 0, end: tidy(e.querySelector('#offplot text.end')?.textContent),
-          ref: [...e.querySelectorAll('#offplot text')].map(t => tidy(t.textContent)).find(t => t.includes(' : ')) || '', empty: tidy(e.querySelector('#offplot .empty')?.textContent),
-          table: [...e.querySelectorAll('#offcurve tr')].map(r => tidy([...r.cells].map(c => c.textContent).join(' | '))) } };
-    });
+        table: [...q('offtable').querySelectorAll('tr')].map(r => tidy([...r.cells].map(c => c.textContent).join(' | '))), note: tidy(q('offnote').textContent),
+        curve: { points: q('offplot').querySelector('.ln') ? q('offplot').querySelector('.ln').getAttribute('d').split('L').length : 0, end: tidy(q('offplot').querySelector('text.end')?.textContent),
+          ref: [...q('offplot').querySelectorAll('text')].map(t => tidy(t.textContent)).find(t => t.includes(' : ')) || '', empty: tidy(q('offplot').querySelector('.empty')?.textContent),
+          table: [...q('offcurve').querySelectorAll('tr')].map(r => tidy([...r.cells].map(c => c.textContent).join(' | '))) } };
+    }, mode);
+    const official = async () => ({ shown: await page.locator('#official').isVisible(), intro: clean(await page.locator('#offintro').textContent()), rapide: await exam('rapide'), complet: await exam('complet'),
+      mainOff: await page.locator('#main').isDisabled() });
     out.official = await official();
-    if (act) {
-      await page.click({ complet: '#offmode button[data-v="complet"]', go: '#offgo', refs: '#offrefs', stop: '#offstop' }[act]); await page.waitForTimeout(700);
+    if (act) {                                                  // « go », « refs » ou « stop », pour l'examen rapide ; « go-complet »… pour le complet
+      const [what, mode = 'rapide'] = act.split('-');
+      await page.click(`#off${what}-${mode}`); await page.waitForTimeout(700);
       out.officialAfter = await official();
     }
     // les boutons

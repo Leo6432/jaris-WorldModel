@@ -1,0 +1,24 @@
+[
+ {
+  "date": "2026-12-26 23:00:00",
+  "mode": "rapide",
+  "jetons": 911114240,
+  "machine": "sur une carte graphique",
+  "points": 8.4,
+  "sur": 65,
+  "hasard": 6.84,
+  "capacites": {
+   "Parler français": 4.3,
+   "Comprendre les consignes": 0.9,
+   "Coder": 0.0,
+   "Raisonner": 3.2
+  },
+  "hasards": {
+   "Parler français": 3.08,
+   "Comprendre les consignes": 0.0,
+   "Coder": 0.0,
+   "Raisonner": 3.76
+  },
+  "source": "Relevé sur le tableau de bord après l'examen rapide complet (18 tests) ; le détail test par test n'a pas été gardé."
+ }
+]

@@ -248,74 +248,88 @@ def test_on_a_lent_card_the_page_counts_the_whole_session_not_the_two_hour_round
 
 
 def test_the_official_exam_compares_jaris_with_the_other_models(tmp_path, monkeypatch):
-    """Le bloc « Examen officiel » : rapide ou complet, un graphique face aux modèles de comparaison, et de quoi mesurer ceux qui manquent."""
+    """Le bloc « Examen officiel » : une case pour le rapide, une pour le complet ; dans chacune, Jaris quand on veut et les autres modèles une seule fois."""
     def results(desk, now):
         exam_file(tmp_path / "commun.rapide.json", 26, jetons=1_690_000_000, taille="milliard")
         exam_file(tmp_path / "references" / "LFM2-700M.rapide.json", 39, nom="LFM2-700M", parametres=742_489_344)
         exam_file(tmp_path / "references" / "Qwen3.5-0.8B.rapide.json", 32.5, nom="Qwen3.5-0.8B", parametres=800_000_000)
-        (tmp_path / "commun.examens.json").write_text(json.dumps([dict(mode="rapide", jetons=396_000_000, points=14.5, sur=65), dict(mode="rapide", jetons=990_000_000, points=20.2, sur=65),
-                                                                  dict(mode="complet", jetons=396_000_000, points=13.1, sur=65)]), encoding="utf-8")
+        (tmp_path / "commun.examens.json").write_text(json.dumps([
+            dict(mode="rapide", jetons=396_000_000, points=14.5, sur=65), dict(mode="rapide", jetons=990_000_000, points=20.2, sur=65),
+            dict(mode="complet", jetons=396_000_000, points=13, sur=65, hasard=6.5, capacites={"Parler français": 3, "Comprendre les consignes": 3, "Coder": 4, "Raisonner": 3},
+                 hasards={"Parler français": 1.5, "Comprendre les consignes": 1.5, "Coder": 2, "Raisonner": 1.5})]), encoding="utf-8")
     seen, desk = look(tmp_path, monkeypatch, "pause", alive=False, official=results, act="go")
-    off = seen["official"]
+    off, quick, full = seen["official"], seen["official"]["rapide"], seen["official"]["complet"]
     assert seen["errors"] == [] and not seen["overflow"] and not seen["narrow"] and off["shown"]
-    assert off["intro"].startswith("Les vrais tests de lm-evaluation-harness : 18 tests, 65 points pour le modèle seul. Rapide : 100 questions par test")
-    assert off["modes"] == ["Examen rapide *", "Examen complet"] and off["legend"] and not off["bar"] and not off["stop"]
-    assert [b["title"] for b in off["blocks"]] == ["Note du modèle seul · sur 65", "Parler français · sur 15", "Comprendre les consignes · sur 15", "Coder · sur 20", "Raisonner · sur 15"]
-    total, french, _, code, _ = off["blocks"]
+    assert off["intro"].startswith("Les vrais tests de lm-evaluation-harness : 18 tests, 65 points pour le modèle seul. Jaris peut repasser ces examens quand tu veux.")
+    assert quick["title"] == "Examen rapide · 100 questions par test, toujours les mêmes : pour suivre ses progrès" and full["title"] == "Examen complet · toutes les questions : pour la note finale"
+    assert quick["legend"] and not quick["bar"] and not quick["stop"]
+    assert [b["title"] for b in quick["blocks"]] == ["Note du modèle seul · sur 65", "Parler français · sur 15", "Comprendre les consignes · sur 15", "Coder · sur 20", "Raisonner · sur 15"]
+    total, french, _, code, _ = quick["blocks"]
     assert [r["text"] for r in total["rows"]] == ["Jaris entraîné à 8,5 % 26", "LFM2-700M 39", "Qwen3.5-0.8B 32,5"]      # Jaris d'abord, puis du meilleur au moins bon
     assert [r["me"] for r in total["rows"]] == [True, False, False]                 # une seule couleur pour Jaris, les autres en gris
     assert [r["width"] for r in total["rows"]] == ["40%", "60%", "50%"] and {r["chance"] for r in total["rows"]} == {"10%"}       # 26, 39 et 32,5 sur 65 ; le hasard à 6,5
     assert [r["text"].split()[-1] for r in french["rows"]] == ["6", "9", "7,5"] and [r["text"].split()[-1] for r in code["rows"]] == ["8", "12", "10"]
     assert total["rows"][1]["tip"] == "LFM2-700M : 39 sur 65 (en répondant au hasard : 6,5)"
-    assert off["table"][0] == "Test | Jaris | LFM2-700M | Qwen3.5-0.8B | Au hasard" and len(off["table"]) == 19 and off["table"][1] == "Grammaire | 40 % | 60 % | 50 % | 25 %"
-    assert off["go"] == dict(text="Repasser l’examen rapide de Jaris", off=False) and off["refs"] == dict(text="Mesurer le modèle qui manque", off=False)      # déjà passé avec cette sauvegarde : Jaris peut le repasser
-    assert off["curve"]["points"] == 3 and off["curve"]["end"] == "26" and off["curve"]["ref"] == "LFM2-700M : 39"       # sa note au fil de l'entraînement, face au meilleur des autres
-    assert off["curve"]["table"] == ["Entraînement fait | Note sur 65", "2 % | 14,5", "5 % | 20,2", "8,54 % | 26"]
-    assert off["say"].startswith("Durée estimée : environ 10 minutes pour Jaris, environ 10 minutes pour le modèle.")
-    assert off["note"] == "Pas encore mesuré : Qwen3-0.6B. Chaque modèle se mesure une seule fois, en examen rapide, puis son résultat est gardé."
+    assert quick["table"][0] == "Test | Jaris | LFM2-700M | Qwen3.5-0.8B | Au hasard" and len(quick["table"]) == 19 and quick["table"][1] == "Grammaire | 40 % | 60 % | 50 % | 25 %"
+    assert quick["go"] == dict(text="Continuer l’examen rapide de Jaris", off=False)       # les 18 tests notés sont passés, il reste le test de maths hors note
+    assert quick["refs"] == dict(text="Mesurer le modèle qui manque", off=False)
+    assert quick["say"].startswith("Durée estimée : environ 10 minutes pour Jaris, environ 10 minutes pour le modèle.")
+    assert quick["note"] == "Pas encore mesuré : Qwen3-0.6B. Chaque modèle se mesure une seule fois à cet examen, puis son résultat est gardé."
+    assert quick["curve"]["points"] == 3 and quick["curve"]["end"] == "26" and quick["curve"]["ref"] == "LFM2-700M : 39"       # sa note au fil de l'entraînement, face au meilleur des autres
+    assert quick["curve"]["table"] == ["Entraînement fait | Note sur 65", "2 % | 14,5", "5 % | 20,2", "8,54 % | 26"]
     assert ["-m", "jaris.official", "--grand", "--rapide", "--suivi", str(tmp_path / "examen.suivi.json")] in desk.launched      # le clic lance l'examen de Jaris
 
-    seen, desk = look(tmp_path, monkeypatch, "pause", alive=False, official=results, act="complet")
-    after = seen["officialAfter"]                                                    # l'examen complet : pour Jaris seulement, quand on veut
-    assert after["modes"] == ["Examen rapide", "Examen complet *"] and after["empty"] == "Jaris n’a pas encore passé l’examen complet."
-    assert after["go"]["text"] == "Lancer l’examen complet de Jaris" and after["refs"] is None       # les 3 modèles ne passent que le rapide : pas de bouton ici
-    assert [r["text"] for r in after["blocks"][0]["rows"]] == ["LFM2-700M à l’examen rapide 39", "Qwen3.5-0.8B à l’examen rapide 32,5"]      # … et ce sont leurs notes du rapide qu'on montre
-    assert after["note"] == "Les modèles de comparaison ne passent que l’examen rapide, une seule fois : ce sont ces notes-là qui sont montrées ici." and not after["table"]
-    assert after["curve"]["points"] == 0 and after["curve"]["empty"] == "Un seul examen pour l’instant : la courbe se dessinera au prochain, quand il aura appris davantage."
-    assert after["say"].startswith("Durée estimée : environ 60 minutes pour Jaris. C’est un ordre de grandeur")
+    # la case de l'examen complet, sur la même page : Jaris l'a passé une fois, plus tôt dans son entraînement ; aucun des trois modèles ne l'a passé
+    assert [r["text"] for r in full["blocks"][0]["rows"]] == ["Jaris entraîné à 2 % 13"] and [r["text"].split()[-1] for r in full["blocks"][3]["rows"]] == ["4"]
+    assert full["go"] == dict(text="Lancer l’examen complet de Jaris", off=False) and full["refs"] == dict(text="Mesurer les 3 modèles de comparaison", off=False)
+    assert full["say"].startswith("Durée estimée : environ 60 minutes pour Jaris, environ 3 heures pour les 3 modèles.")
+    assert full["curve"]["points"] == 0 and full["curve"]["empty"] == "Un seul examen pour l’instant : la courbe se dessinera au prochain, quand il aura appris davantage."
+    assert full["note"] == ("Pour cet examen de Jaris, seules les notes ont été gardées, pas le détail test par test. Pas encore mesurés : LFM2-700M, Qwen3.5-0.8B, Qwen3-0.6B. "
+                            "Chaque modèle se mesure une seule fois à cet examen, puis son résultat est gardé.") and not full["table"]
+
+    seen, desk = look(tmp_path, monkeypatch, "pause", alive=False, official=results, act="refs-complet")      # les 3 modèles passent aussi l'examen complet, une fois
+    assert ["-m", "jaris.official", "--reference", "toutes", "--suivi", str(tmp_path / "examen.suivi.json")] in desk.launched
 
     seen, desk = look(tmp_path, monkeypatch, "en cours", official=results)                 # pendant l'entraînement : la carte est prise, les boutons sont éteints
-    off = seen["official"]
-    assert off["go"]["off"] and off["refs"]["off"] and off["say"] == "Arrête d’abord l’entraînement : la carte ne peut pas faire les deux."
+    for card in (seen["official"]["rapide"], seen["official"]["complet"]):
+        assert card["go"]["off"] and card["refs"]["off"] and card["say"] == "Arrête d’abord l’entraînement : la carte ne peut pas faire les deux."
     assert not [a for a in desk.launched if "jaris.official" in a]
 
 
 def test_while_the_exam_runs_the_page_says_how_long_is_left(tmp_path, monkeypatch):
     def running(desk, now):
         exam_file(tmp_path / "commun.rapide.json", 26, tests=["french_bench_grammar", "french_bench_arc_challenge", "global_mmlu_fr"], jetons=1_690_000_000)
-        desk.jobs["examen"] = Job(None)
-        (tmp_path / "examen.suivi.json").write_text(json.dumps(dict(etat="en cours", qui="Jaris", mode="rapide", test="ifeval", numero=14, sur=20, part=.62, reste=400,
+        desk.jobs["examen"], desk.examining = Job(None), dict(mode="rapide", qui="jaris")
+        (tmp_path / "examen.suivi.json").write_text(json.dumps(dict(etat="en cours", qui="Jaris", mode="rapide", test="ifeval", numero=14, sur=19, part=.62, reste=400,
                                                                     debut=round(now - 300), maj=round(now))), encoding="utf-8")
     seen, desk = look(tmp_path, monkeypatch, "pause", alive=False, official=running, act="stop")
-    off = seen["official"]
+    off, full = seen["official"]["rapide"], seen["official"]["complet"]
     assert seen["errors"] == [] and off["bar"] == "62%" and not off["go"] and not off["refs"] and off["stop"] == dict(text="Arrêter l’examen", off=False)
-    assert off["say"].startswith("Jaris, examen rapide · test 14 sur 20 : Suivre des consignes (IFEval) · reste environ 6 min")
-    assert off["mainOff"] and seen["session"].endswith("Un examen officiel est en cours : attends sa fin, ou arrête-le plus bas.")     # pas d'entraînement en même temps
+    assert off["say"].startswith("Jaris · test 14 sur 19 : Suivre des consignes (IFEval) · reste environ 6 min")
+    assert not full["go"] and not full["refs"] and not full["stop"] and not full["bar"] and full["say"] == "L’examen rapide est en cours : un seul examen à la fois."
+    assert seen["official"]["mainOff"] and seen["session"].endswith("Un examen officiel est en cours : attends sa fin, ou arrête-le plus bas.")     # pas d'entraînement en même temps
     total, french, consignes, code, reason = off["blocks"]                          # un examen pas fini : seules les notes complètes s'affichent
     assert total["rows"][0]["text"].endswith("—") and total["rows"][0]["width"] == "" and total["rows"][0]["tip"] == "Jaris : il manque des tests pour cette note"
     assert french["rows"][0]["text"].endswith("—") and reason["rows"][0]["text"].endswith(" 6") and reason["rows"][0]["width"] == "40%"
     assert off["note"].startswith("Jaris a passé 3 tests sur 18 : sa note totale s’affichera quand ils seront tous passés.")
     assert desk.stopped and desk.jobs["examen"].returncode == -15                   # le bouton arrête l'examen
-    after = seen["officialAfter"]
+    after = seen["officialAfter"]["rapide"]
     assert not after["bar"] and after["go"]["text"] == "Continuer l’examen rapide de Jaris" and not after["crash"]      # pas fini : il reprendra où il s'est arrêté
-    assert after["curve"]["empty"] == "Pas encore d’examen rapide terminé."
+    assert after["curve"]["empty"] == "Pas encore d’examen rapide terminé." and seen["officialAfter"]["complet"]["go"]["text"] == "Lancer l’examen complet de Jaris"
+
+    def starting(desk, now):                                                         # l'examen complet des modèles vient d'être lancé : rien n'est encore écrit
+        desk.jobs["examen"], desk.examining = Job(None), dict(mode="complet", qui="modeles")
+    (tmp_path / "debut").mkdir()
+    seen, desk = look(tmp_path / "debut", monkeypatch, "pause", alive=False, official=starting)
+    assert seen["official"]["complet"]["say"] == "L’examen démarre : le modèle se charge…" and seen["official"]["complet"]["stop"] and not seen["official"]["rapide"]["go"]
+    assert seen["official"]["rapide"]["say"] == "L’examen complet est en cours : un seul examen à la fois."
 
     def missing(desk, now):
         real = studio.importlib.util.find_spec
         monkeypatch.setattr(studio.importlib.util, "find_spec", lambda name, *more: None if name == "lm_eval" else real(name, *more))
     (tmp_path / "neuf").mkdir()
     seen, desk = look(tmp_path / "neuf", monkeypatch, "pause", alive=False, official=missing)
-    off = seen["official"]                                                           # un PC où l'examen n'est pas installé : la page dit quoi taper
+    off = seen["official"]["rapide"]                                                 # un PC où l'examen n'est pas installé : la page dit quoi taper
     assert not off["go"] and not off["refs"] and "pip install -r tests/requirements.txt" in off["say"]
 
 
@@ -339,6 +353,6 @@ def test_the_page_shows_the_online_save_when_it_is_ahead_of_this_pc(tmp_path, mo
     assert seen["session"].endswith("Au démarrage, cette machine télécharge d’abord la sauvegarde en ligne (environ 12 Go), puis continue de là.")
     assert seen["score"] == "39,2 sur 100" and "Français 62" in seen["levels"] and seen["charts"]["examplot"]["line"] == 2     # la note de cette sauvegarde, d'après l'annonce
     assert seen["tiles"][0].startswith("Vitesse —") and "Dernière sauvegarde faite sur Google Colab, gardée en ligne" in seen["facts"]
-    assert seen["main"] == "Reprendre l’entraînement" and seen["official"]["say"].endswith("La dernière sauvegarde, gardée en ligne, sera d’abord téléchargée (environ 12 Go).")
+    assert seen["main"] == "Reprendre l’entraînement" and seen["official"]["rapide"]["say"].endswith("La dernière sauvegarde, gardée en ligne, sera d’abord téléchargée (environ 12 Go).")
     assert desk.launched and desk.launched[-1][:4] == ["-m", "jaris.colab", "--depot", "moi/modele"]      # reprendre : le relais la télécharge, puis entraîne
 

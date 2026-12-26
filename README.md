@@ -363,14 +363,15 @@ python -m jaris.official --rapide
 python -m jaris.official
 ```
 
-**Depuis le tableau de bord** (`python studio.py --grand`), le bloc « Examen officiel » fait tout ça avec des boutons :
-choisir rapide ou complet, lancer l'examen de Jaris, voir le temps qu'il reste, l'arrêter, et comparer le résultat
-sur un graphique. L'entraînement doit être arrêté : la carte ne peut pas faire les deux.
+**Depuis le tableau de bord** (`python studio.py --grand`), le bloc « Examen officiel » fait tout ça avec des boutons.
+Il a deux cases, une pour l'examen rapide et une pour l'examen complet. Dans chacune : lancer l'examen de Jaris,
+mesurer les modèles de comparaison, voir le temps qu'il reste, arrêter, et comparer les résultats sur un graphique.
+L'entraînement doit être arrêté : la carte ne peut pas faire les deux.
 
 **Trois autres modèles pour comparer** : LFM2-700M, Qwen3.5-0.8B et Qwen3-0.6B passent le même examen, dans les
 mêmes conditions que Jaris (la question posée comme un message, 256 jetons au plus par réponse). Jaris ne s'en sert
-jamais. Chacun se mesure une seule fois, et seulement à l'examen rapide, puis son résultat est gardé dans
-`models/references/` : le bouton « Mesurer les modèles de comparaison » du tableau de bord, ou
+jamais. Chacun se mesure une seule fois à l'examen rapide et une seule fois à l'examen complet, puis son résultat
+est gardé dans `models/references/` : le bouton « Mesurer les modèles de comparaison » du tableau de bord, ou
 
 ```bash
 python -m jaris.official --rapide --reference toutes
@@ -381,8 +382,8 @@ python -m jaris.official --rapide --reference toutes
   Ces ordres de grandeur ne sont pas mesurés sur une carte ; après un premier examen, il se sert de sa vraie durée.
 - Un examen arrêté reprend où il s'était arrêté. Si le modèle a appris entre-temps, il recommence au début.
 - Jaris peut repasser l'examen, rapide ou complet, quand on veut, même avec la même sauvegarde. Un modèle de
-  comparaison, lui, ne passe que l'examen rapide, une seule fois : ensuite son bouton disparaît, et `--refaire`
-  ne le concerne pas. À l'examen complet de Jaris, le graphique montre leurs notes de l'examen rapide.
+  comparaison, lui, ne passe chaque examen qu'une fois : ensuite son bouton disparaît, et `--refaire` ne le
+  concerne pas.
 - Chaque examen terminé de Jaris ajoute un point à une courbe du tableau de bord : sa note au fil de son
   entraînement, avec en pointillés le meilleur des modèles de comparaison.
 - `--grand` note le grand modèle de ce PC. Arrête d'abord l'entraînement : la carte ne peut pas faire les deux.
@@ -391,8 +392,10 @@ python -m jaris.official --rapide --reference toutes
 - Avec le relais, l'examen va d'abord chercher la sauvegarde en ligne si elle est plus avancée que celle de la
   machine (`--depot`, ce que fait le bouton du tableau de bord). De même, le tableau de bord montre l'avancement de
   la sauvegarde en ligne quand la machine n'en a qu'une copie plus ancienne.
-- Deux tests passent en plus, hors note : CRUXEval (deviner ce que renvoie une fonction) et MGSM (des problèmes
-  de maths en français).
+- Deux tests passent en plus, hors note : MGSM (des problèmes de maths en français) et, à l'examen complet
+  seulement, CRUXEval (deviner ce que renvoie une fonction). CRUXEval demande 10 réponses par question : il est
+  trop long pour l'examen rapide. Ce que Jaris devine d'un programme est déjà suivi, pendant l'entraînement, par
+  la note « Code » de son examen de tous les jours.
 - S'il y a une carte graphique, l'examen s'en sert, et le modèle répond à plusieurs questions à la fois. Il écrit
   alors exactement les mêmes réponses qu'une par une : les tests le vérifient, et c'est vérifié aussi sur le grand
   modèle. Cette partie n'a pas encore tourné sur une vraie carte.
@@ -405,7 +408,20 @@ mini-Python.
 Les résultats s'enregistrent test par test : on peut faire passer l'examen en plusieurs fois avec `--tests`, ou
 noter une sauvegarde précise avec `--modele CHEMIN/commun.pt --sortie FICHIER.json`.
 
-Premiers tests officiels du grand modèle, à 4,6 % de son entraînement (911 millions de jetons lus). Ces six tests
+Premier examen rapide du grand modèle, à 4,6 % de son entraînement (911 millions de jetons lus), passé sur une
+carte graphique et relevé sur le tableau de bord (`models/grand.examens.json`) :
+
+| Examen rapide | Grand modèle à 4,6 % | Version 1 | Au hasard |
+|---|---|---|---|
+| Parler français | 4,3 sur 15 | 2,9 | 3,1 |
+| Comprendre les consignes | 0,9 sur 15 | 1,1 | – |
+| Coder | 0 sur 20 | 0 | – |
+| Raisonner | 3,2 sur 15 | 2,9 | 3,8 |
+| **Modèle seul** | **8,4 sur 65** | **6,9** | **6,8** |
+
+Il dépasse à peine le hasard : il lit le français, mais il ne sait pas encore répondre par écrit ni coder.
+
+Les premiers tests officiels, eux, avaient été passés sans carte graphique sur la même sauvegarde. Ces six tests
 sont passés en complet (`models/grand.officiel.json`) puis en rapide (`models/grand.rapide.json`), pour comparer :
 
 | Test officiel | Complet | Rapide | Version 1 (complet) | Au hasard |

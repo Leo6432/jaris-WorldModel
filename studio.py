@@ -30,7 +30,7 @@ from pathlib import Path
 
 from jaris import relais
 from jaris.annonce import machine
-from jaris.bareme import EXAM, GUESS, OTHERS, QUICK, REFERENCES, gather, past
+from jaris.bareme import EXAM, GUESS, OTHERS, QUICK, REFERENCES, gather, merged, past, planned
 from jaris.colab import DRIVE
 from jaris.machine import Watch
 from jaris.prevision import forecast, soon
@@ -68,6 +68,7 @@ class Studio:
         self.watch, self.asking = Watch(pace=self.pace), threading.Lock()
         self.stopped = False                                  # l'examen officiel a été arrêté par un clic, pas par une panne
         self.gathered = 0                                     # la dernière fois qu'on a relu les résultats d'examen gardés en ligne
+        self.examining = None                                 # l'examen lancé d'ici : sa sorte (rapide, complet) et pour qui
 
     def home(self):
         """Le dossier des modèles : celui du programme pour les versions 1 et 2, un dossier fixe du PC pour le grand modèle."""
@@ -202,20 +203,29 @@ class Studio:
             return []
         return sorted(found, key=lambda r: -r["note"])
 
-    def marks(self, path, name):
+    def marks(self, path, name, mode):
         """Ce qu'un fichier de résultat de l'examen officiel dit d'un modèle (None s'il n'existe pas ou n'est pas lisible)."""
         try:
             r = json.loads(Path(path).read_text(encoding="utf-8"))
             tests, model, whole = r["tests"], r.get("modele") or {}, r.get("modele_seul") or {}
             due = [t for c in EXAM for t in c["tests"]]
             done = [t for t in due if tests.get(t, {}).get("principale")]
+            left = [t for t in planned(mode == "rapide") if not tests.get(t, {}).get("principale")]      # avec les tests hors note : ce qu'il reste à passer
             return dict(nom=name, jetons=model.get("jetons"), parametres=model.get("parametres"), machine=r.get("machine"),
-                        points=whole.get("points"), sur=whole.get("sur"), hasard=whole.get("hasard"), passes=len(done), prevus=len(due),
+                        points=whole.get("points"), sur=whole.get("sur"), hasard=whole.get("hasard"), passes=len(done), prevus=len(due), a_faire=len(left),
                         capacites=[dict(nom=c["nom"], poids=c["poids"], points=c.get("points"), hasard=c.get("hasard")) for c in r.get("capacites", []) if "plus_tard" not in c],
                         tests={t: dict(note=x["notes"].get(x["principale"]), hasard=x.get("hasard"), questions=x.get("questions"))
                                for t, x in tests.items() if x.get("principale")})
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             return None
+
+    def noted(self, entry):
+        """Un examen terminé de Jaris, tel que le garde la liste des examens passés : sa note et celle de chaque capacité, sans le détail des tests."""
+        caps, chances, graded = entry.get("capacites") or {}, entry.get("hasards") or {}, [c for c in EXAM if c["tests"]]
+        count = sum(len(c["tests"]) for c in graded)
+        return dict(nom="Jaris", jetons=entry.get("jetons"), parametres=None, machine=entry.get("machine"), points=entry.get("points"), sur=entry.get("sur"),
+                    hasard=entry.get("hasard"), passes=count, prevus=count, a_faire=0, tests={},
+                    capacites=[dict(nom=c["nom"], poids=c["poids"], points=caps.get(c["nom"]), hasard=chances.get(c["nom"])) for c in graded])
 
     def official(self):
         """L'examen officiel (jaris/official.py) : ce qui tourne, le temps qu'il reste, et les résultats de Jaris et des modèles de comparaison."""
@@ -226,18 +236,20 @@ class Studio:
         except (OSError, ValueError):
             follow = None
         failed = not running and "examen" in self.jobs and not self.stopped and self.jobs["examen"].returncode != 0
-        seen = dict(en_cours=running, suivi=follow if running else None, erreur=tail(home / "examen.log", 8) if failed else "",
+        seen = dict(en_cours=running, suivi=follow if running else None, lance=self.examining if running else None, erreur=tail(home / "examen.log", 8) if failed else "",
                     manque=[m for m in ("lm_eval",) if importlib.util.find_spec(m) is None],
                     manque_modeles=[m for m in ("transformers", "accelerate") if importlib.util.find_spec(m) is None],
                     questions=QUICK, total=sum(c["poids"] for c in EXAM if c["tests"]), modeles=list(REFERENCES),
                     minutes={mode: GUESS[("carte" if self.pc()["carte"] else "processeur", mode)] for mode in ("rapide", "complet")}, resultats={})
         whole = seen["total"]
+        # Les examens terminés de Jaris : ceux de cette machine, et ceux déjà gardés dans le projet (models/grand.examens.json).
+        history = merged(past(home / f"{name}.examens.json"), past(KNOWN / "grand.examens.json") if self.grand else [])
         for mode, kind in (("rapide", "rapide"), ("complet", "officiel")):
-            mine = self.marks(home / f"{name}.{kind}.json", "Jaris") or (self.marks(KNOWN / f"grand.{kind}.json", "Jaris") if self.grand else None)
-            others = [self.marks(OTHERS / f"{ref}.{kind}.json", ref) for ref in REFERENCES]
+            done = [e for e in history if e.get("mode") == mode and e.get("sur") == whole and isinstance(e.get("jetons"), int) and isinstance(e.get("points"), (int, float))]
+            mine = self.marks(home / f"{name}.{kind}.json", "Jaris", mode) or (self.noted(max(done, key=lambda e: e["jetons"])) if done else None)
+            others = [self.marks(OTHERS / f"{ref}.{kind}.json", ref, mode) for ref in REFERENCES]
             # La courbe : la note de Jaris à chaque examen terminé, au fil de son entraînement (une ligne par sauvegarde).
-            curve = {e["jetons"]: e["points"] for e in past(home / f"{name}.examens.json")
-                     if e.get("mode") == mode and e.get("sur") == whole and isinstance(e.get("jetons"), int) and isinstance(e.get("points"), (int, float))}
+            curve = {e["jetons"]: e["points"] for e in done}
             if mine and mine["sur"] == whole and isinstance(mine["jetons"], int):
                 curve[mine["jetons"]] = mine["points"]        # l'examen affiché en fait partie, même si la liste ne l'a pas (encore)
             seen["resultats"][mode] = dict(jaris=mine, references=[o for o in others if o], courbe=[[tokens, curve[tokens]] for tokens in sorted(curve)])
@@ -247,13 +259,11 @@ class Studio:
         """Lance l'examen officiel de Jaris (who = "jaris") ou des modèles de comparaison (who = "modeles"), s'il ne tourne rien d'autre."""
         if mode not in ("rapide", "complet") or who not in ("jaris", "modeles") or self.alive("train") or self.alive("examen"):
             return
-        if who == "modeles" and mode != "rapide":              # les modèles de comparaison : seulement l'examen rapide, une seule fois
-            return
         home = self.home()
         target = ["--reference", "toutes"] if who == "modeles" else ["--grand"] if self.grand else []
         if self.relay:                                        # avec le relais : l'examen va d'abord chercher la dernière sauvegarde de Jaris et les
             target += ["--depot", self.relay]                 # résultats déjà gardés en ligne, puis y garde le sien
-        self.stopped = False
+        self.stopped, self.examining = False, dict(mode=mode, qui=who)
         (home / "examen.suivi.json").unlink(missing_ok=True)
         self.launch("examen", ["-m", "jaris.official", *target, *(["--rapide"] if mode == "rapide" else []), "--suivi", str(home / "examen.suivi.json")],
                     home / "examen.log")
