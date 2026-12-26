@@ -177,5 +177,90 @@
    "avant": "64 millions de jetons, relus 25 fois"
   },
   "verifie": "Une sauvegarde faite avec l'ancien programme (petit modèle, vrais textes) a été reprise par le nouveau : il continue, sans erreur, et lit les nouveaux jeux."
+ },
+ "erreur_par_sorte_de_texte_2026_12_26": {
+  "quoi": "L'erreur du grand modèle (sauvegarde à 911 millions de jetons lus, 4,6 % du plan) sur chaque sorte de texte, pour juger le dosage de ce qu'il lit.",
+  "comment": "8 textes de 1 024 jetons par ligne, tirés au hasard dans un morceau de la source, calculés sur processeur. « incertitude » : l'écart-type de la moyenne. Les sources « jamais lues » sont les morceaux mis de côté pour le contrôle, ou des jeux ajoutés après cette sauvegarde.",
+  "limites": "Peu de textes par ligne : les écarts de moins de 0,3 ne prouvent rien. L'erreur dit ce qui est déjà appris, pas quel dosage est le meilleur : pour le savoir il faudrait entraîner plusieurs modèles avec des dosages différents.",
+  "mesures": {
+   "mini-Python (exemples jamais lus)": {
+    "erreur": 0.409,
+    "incertitude": 0.048,
+    "textes": 8,
+    "jetons_du_morceau": 63686
+   },
+   "conversations de tous les jours (bonjours)": {
+    "erreur": 2.517,
+    "incertitude": 0.037,
+    "textes": 8,
+    "jetons_du_morceau": 187344
+   },
+   "conversations french_instruct, déjà lues une fois": {
+    "erreur": 2.164,
+    "incertitude": 0.114,
+    "textes": 8,
+    "jetons_du_morceau": 933454
+   },
+   "conversations french_instruct, jamais lues": {
+    "erreur": 2.413,
+    "incertitude": 0.154,
+    "textes": 8,
+    "jetons_du_morceau": 875802
+   },
+   "conversations OpenHermes (jamais lues)": {
+    "erreur": 2.459,
+    "incertitude": 0.214,
+    "textes": 8,
+    "jetons_du_morceau": 329553
+   },
+   "conversations WildChat (jamais lues)": {
+    "erreur": 3.281,
+    "incertitude": 0.184,
+    "textes": 8,
+    "jetons_du_morceau": 1378881
+   },
+   "conversations Community Alignment (jamais lues)": {
+    "erreur": 2.652,
+    "incertitude": 0.066,
+    "textes": 8,
+    "jetons_du_morceau": 403562
+   },
+   "pages web FineWeb-2 (jamais lues)": {
+    "erreur": 3.36,
+    "incertitude": 0.12,
+    "textes": 8,
+    "jetons_du_morceau": 446508
+   },
+   "pages web triées FineWeb2-HQ": {
+    "erreur": 3.665,
+    "incertitude": 0.198,
+    "textes": 8,
+    "jetons_du_morceau": 590465
+   },
+   "Wikipédia (jamais lu)": {
+    "erreur": 2.858,
+    "incertitude": 0.083,
+    "textes": 8,
+    "jetons_du_morceau": 347628
+   },
+   "code Python (jamais lu)": {
+    "erreur": 1.629,
+    "incertitude": 0.171,
+    "textes": 8,
+    "jetons_du_morceau": 176579
+   }
+  },
+  "ce_que_ca_montre": [
+   "Le mini-Python est acquis (0,41) : 7 % de ce qu'il lisait y passait pour presque rien. 2 % suffisent à l'entretenir.",
+   "Les conversations de tous les jours ne sont pas apprises (2,52 pour des dialogues très simples).",
+   "Les pages web sont ce qu'il sait le moins bien prédire (3,36) : c'est là qu'il lui reste le plus à apprendre, et c'est sa plus grosse part.",
+   "Vérification : pondérées par l'ancien dosage, ces mesures donnent 2,83 ; l'entraînement annonçait 3,00 sur ses textes de contrôle."
+  ],
+  "piste_non_appliquee": {
+   "quoi": "Lire les pages web dans epfml/FineWeb2-HQ (les 10 % de FineWeb-2 les mieux notés par un classifieur, licence ODC-By) au lieu de FineWeb-2.",
+   "preuve": "Ses auteurs (EPFL, arXiv 2502.10361) ont entraîné des modèles d'un milliard de paramètres : même note à MMLU, y compris en français, avec environ 6 fois moins de jetons. Mesuré par eux, sur leur examen, pas sur Jaris.",
+   "verifie_ici": "Même forme de fichiers que FineWeb-2. Sur 4 000 pages : 76 % passent le tri de jaris/flux.py (68 % pour FineWeb-2 sur 3 000 pages), 778 jetons par page. Tout le français : environ 19 milliards de jetons gardés, pour 12 milliards à lire d'ici la fin du plan.",
+   "etat": "proposée à Léo le 26 décembre 2026, pas appliquée"
+  }
  }
 }
