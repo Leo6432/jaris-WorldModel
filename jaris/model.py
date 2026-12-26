@@ -42,13 +42,15 @@ class Block(nn.Module):
         self.mix = nn.Linear(dim, dim, bias=False)
         self.up, self.down = nn.Linear(dim, 4 * dim, bias=False), nn.Linear(4 * dim, dim, bias=False)
 
-    def forward(self, x, turn, past=None):
+    def forward(self, x, turn, past=None, mask=None):
+        """`mask` (rarement utile) dit quels jetons chacun a le droit de regarder : il sert à écrire plusieurs textes
+        de longueurs différentes à la fois (jaris/official.py). Sans lui, chaque jeton regarde tous les précédents."""
         b, t, d = x.shape
         q, k, v = self.qkv(self.norm1(x)).view(b, t, 3, self.heads, d // self.heads).permute(2, 0, 3, 1, 4)
         q, k = rotate(q, turn), rotate(k, turn)
         if past is not None:                          # en écriture : on garde ce qui est déjà calculé
             k, v = torch.cat([past[0], k], 2), torch.cat([past[1], v], 2)
-        y = F.scaled_dot_product_attention(q, k, v, is_causal=past is None)
+        y = F.scaled_dot_product_attention(q, k, v, attn_mask=mask, is_causal=past is None and mask is None)
         x = x + self.mix(y.transpose(1, 2).reshape(b, t, d))
         return x + self.down(F.gelu(self.up(self.norm2(x)))), (k, v)
 

@@ -1,5 +1,5 @@
 pytest
-lm-eval
+lm-eval==0.4.13
 langdetect
 immutabledict
 rouge_score

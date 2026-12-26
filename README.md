@@ -346,30 +346,54 @@ sont pas encore testés. Le protocole est décrit en haut de `jaris/official.py`
 pip install -r tests/requirements.txt
 ```
 
+Il existe en deux versions. Elles font passer les mêmes 18 tests et calculent la note de la même façon :
+
+| | Rapide | Complet |
+|---|---|---|
+| Questions | 100 par test, tirées au sort une fois pour toutes : 1 771 | toutes : 21 389 |
+| Sert à | suivre les progrès aux grandes étapes | donner la note finale |
+| Résultat | `.rapide.json`, à côté du modèle | `.officiel.json`, à côté du modèle |
+
+```bash
+python -m jaris.official --rapide
+```
+
 ```bash
 python -m jaris.official
 ```
 
+- `--grand` note le grand modèle de ce PC. Arrête d'abord l'entraînement : la carte ne peut pas faire les deux.
+- Deux tests passent en plus, hors note : CRUXEval (deviner ce que renvoie une fonction) et MGSM (des problèmes
+  de maths en français).
+- S'il y a une carte graphique, l'examen s'en sert, et le modèle répond à plusieurs questions à la fois. Il écrit
+  alors exactement les mêmes réponses qu'une par une : les tests le vérifient, et c'est vérifié aussi sur le grand
+  modèle. Cette partie n'a pas encore tourné sur une vraie carte.
+- Les tests de code lancent ce que le modèle écrit, avec un mécanisme de Linux. Sous Windows, ils risquent
+  d'échouer (pas encore essayé) : l'examen note alors le reste et dit ce qui manque.
+
 **Le contrôle maison** (`python -m jaris.evaluate`) mesure ce que la version a appris dans son
 mini-Python.
 
-Pour le grand modèle, on lui donne la sauvegarde : `python -m jaris.official --modele CHEMIN/commun.pt
---sortie models/grand.officiel.json`. Les résultats s'enregistrent test par test, on peut donc le
-faire en plusieurs fois avec `--tests`. Sans carte graphique, l'examen entier prend environ deux jours.
+Les résultats s'enregistrent test par test : on peut faire passer l'examen en plusieurs fois avec `--tests`, ou
+noter une sauvegarde précise avec `--modele CHEMIN/commun.pt --sortie FICHIER.json`.
 
-Premiers tests officiels du grand modèle, à 4,6 % de son entraînement (911 millions de jetons lus),
-dans `models/grand.officiel.json` :
+Premiers tests officiels du grand modèle, à 4,6 % de son entraînement (911 millions de jetons lus). Ces six tests
+sont passés en complet (`models/grand.officiel.json`) puis en rapide (`models/grand.rapide.json`), pour comparer :
 
-| Test officiel | Grand modèle à 4,6 % | Version 1 | Au hasard |
-|---|---|---|---|
-| Grammaire (119 questions) | 67,2 % | 17,6 % | 25 % |
-| Vocabulaire (119) | 61,3 % | 16,0 % | 25 % |
-| Lecture (71) | 39,4 % | 22,5 % | 25 % |
-| Questions oui-non (178) | 49,4 % | 50,0 % | 50 % |
-| Culture générale, MMLU (400) | 24,3 % | 23,8 % | 25 % |
-| Sciences, ARC (1 169) | 19,3 % | 18,5 % | 25 % |
+| Test officiel | Complet | Rapide | Version 1 (complet) | Au hasard |
+|---|---|---|---|---|
+| Grammaire | 67,2 % | 64 % | 17,6 % | 25 % |
+| Vocabulaire | 61,3 % | 62 % | 16,0 % | 25 % |
+| Lecture (71 questions, les mêmes) | 39,4 % | 39,4 % | 22,5 % | 25 % |
+| Questions oui-non | 49,4 % | 57 % | 50,0 % | 50 % |
+| Culture générale, MMLU | 24,3 % | 24 % | 23,8 % | 25 % |
+| Sciences, ARC | 19,3 % | 19 % | 18,5 % | 25 % |
 
-Il a appris la langue, pas encore les connaissances. Les treize autres tests ne sont pas passés.
+Un test seul peut s'écarter de plusieurs points en rapide : le tirage des questions oui-non contient 56 fois
+l'une des deux réponses et 44 fois l'autre, et un modèle qui répond toujours pareil y gagne 6 points. La note
+totale bouge moins : la version 1 obtient 6,9 points sur 65 en rapide (`models/v1.rapide.json`) et 7,6 en complet.
+
+Il a appris la langue, pas encore les connaissances. Les autres tests ne sont pas encore passés.
 
 ## Version 1
 
