@@ -1,0 +1,144 @@
+{
+ "tests": {
+  "french_bench_grammar": {
+   "questions": 119,
+   "notes": {
+    "sample_len": 119.0,
+    "acc,none": 0.6723
+   },
+   "principale": "acc,none",
+   "hasard": 0.25,
+   "exemple": {
+    "question": "Répond au mieux en complétant la question avec une des réponses proposées.La phrase suivante est correcte grammaticalement:\n",
+    "reponse": ""
+   }
+  },
+  "french_bench_vocab": {
+   "questions": 119,
+   "notes": {
+    "sample_len": 119.0,
+    "acc,none": 0.6134
+   },
+   "principale": "acc,none",
+   "hasard": 0.25,
+   "exemple": {
+    "question": "La phrase suivante est logique sémantiquement:\n",
+    "reponse": ""
+   }
+  },
+  "french_bench_reading_comp": {
+   "questions": 71,
+   "notes": {
+    "sample_len": 71.0,
+    "acc,none": 0.3944
+   },
+   "principale": "acc,none",
+   "hasard": 0.25,
+   "exemple": {
+    "question": "nie. À votre arrivée, le 7 juin prochain, nous allons vous accueillir à l’aéroport pour vous conduire à votre hôtel. Puis, du 8 au 17 juin, vous allez visiter la capitale de notre pays accompagnés de notre guide, Hervé, qui va vous faire découvrir les musées, les rues, les boutiques mais aussi les restaurants de Paris. N’oubliez pas votre appareil photo ! Les températures en ce moment à Paris sont comprises entre 20 et 24 degrés. Un climat délicieux. À très bientôt. L’équipe de voyagemalin.com\n\n",
+    "reponse": ""
+   }
+  },
+  "french_bench_boolqa": {
+   "questions": 178,
+   "notes": {
+    "sample_len": 178.0,
+    "acc,none": 0.4944,
+    "acc_norm,none": 0.4944
+   },
+   "principale": "acc,none",
+   "hasard": 0.5,
+   "exemple": {
+    "question": "kin, qui fut un temps au début des années 1980 chef de projet pour le Macintosh, a déclaré que Jobs « aurait fait un excellent roi de France », faisant ainsi allusion à sa personnalité impérieuse et démesurée. Pour ce qui est de son style de management chez Pixar, l’animateur américain Floyd Norman déclare qu’il « était un individu adulte, qui n’a jamais interféré avec le travail des cinéastes ».\n\nQuestion: Jobs avait-il des sautes d'humeur inimaginables durant la période où il dirigeait NeXT ?\n",
+    "reponse": ""
+   }
+  },
+  "global_mmlu_fr": {
+   "questions": 400,
+   "notes": {
+    "sample_len": 400.0,
+    "acc,none": 0.2425
+   },
+   "principale": "acc,none",
+   "hasard": 0.25,
+   "exemple": {
+    "question": "Quels sont, selon Schnackenberg et Tomlinson (2014), les trois critères permettant d’évaluer la qualité de la transparence des entreprises ?\nA. Ampleur, clarté, précision\nB. Divulgation, détails, exactitude\nC. Divulgation, clarté, exactitude\nD. Divulgation, clarté, efficacité\nAnswer:",
+    "reponse": ""
+   }
+  },
+  "french_bench_arc_challenge": {
+   "questions": 1169,
+   "notes": {
+    "sample_len": 1169.0,
+    "acc,none": 0.1925,
+    "acc_norm,none": 0.2395
+   },
+   "principale": "acc,none",
+   "hasard": 0.2502,
+   "exemple": {
+    "question": "Question: Anna tient un glaçon. Pourquoi le glaçon fond-il dans sa main ?\nRéponse:",
+    "reponse": ""
+   }
+  }
+ },
+ "outil": "lm-evaluation-harness 0.4.13",
+ "protocole": 1,
+ "modele": {
+  "taille": "milliard",
+  "jetons": 911114240,
+  "minutes": 1017.2
+ },
+ "capacites": [
+  {
+   "nom": "Parler français",
+   "poids": 15,
+   "manque": [
+    "french_bench_fquadv2",
+    "french_bench_fquadv2_bool",
+    "french_bench_fquadv2_genq",
+    "french_bench_fquadv2_hasAns",
+    "french_bench_hellaswag",
+    "french_bench_multifquad",
+    "french_bench_topic_based_nli",
+    "french_bench_trivia",
+    "french_bench_xnli"
+   ]
+  },
+  {
+   "nom": "Comprendre les consignes",
+   "poids": 15,
+   "manque": [
+    "ifeval"
+   ]
+  },
+  {
+   "nom": "Coder",
+   "poids": 20,
+   "manque": [
+    "humaneval",
+    "mbpp"
+   ]
+  },
+  {
+   "nom": "Raisonner",
+   "poids": 15,
+   "points": 3.26,
+   "hasard": 3.75
+  },
+  {
+   "nom": "Chercher sur Internet",
+   "poids": 15,
+   "plus_tard": "GAIA, niveau 1"
+  },
+  {
+   "nom": "Utiliser des outils",
+   "poids": 20,
+   "plus_tard": "BFCL V4"
+  }
+ ],
+ "modele_seul": {
+  "points": 3.26,
+  "sur": 15,
+  "hasard": 3.75
+ }
+}

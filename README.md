@@ -353,6 +353,24 @@ python -m jaris.official
 **Le contrôle maison** (`python -m jaris.evaluate`) mesure ce que la version a appris dans son
 mini-Python.
 
+Pour le grand modèle, on lui donne la sauvegarde : `python -m jaris.official --modele CHEMIN/commun.pt
+--sortie models/grand.officiel.json`. Les résultats s'enregistrent test par test, on peut donc le
+faire en plusieurs fois avec `--tests`. Sans carte graphique, l'examen entier prend environ deux jours.
+
+Premiers tests officiels du grand modèle, à 4,6 % de son entraînement (911 millions de jetons lus),
+dans `models/grand.officiel.json` :
+
+| Test officiel | Grand modèle à 4,6 % | Version 1 | Au hasard |
+|---|---|---|---|
+| Grammaire (119 questions) | 67,2 % | 17,6 % | 25 % |
+| Vocabulaire (119) | 61,3 % | 16,0 % | 25 % |
+| Lecture (71) | 39,4 % | 22,5 % | 25 % |
+| Questions oui-non (178) | 49,4 % | 50,0 % | 50 % |
+| Culture générale, MMLU (400) | 24,3 % | 23,8 % | 25 % |
+| Sciences, ARC (1 169) | 19,3 % | 18,5 % | 25 % |
+
+Il a appris la langue, pas encore les connaissances. Les treize autres tests ne sont pas passés.
+
 ## Version 1
 
 Entraînée 50 minutes sur un processeur, à partir de poids tirés au hasard (100 676 exemples).
