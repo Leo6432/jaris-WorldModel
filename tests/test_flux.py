@@ -485,6 +485,11 @@ def test_the_model_answers_a_question_while_it_trains(tmp_path, monkeypatch):
     board = board_of(tmp_path)                                                                   # ce que le tableau de bord lit en plus
     assert board["chaleur"] in (0, 83) and board["prochain_examen"] > board["maj"] - 3600 and board["prochaine_sauvegarde"] > board["maj"]
     assert board["repos"] == 0 and "annonce" not in board                                        # pas d'annonce publique dans les essais
+    assert "tours" not in board                                                                  # … ni de séance en plusieurs tours
+    grand.train(options(tmp_path / "tours", jetons=600, seance="1000,44200"), net=FakeNet())     # par tours (jaris/colab.py) : la séance entière est notée
+    assert board_of(tmp_path / "tours")["tours"] == dict(debut=1000.0, fin=44200.0)
+    grand.train(options(tmp_path / "libre", jetons=600, seance="1000,0"), net=FakeNet())
+    assert board_of(tmp_path / "libre")["tours"] == dict(debut=1000.0, fin=None)
     tok.use(None)
 
 

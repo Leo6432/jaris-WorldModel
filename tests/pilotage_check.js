@@ -45,7 +45,10 @@ const [url, question, pick = '24'] = process.argv.slice(2);
     // les boutons
     out.main = (await page.locator('#main').isVisible()) ? clean(await text('#main')) : ''; out.pickers = await page.locator('#hours button').count();
     if (out.pickers) { out.durations = await page.locator('#hours button').allInnerTexts(); await page.click(`#hours button[data-v="${pick}"]`); await page.click('#power button[data-v="0.5"]'); out.hint = clean(await text('#hourslabel')); }
-    if (out.main) { await page.click('#main'); await page.waitForTimeout(400); }
+    if (out.main && await page.locator('#main').isEnabled()) {
+      await page.click('#main'); await page.waitForTimeout(600);
+      out.after = { pill: clean(await text('#pill')), main: (await page.locator('#main').isVisible()) ? clean(await text('#main')) : '', off: await page.locator('#main').isDisabled().catch(() => null), note: clean(await text('#sesnote')) };
+    }
     out.overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
     await page.setViewportSize({ width: 400, height: 800 }); await page.waitForTimeout(1300);
     out.narrow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);

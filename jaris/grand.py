@@ -491,6 +491,11 @@ def session(a, net, streak, until):
                 state=lambda hot: report("refroidit" if hot else "en cours", temperature=calm.last))
     seen_by["chaleur"] = calm.limit                         # la température où l'entraînement fait une pause (0 : jamais)
     seen_by["machine"] = machine()                        # « PC » ou « Colab » : qui entraîne en ce moment (pour le relais)
+    try:                                                    # par tours (jaris/colab.py) : le début et la fin de la séance ENTIÈRE, pour la page
+        begin, finish = (float(x) for x in str(getattr(a, "seance", None) or "").split(","))
+        seen_by["tours"] = dict(debut=begin, fin=finish or None)
+    except ValueError:
+        pass
     examined = time.time() - pause + 60              # premier examen après une minute d'entraînement
     end = "fini"
     try:
@@ -589,6 +594,7 @@ def main():
     ap.add_argument("--methode", choices=[*METHODS, "auto"], help="façon d'entraîner (voir python -m jaris.mesure). Par défaut : « deporte » pour un "
                     "nouvel entraînement, celle de la sauvegarde pour une reprise. « auto » : la plus rapide qui tient dans cette carte")
     ap.add_argument("--heures", type=float, help="durée de cette séance (sans : jusqu'à l'arrêt)")
+    ap.add_argument("--seance", help="donné par jaris/colab.py : « début,fin » de la séance entière quand elle se fait en plusieurs tours (fin = 0 : libre)")
     ap.add_argument("--jetons", type=float, help="nombre de jetons à lire en tout (par défaut : 20 par paramètre)")
     ap.add_argument("--sequences", type=int, help="textes lus à chaque calcul (par défaut : le réglage mesuré par jaris.vitesse, sinon 2)")
     ap.add_argument("--groupe", type=int, help="calculs avant chaque correction des poids (par défaut : mesuré, sinon 16)")

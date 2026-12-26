@@ -58,7 +58,9 @@ def test_training_goes_round_by_round_and_each_save_reaches_the_safe_folder(tmp_
     lent = Lent(tmp_path, ["bien", "bien", "bien"])
     assert lent.run("--heures", "5", "--no-annonce") == 0
     assert [c[2] for c in lent.commands] == ["jaris.vitesse", "jaris.grand", "jaris.grand", "jaris.grand"]      # d'abord le réglage de cette carte
-    assert lent.commands[1] == [sys.executable, "-m", "jaris.grand", "--methode", "auto", "--heures", "2", "--out", str(lent.local / "commun.pt"), "--no-annonce"]
+    assert lent.commands[1] == [sys.executable, "-m", "jaris.grand", "--methode", "auto", "--heures", "2", "--out", str(lent.local / "commun.pt"),
+                                "--seance", "0,18000", "--no-annonce"]                         # la séance entière : 5 heures, quel que soit le tour
+    assert {c[c.index("--seance") + 1] for c in lent.commands[1:]} == {"0,18000"}
     assert [c[c.index("--heures") + 1] for c in lent.commands[1:]] == ["2", "2", "1"]                # 5 heures en tout : le dernier tour est plus court
     assert "Pas encore de sauvegarde" in lent.text() and "La durée demandée est écoulée." in lent.text()
     for name in ("commun.pt", "commun.suite.pt", "flux/flux.npz"):
@@ -81,6 +83,7 @@ def test_a_new_machine_resumes_from_the_safe_folder(tmp_path):
 def test_stopping_the_cell_lets_the_training_save_first(tmp_path):
     lent = Lent(tmp_path, ["bien", "interrompu", "jamais lancé"])
     assert lent.run() == 0                                                                          # sans durée : jusqu'à l'arrêt
+    assert lent.commands[-1][lent.commands[-1].index("--seance") + 1] == "0,0"                      # séance libre : pas de fin
     assert lent.seen[1]["stop"] and "j'attends que l'entraînement se sauvegarde" in lent.text()     # le fichier d'arrêt est posé avant d'attendre
     assert colab.board(lent.safe)["jetons"] == 4000 and lent.rounds == ["jamais lancé"]             # copié, et aucun tour de plus
 

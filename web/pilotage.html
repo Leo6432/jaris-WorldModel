@@ -252,6 +252,7 @@ const SCALE = [[-Infinity, 5, 'moins de 5', 'Il répond au hasard'], [5, 15, '5 
 // Des repères, pas des mesures de Jaris : ce qu'un modèle de langue sait faire, à peu près, selon son erreur.
 const GUIDE = [[7, Infinity, 'plus de 7', 'Rien encore : des morceaux de mots au hasard'], [6, 7, '6 à 7', 'Il connaît les mots les plus courants, sans ordre'], [5, 6, '5 à 6', 'Des mots qui vont ensemble, pas encore de phrases'],
   [4, 5, '4 à 5', 'Des débuts de phrases, souvent bancales'], [3, 4, '3 à 4', 'Des phrases correctes, mais il perd vite le fil'], [-Infinity, 3, 'moins de 3', 'Des paragraphes qui se tiennent, il commence à répondre']];
+let pending = null;                                         // la demande qu'on vient de faire (démarrer, arrêter), tant qu'elle n'a pas pris effet
 let S = null, at = 0, lost = false, sending = false, hours = 12, power = 1, asking = false, answer = null;
 const HOURS = [0, 2, 6, 12, 24];                              // 0 : séance libre, elle dure jusqu'à ce qu'on l'arrête
 try { hours = Number(localStorage.jarisHours ?? 12); power = Number(localStorage.jarisPower) || 1; } catch {}
@@ -337,6 +338,7 @@ const sample = (list, n) => list.length <= n ? list : Array.from({ length: n }, 
 // ---- les commandes ---------------------------------------------------------------------------------------------------
 async function post(path, body = {}) {
   if (sending) return null;
+  if (path === '/api/demarrer' || path === '/api/arreter') pending = { kind: path === '/api/arreter' ? 'stop' : 'start', until: Date.now() + 30000 };
   sending = true; draw();
   let got = null;
   try { got = await (await fetch(path, { method: 'POST', body: JSON.stringify(body) })).json(); } catch {}
@@ -393,7 +395,9 @@ function draw() {
   const params = R.parametres ? `${big(R.parametres)} de paramètres` : 'grand modèle', name = cards.length > 1 ? `${cards.length} cartes graphiques` : (cards[0]?.nom || S.pc.carte);
   $('meta').textContent = `${params} · ${name || 'pas de carte graphique utilisable'}`;
   const far = run === 'ailleurs', other = far ? (R.machine === 'Colab' ? 'Google Colab' : R.machine === 'PC' ? 'Ton PC' : 'Une autre machine') : '';
-  const pill = run === 'erreur' ? ['crit', 'Erreur'] : far ? ['good', `${other} entraîne`] : starting ? ['', 'Démarrage…'] : run === 'sauvegarde' ? ['good', 'Sauvegarde…'] : run === 'refroidit' ? ['warn', 'Pause : la carte refroidit']
+  if (pending && (Date.now() > pending.until || (pending.kind === 'start' ? S.tourne : !S.tourne))) pending = null;      // elle a pris effet, ou le délai est passé
+  const stopping = !!S.tourne && run !== 'sauvegarde' && (S.arret || (pending && pending.kind === 'stop')), launching = !S.tourne && !!pending && pending.kind === 'start';
+  const pill = run === 'erreur' ? ['crit', 'Erreur'] : stopping ? ['warn', 'Arrêt demandé…'] : launching ? ['', 'Démarrage…'] : far ? ['good', `${other} entraîne`] : starting ? ['', 'Démarrage…'] : run === 'sauvegarde' ? ['good', 'Sauvegarde…'] : run === 'refroidit' ? ['warn', 'Pause : la carte refroidit']
     : run === 'recul' ? ['warn', 'Retour à la dernière sauvegarde'] : run === 'copie' ? ['good', 'Copie de la sauvegarde…'] : run === 'en cours' ? ['good', 'En cours'] : run === 'fini' ? ['good', 'Terminé'] : run === 'arrêté' ? ['', 'En pause'] : ['', 'Pas encore commencé'];
   $('pill').dataset.s = pill[0]; $('pilltext').textContent = pill[1];
   document.title = `${num(100 * done, done < .1 ? 2 : 1)} % · Jaris`;
@@ -428,7 +432,9 @@ function draw() {
     $('sesnote').textContent = 'Le modèle se prépare et va chercher ses premiers textes. Cela peut prendre quelques minutes.';
     button('main', 'Arrêter', () => post('/api/arreter'));
   } else if (live) {
-    const left = ok(R.prevu) ? Math.max(0, R.prevu - R.minutes - (run === 'en cours' ? stale / 60 : 0)) : null, spent = (R.seance || 0) + (run === 'en cours' ? stale / 60 : 0);
+    const T = R.tours;                                        // carte prêtée : la séance entière, pas seulement le tour de 2 heures en cours
+    const left = T ? (T.fin ? Math.max(0, (T.fin - now) / 60) : null) : ok(R.prevu) ? Math.max(0, R.prevu - R.minutes - (run === 'en cours' ? stale / 60 : 0)) : null;
+    const spent = T ? Math.max(0, (now - T.debut) / 60) : (R.seance || 0) + (run === 'en cours' ? stale / 60 : 0);
     const clock = m => `${esc(span(m))}<small> ${String(Math.floor(m * 60 % 60)).padStart(2, '0')} s</small>`;
     $('sestitle').textContent = left === null ? 'Séance libre, commencée depuis' : 'Cette séance, il reste';
     $('clock').innerHTML = clock(left === null ? spent : left);
@@ -456,6 +462,11 @@ function draw() {
     button('main', began ? 'Reprendre l’entraînement' : 'Démarrer l’entraînement', go, !S.pc.carte && !cards.length);
     if (began && !S.discussion) button('second', 'Discuter avec Jaris', talk);
   }
+
+  if (stopping) {                                             // le clic est bien pris : on le dit tout de suite, sans attendre la fin du calcul en cours
+    button('main', 'Arrêt demandé…', null, true);
+    $('sesnote').textContent = 'Arrêt demandé : il finit son calcul, sauvegarde, puis s’arrête. Cela peut prendre quelques minutes.';
+  } else if (launching) button('main', 'Démarrage…', null, true);
 
   // la machine, maintenant
   const heat = !ok(hot) || hot < 0 ? null : run === 'refroidit' ? ['crit', 'en pause, elle refroidit'] : limit && hot >= limit - 3 ? ['serious', 'très chaude'] : limit && hot >= limit - 8 ? ['warn', 'chaude'] : ['good', 'normale'];

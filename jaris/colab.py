@@ -146,7 +146,9 @@ def main(argv=None, launch=subprocess.Popen, card=card, clock=time.time, say=pri
             say("Arrêt demandé : je m'arrête là.")
             break
         say(f"\n— Tour {tour} : {hours:g} h d'entraînement, puis copie dans {store.name} —")
-        job = launch([sys.executable, "-m", "jaris.grand", "--methode", "auto", "--heures", f"{hours:g}", "--out", str(local / "commun.pt"), *extra])
+        whole = f"{start:.0f},{start + a.heures * 3600 if a.heures else 0:.0f}"       # la séance entière : la page montre son temps, pas celui du tour
+        job = launch([sys.executable, "-m", "jaris.grand", "--methode", "auto", "--heures", f"{hours:g}", "--out", str(local / "commun.pt"),
+                      "--seance", whole, *extra])
         try:
             code = job.wait()
         except KeyboardInterrupt:                           # la case a été arrêtée : on laisse l'entraînement se sauvegarder

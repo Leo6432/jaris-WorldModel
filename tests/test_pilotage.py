@@ -27,7 +27,7 @@ class Job:
         return self.returncode
 
 
-def board(home, etat, now, free=False, exams=10):
+def board(home, etat, now, free=False, exams=10, tours=None):
     minutes = 600.0
     data = dict(sortie=str(home / "commun.pt"), taille="milliard", parametres=990_723_072, methode="deporte", appareil="carte", sequences=2,
                 prevu=None if free else minutes + 90, prevu_jetons=19_800_000_000, historique=[[m, round(9 - m / 150, 3)] for m in range(10, 601, 10)],
@@ -35,15 +35,16 @@ def board(home, etat, now, free=False, exams=10):
                 examens=[dict(minutes=m, jetons=round(1_690_000_000 * m / 600), note=round(m / 60, 1), niveaux=LEVELS, secondes=24) for m in range(60, 601, 60)][:exams], reculs=[],
                 etat=etat, minutes=minutes, seance=30.0, etape=4321, jetons=1_690_000_000, avancement=.0854, maj=now, erreur=5.004, vitesse=2974,
                 reste=100_000, textes=dict(lus=dict(web=600, wiki=150, code=100, conversations=80, monde=70), souci=""), temperature=71, puissance=1.,
-                repos=0, prochain_examen=round(now + 300), prochaine_sauvegarde=round(now + 900), chaleur=83, annonce=dict(envoi=now - 120, panne=False))
+                **(dict(tours=tours) if tours else {}), repos=0, prochain_examen=round(now + 300), prochaine_sauvegarde=round(now + 900), chaleur=83, annonce=dict(envoi=now - 120, panne=False))
     (home / "commun.suivi.json").write_text(json.dumps(data), encoding="utf-8")
     (home / "commun.suite.pt").touch()
     (home / "journal.log").write_text("étape 4321  erreur 5.004\n<b>pas du HTML</b>\n", encoding="utf-8")
 
 
-def look(tmp_path, monkeypatch, etat, alive=True, question="", pick="24", free=False, exams=10, colab=None, relay=None, news=None):
+def look(tmp_path, monkeypatch, etat, alive=True, question="", pick="24", free=False, exams=10, colab=None, relay=None, news=None, tours=None):
     """Sert le tableau de bord sur un faux entraînement et renvoie ce que le navigateur y lit."""
     monkeypatch.setattr(studio, "GRAND", tmp_path)
+    (tmp_path / "commun.stop").unlink(missing_ok=True)                        # reste d'un clic « Arrêter » de l'essai précédent
     now = time.time()
     desk = studio.Studio(True, colab, relay)
     if news:
@@ -53,7 +54,7 @@ def look(tmp_path, monkeypatch, etat, alive=True, question="", pick="24", free=F
     desk.launched = []
     monkeypatch.setattr(desk, "launch", lambda name, args, log: desk.launched.append(args))
     if etat:
-        board(tmp_path, etat, now, free, exams)
+        board(tmp_path, etat, now, free, exams, tours(now) if tours else None)
     if alive:
         desk.jobs["train"] = Job(None)
     hot = 86.0 if etat == "refroidit" else 71.0
@@ -120,6 +121,8 @@ def test_while_it_trains_everything_is_on_one_page(tmp_path, monkeypatch):
     assert seen["askable"] and seen["answer"] == "« Tu vas bien ? » -> TU VAS BIEN ?"
     assert seen["main"] == "Arrêter et sauvegarder" and seen["pickers"] == 0
     assert (tmp_path / "commun.stop").exists()                                                # le bouton demande l'arrêt à l'entraînement
+    after = seen["after"]                                                                     # … et la page le dit tout de suite (Léo : « tu sais pas quand ça a vraiment pris en compte »)
+    assert after["pill"] == "Arrêt demandé…" and after["main"] == "Arrêt demandé…" and after["off"] and after["note"].startswith("Arrêt demandé : il finit son calcul")
 
 
 def test_paused_it_offers_to_resume_with_a_duration_and_a_power(tmp_path, monkeypatch):
@@ -189,3 +192,16 @@ def test_from_the_pc_you_watch_the_lent_card_train(tmp_path, monkeypatch):
     sending, _ = look(tmp_path, monkeypatch, "arrêté", relay="moi/modele")                        # le PC vient de s'arrêter : sa sauvegarde part en ligne
     assert sending["pill"] == "Copie de la sauvegarde…" and sending["session"].startswith("Sauvegarde en route | Elle voyage entre ce PC et le dépôt en ligne")
     assert sending["main"] == "" and "Sauvegarde en ligne pas encore envoyée" in sending["facts"]
+
+
+def test_on_a_lent_card_the_page_counts_the_whole_session_not_the_two_hour_round(tmp_path, monkeypatch):
+    """Léo : « je me rappelle avoir mis 12 h d'entraînement, ça a mis 2 ». Le tour de 2 heures est un détail : la page montre la séance demandée."""
+    safe = tmp_path / "drive"
+    safe.mkdir()
+    twelve = lambda now: dict(debut=now - 1800, fin=now - 1800 + 12 * 3600)
+    seen, _ = look(tmp_path, monkeypatch, "en cours", colab=str(safe), tours=twelve)
+    assert seen["clock"].startswith(("11 h 29", "11 h 30")) and seen["session"].startswith("Cette séance, il reste | Commencée il y a 30 min")
+    free, _ = look(tmp_path, monkeypatch, "en cours", colab=str(safe), tours=lambda now: dict(debut=now - 5400, fin=None))
+    assert free["session"].startswith("Séance libre, commencée depuis") and free["clock"].startswith("1 h 30")
+    started, desk = look(tmp_path, monkeypatch, "pause", alive=False, colab=str(safe))          # un clic sur « Reprendre » se voit tout de suite aussi
+    assert started["main"] == "Reprendre l’entraînement" and started["after"]["main"] == "Démarrage…" and started["after"]["off"] and started["after"]["pill"] == "Démarrage…"
