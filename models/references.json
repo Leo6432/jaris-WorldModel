@@ -106,5 +106,59 @@
    }
   },
   "secondes": 2812.7
+ },
+ "Qwen/Qwen3.5-0.8B": {
+  "parametres": 752393024,
+  "date": "2026-12-26",
+  "note": 43.6,
+  "niveaux": {
+   "Français": 54.7,
+   "Compréhension": 33.0,
+   "Savoir et raisonner": 0.0,
+   "Code": 86.7
+  },
+  "details": {
+   "grammaire": {
+    "juste": 0.63,
+    "hasard": 0.25,
+    "questions": 100
+   },
+   "vocabulaire": {
+    "juste": 0.69,
+    "hasard": 0.25,
+    "questions": 100
+   },
+   "lecture": {
+    "juste": 0.6056,
+    "hasard": 0.25,
+    "questions": 71
+   },
+   "suite": {
+    "juste": 0.39,
+    "hasard": 0.25,
+    "questions": 100
+   },
+   "sciences": {
+    "juste": 0.18,
+    "hasard": 0.2495,
+    "questions": 100
+   },
+   "culture": {
+    "juste": 0.23,
+    "hasard": 0.25,
+    "questions": 100
+   },
+   "programmes": {
+    "juste": 0.96,
+    "hasard": 0.25,
+    "questions": 100
+   },
+   "execution": {
+    "juste": 0.84,
+    "hasard": 0.25,
+    "questions": 100
+   }
+  },
+  "secondes": 2143.7
  }
 }
