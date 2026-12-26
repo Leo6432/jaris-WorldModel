@@ -19,6 +19,7 @@ const [url, question, pick = '24'] = process.argv.slice(2);
     out.score = clean(await text('#score')); out.levels = clean(await text('#levels'));
     out.soon = {};
     for (const id of ['notesoon', 'errsoon']) out.soon[id] = await page.locator(`#${id}`).evaluate(e => ({ dots: e.querySelectorAll('circle').length, band: !!e.querySelector('.band'), dashed: !!e.querySelector('.fl'), labels: [...e.querySelectorAll('text.val')].map(t => t.textContent), tips: [...e.querySelectorAll('title')].map(t => t.textContent), empty: e.querySelector('.empty')?.textContent || '' }));
+    out.soonsay = { note: clean(await page.locator('#notesoonsay').innerText()), erreur: clean(await page.locator('#errsoonsay').innerText()) };
     out.soontable = await page.locator('#notesoontable tr').evaluateAll(rows => rows.map(r => [...r.cells].map(c => c.textContent).join(' ').replace(/[\u00a0\u202f]/g, ' ')));     // tableau replié : son texte, pas son affichage
     out.rivals = (await page.locator('#rivals tr').allInnerTexts()).map(clean); out.rivalsShown = await page.locator('#rivals').isVisible();
     out.rank = (await page.locator('#scale tr.here').allInnerTexts()).map(clean); out.scale = await page.locator('#scale tr').count();

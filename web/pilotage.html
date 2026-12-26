@@ -173,6 +173,7 @@ pre{margin:0;font:12.5px/1.5 ui-monospace,Consolas,Menlo,monospace;white-space:p
       <h3>Son erreur dans les prochaines heures (prévision)</h3>
       <div class="plot" id="errsoon"></div>
       <details id="errsoontable" hidden><summary>Voir les valeurs</summary><div></div></details>
+      <p class="sub num" id="errsoonsay"></p>
       <h3>Ce que veut dire son erreur</h3>
       <table class="guide" id="guide"></table>
       <p class="sub">Des repères approximatifs, habituels pour ce genre de modèle. La vraie preuve, c'est ce qu'il répond plus bas.</p>
@@ -182,7 +183,7 @@ pre{margin:0;font:12.5px/1.5 ui-monospace,Consolas,Menlo,monospace;white-space:p
       <div class="score num" id="score">—</div>
       <p class="sub num" id="examnote"></p>
       <div class="levels" id="levels"></div>
-      <h3>Sa note plus tard, si la tendance continue</h3>
+      <h3>Sa note aux prochaines étapes (estimation)</h3>
       <table class="guide" id="future" hidden></table>
       <p class="sub num" id="futurenote"></p>
     </div>
@@ -196,7 +197,7 @@ pre{margin:0;font:12.5px/1.5 ui-monospace,Consolas,Menlo,monospace;white-space:p
       <h3>Sa note dans les prochaines heures (prévision)</h3>
       <div class="plot" id="notesoon"></div>
       <details id="notesoontable" hidden><summary>Voir les valeurs</summary><div></div></details>
-      <p class="sub">Prévision à sa vitesse actuelle, en prolongeant la tendance de ses derniers examens. La zone claire est la marge. Ce n'est pas une promesse.</p>
+      <p class="sub num" id="notesoonsay"></p>
       <h3 id="rivalstitle" hidden>Face à des modèles connus</h3>
       <table class="guide" id="rivals" hidden></table>
       <p class="sub" id="rivalsnote" hidden>Mesuré avec le même examen que Jaris : mêmes questions, même façon de noter.</p>
@@ -329,13 +330,13 @@ function point(id, i) {
   tip.style.left = `${left > r.width - tip.offsetWidth - 24 ? left - tip.offsetWidth - 12 : left + 12}px`;
 }
 /** Une prévision : maintenant, puis dans 10 minutes, 1 heure, 6 heures… En pointillés (c'est une estimation), avec la bande de sa marge. */
-function outlook(id, F, now, fmt, empty) {
-  const box = $(id), w = Math.max(300, Math.round(box.clientWidth)), h = 190, key = JSON.stringify([F, now, w]);
+function outlook(id, F, fmt, empty) {
+  const box = $(id), w = Math.max(300, Math.round(box.clientWidth)), h = 190, key = JSON.stringify([F, w]);
   if (box.dataset.key === key) return;
   box.dataset.key = key;
-  if (!F || !F.pret || !ok(now)) { box.innerHTML = `<p class="empty">${esc(F && F.raison ? `Pas encore de prévision : ${F.raison}.` : empty)}</p>`; return; }
+  if (!F || !F.pret || !ok(F.maintenant)) { box.innerHTML = `<p class="empty">${esc(F && F.raison ? `Pas encore de prévision : ${F.raison}.` : empty)}</p>`; return; }
   const when = s => s < 3600 ? `${s / 60} min` : s < 86400 ? `${s / 3600} h` : `${s / 86400} j`;
-  const pts = [{ label: 'maintenant', valeur: now, bas: now, haut: now }, ...F.etapes.map(e => ({ ...e, label: when(e.dans) }))];
+  const pts = [{ label: 'maintenant', valeur: F.maintenant, bas: F.maintenant, haut: F.maintenant }, ...F.etapes.map(e => ({ ...e, label: when(e.dans) }))];
   const L = 46, R = 26, T = 26, B = 28, ys = pts.flatMap(p => [p.bas, p.haut]), tk = ticks(Math.min(...ys), Math.max(...ys)), y0 = tk[0], y1 = tk[tk.length - 1];
   const X = i => L + i / (pts.length - 1) * (w - L - R), Y = y => T + (1 - (y - y0) / Math.max(1e-9, y1 - y0)) * (h - T - B);
   let g = `<svg viewBox="0 0 ${w} ${h}" height="${h}" role="img" aria-label="${esc(pts.map(p => `${p.label} : ${fmt(p.valeur)}`).join(', '))}">`;
@@ -343,12 +344,20 @@ function outlook(id, F, now, fmt, empty) {
   g += `<polygon class="band" points="${pts.map((p, i) => `${X(i).toFixed(1)},${Y(p.haut).toFixed(1)}`).concat(pts.map((p, i) => `${X(i).toFixed(1)},${Y(p.bas).toFixed(1)}`).reverse()).join(' ')}"/>`;
   g += `<path class="fl" d="${pts.map((p, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(p.valeur).toFixed(1)}`).join('')}"/>`;
   pts.forEach((p, i) => {
-    const tip = i ? `Dans ${p.label} : environ ${fmt(p.valeur)} (entre ${fmt(p.bas)} et ${fmt(p.haut)})` : `Maintenant : ${fmt(p.valeur)}`;
+    const tip = i ? `Dans ${p.label} : environ ${fmt(p.valeur)} (entre ${fmt(p.bas)} et ${fmt(p.haut)}) · ${proven(p, fmt)}` : `Son niveau du moment, d’après ses dernières mesures : ${fmt(p.valeur)}`;
     g += `<circle class="d1" cx="${X(i).toFixed(1)}" cy="${Y(p.valeur).toFixed(1)}" r="4"/><text class="val" x="${X(i).toFixed(1)}" y="${(Y(p.haut) - 9).toFixed(1)}" text-anchor="${i === 0 ? 'start' : i === pts.length - 1 ? 'end' : 'middle'}">${esc(fmt(p.valeur))}</text>`
       + `<text x="${X(i).toFixed(1)}" y="${h - 8}" text-anchor="${i === 0 ? 'start' : i === pts.length - 1 ? 'end' : 'middle'}">${esc(i ? `+ ${p.label}` : p.label)}</text>`
       + `<rect x="${(X(i) - 22).toFixed(1)}" y="${T}" width="44" height="${h - T - B}" fill="transparent"><title>${esc(tip)}</title></rect>`;
   });
   box.innerHTML = g + '</svg>';
+}
+/** Ce que valait la prévision à cette distance, rejouée sur son passé. */
+function proven(e, fmt) { return e.essais ? `vérifiée sur son passé : à ${fmt(e.ecart)} près en moyenne (${num(e.essais)} essais)` : 'trop loin pour être vérifiée sur son passé'; }
+/** La phrase sous une prévision : son rythme du moment, et comment lire le graphique. */
+function pace(F, unit, digits) {
+  if (!F || !F.pret) return '';
+  const d = F.par_doublement, now = d ? `En ce moment : ${d > 0 ? '+' : '−'} ${num(Math.abs(d), digits, digits)}${unit ? (Math.abs(d) >= 2 ? ' points' : ' point') : ''} chaque fois qu’il lit deux fois plus de texte.` : 'En ce moment, il ne progresse plus : la prévision reste à son niveau.';
+  return `Recalculée en continu avec ses vraies mesures et sa vitesse du moment. ${now} Le trait est le milieu de deux scénarios : il garde ce rythme, ou il ralentit comme tous les modèles. La zone claire va de l’un à l’autre. Ce n’est pas une promesse.`;
 }
 /** La petite courbe d'une tuile : la dernière heure, en gris, avec un point sur la valeur de maintenant. */
 function spark(values) {
@@ -536,16 +545,19 @@ function draw() {
   for (const id of ['rivals', 'rivalstitle', 'rivalsnote']) $(id).hidden = !(S.references || []).length;
   $('rivals').innerHTML = '<tr><th>Modèle</th><th>Note</th>' + LEVELS.map(k => `<th>${esc(k === 'Savoir et raisonner' ? 'Savoir' : k)}</th>`).join('') + '</tr>'
     + rivals.map(r => `<tr${r.moi ? ' class="me"' : ''}><td>${esc(r.nom)}${r.taille ? `<br><small>${esc(r.taille)}</small>` : ''}</td><td><b>${esc(num(r.note, 1))}</b></td>${LEVELS.map(k => `<td>${esc(num(Number(r.niveaux[k]) || 0, 1))}</td>`).join('')}</tr>`).join('');
-  const near = S.bientot || {}, lastCheck = ctl.length ? ctl.at(-1).erreur : null, span2 = e => (e.dans < 3600 ? `dans ${e.dans / 60} min` : e.dans < 86400 ? `dans ${e.dans / 3600} h` : `dans ${e.dans / 86400} jours`);
-  outlook('notesoon', near.note, E ? E.note : null, y => num(y, 1), 'La prévision apparaît après cinq examens.');
-  outlook('errsoon', near.erreur, lastCheck, y => num(y, 2, 2), far ? 'La prévision de l’erreur se voit sur la machine qui entraîne.' : 'La prévision apparaît après cinq sauvegardes.');
-  table('notesoontable', ['Quand', 'Note estimée', 'Entre', 'Et'], near.note && near.note.pret ? near.note.etapes.map(e => [span2(e), num(e.valeur, 1), num(e.bas, 1), num(e.haut, 1)]) : []);
-  table('errsoontable', ['Quand', 'Erreur estimée', 'Entre', 'Et'], near.erreur && near.erreur.pret ? near.erreur.etapes.map(e => [span2(e), num(e.valeur, 2, 2), num(e.bas, 2, 2), num(e.haut, 2, 2)]) : []);
-  const F = S.prevision || {}, pace = ok(R.vitesse) && R.vitesse > 0 ? R.vitesse : null;
+  const near = S.bientot || {}, span2 = e => (e.dans < 3600 ? `dans ${e.dans / 60} min` : e.dans < 86400 ? `dans ${e.dans / 3600} h` : `dans ${e.dans / 86400} jours`);
+  const f1 = y => num(y, 1), f2 = y => num(y, 2, 2), rows = (F, fmt) => F && F.pret ? F.etapes.map(e => [span2(e), fmt(e.valeur), fmt(e.bas), fmt(e.haut), proven(e, fmt)]) : [];
+  outlook('notesoon', near.note, f1, 'La prévision apparaît après six examens.');
+  outlook('errsoon', near.erreur, f2, far ? 'La prévision de l’erreur se voit sur la machine qui entraîne.' : 'La prévision apparaît après quelques minutes d’entraînement.');
+  table('notesoontable', ['Quand', 'Note estimée', 'Entre', 'Et', 'Fiabilité'], rows(near.note, f1));
+  table('errsoontable', ['Quand', 'Erreur estimée', 'Entre', 'Et', 'Fiabilité'], rows(near.erreur, f2));
+  $('notesoonsay').textContent = pace(near.note, true, 1);
+  $('errsoonsay').textContent = pace(near.erreur, false, 2);
+  const F = S.prevision || {}, rhythm = ok(R.vitesse) && R.vitesse > 0 ? R.vitesse : null;
   $('future').hidden = !F.pret;
-  if (F.pret) $('future').innerHTML = '<tr><th>Fait à</th><th>Quand, à ce rythme</th><th>Note estimée sur 100</th></tr>' + F.etapes.map(e => `<tr><td>${esc(num(100 * e.avancement))} %</td><td>${esc(pace && ok(R.jetons) ? `vers le ${shortday(Date.now() + Math.max(0, e.jetons - R.jetons) / pace * 1000)}` : '—')}</td><td><b>environ ${esc(num(e.note))}</b> (entre ${esc(num(e.bas))} et ${esc(num(e.haut))})</td></tr>`).join('');
-  $('futurenote').textContent = F.pret ? `Calculé sur ses ${num(F.examens)} derniers examens : environ ${num(F.par_doublement, 1)} point${F.par_doublement >= 2 ? 's' : ''} de plus chaque fois qu’il a lu deux fois plus de texte. C’est une estimation, pas une promesse.`
-    : `Pas encore d’estimation : ${F.raison || 'il faut au moins 5 examens'}.`;
+  if (F.pret) $('future').innerHTML = '<tr><th>Fait à</th><th>Quand, à ce rythme</th><th>Note estimée sur 100</th></tr>' + F.etapes.map(e => `<tr><td>${esc(num(100 * e.avancement))} %</td><td>${esc(rhythm && ok(R.jetons) ? `vers le ${shortday(Date.now() + Math.max(0, e.jetons - R.jetons) / rhythm * 1000)}` : '—')}</td><td><b>environ ${esc(num(e.note))}</b> (entre ${esc(num(e.bas))} et ${esc(num(e.haut))})</td></tr>`).join('');
+  $('futurenote').textContent = F.pret ? `Recalculé à chaque examen, sur ses ${num(F.examens)} derniers, entre deux scénarios : il garde son rythme du moment, ou il ralentit comme tous les modèles. C’est une estimation, pas une promesse.`
+    : `Pas encore d’estimation : ${F.raison || 'il faut au moins 6 examens'}.`;
   chart('examplot', { sig: `${exams.length}|${E ? E.note : ''}`, label: 'Courbe de la note à l’examen', empty: 'La courbe apparaît après deux examens.',
     line: { name: 'note sur 100', pts: exams.map(e => [far ? 100 * e.jetons / R.prevu_jetons : e.minutes, e.note]) },     // l'autre machine ne dit pas ses minutes : on place par avancement
     xfmt: far ? v => `${num(v, 2)} %` : xmin, xtip: far ? v => `À ${num(v, 2)} % de l’entraînement` : m => `Après ${span(m)} d’entraînement`, yfmt: y => num(y, 1) });

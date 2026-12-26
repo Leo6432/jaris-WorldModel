@@ -31,7 +31,7 @@ def board(home, etat, now, free=False, exams=10, tours=None):
     minutes = 600.0
     data = dict(sortie=str(home / "commun.pt"), taille="milliard", parametres=990_723_072, methode="deporte", appareil="carte", sequences=2,
                 prevu=None if free else minutes + 90, prevu_jetons=19_800_000_000, historique=[[m, round(9 - m / 150, 3)] for m in range(10, 601, 10)],
-                controles=[dict(minutes=m, jetons=m, erreur=round(9.2 - m / 150, 3), essai="Bonjour ! Je vais bien.") for m in (100, 300, 500)],
+                controles=[dict(minutes=m, jetons=round(1_690_000_000 * m / 600), erreur=round(9.2 - m / 150, 3), essai="Bonjour ! Je vais bien.") for m in (100, 300, 500)],
                 examens=[dict(minutes=m, jetons=round(1_690_000_000 * m / 600), note=round(m / 60, 1), niveaux=LEVELS, secondes=24) for m in range(60, 601, 60)][:exams], reculs=[],
                 etat=etat, minutes=minutes, seance=30.0, etape=4321, jetons=1_690_000_000, avancement=.0854, maj=now, erreur=5.004, vitesse=2974,
                 reste=100_000, textes=dict(lus=dict(web=600, wiki=150, code=100, conversations=80, monde=70), souci=""), temperature=71, puissance=1.,
@@ -104,11 +104,17 @@ def test_while_it_trains_everything_is_on_one_page(tmp_path, monkeypatch):
     assert seen["charts"]["errplot"] == dict(line=60, dots=3, ref=False, end="5,00")           # la courbe, les 3 contrôles, la valeur au bout
     assert seen["guide"] == 7 and seen["here"] == ["5 à 6 Des mots qui vont ensemble, pas encore de phrases"]      # son erreur sur des textes jamais lus : 5,87
     assert seen["scale"] == 7 and seen["rank"] == ["5 à 15 Il reconnaît quelques tournures du français, sans comprendre"]       # sa note : 10 sur 100
-    soon = seen["soon"]["notesoon"]                                                           # la prévision : maintenant, puis dans 10 min, 1 h, 6 h, 24 h, 7 jours
-    assert soon["dots"] == 6 and soon["band"] and soon["dashed"] and soon["labels"][0] == "10" and len(soon["labels"]) == 6
-    assert soon["tips"][0] == "Maintenant : 10" and soon["tips"][2].startswith("Dans 1 h : environ ") and "(entre " in soon["tips"][5]
-    assert seen["soontable"][0] == "Quand Note estimée Entre Et" and seen["soontable"][1].startswith("dans 10 min ") and len(seen["soontable"]) == 6
-    assert seen["soon"]["errsoon"]["empty"] == "Pas encore de prévision : il faut au moins 5 mesures." and seen["soon"]["errsoon"]["dots"] == 0      # 3 sauvegardes : on ne dit rien
+    near, french = desk.state()["bientot"], lambda v, d: (f"{v:.{d}f}".rstrip("0").rstrip(".") if d == 1 else f"{v:.{d}f}").replace(".", ",")
+    for name, key, digits in (("notesoon", "note", 1), ("errsoon", "erreur", 2)):               # la prévision : son niveau du moment, puis dans 10 min, 1 h, 6 h, 24 h, 7 jours
+        soon, plan = seen["soon"][name], near[key]
+        assert plan["pret"] and soon["dots"] == 6 and soon["band"] and soon["dashed"]
+        assert soon["labels"] == [french(plan["maintenant"], digits)] + [french(e["valeur"], digits) for e in plan["etapes"]]      # les nombres calculés, pas des nombres figés
+        assert soon["tips"][0].startswith("Son niveau du moment") and soon["tips"][2].startswith("Dans 1 h : environ ") and "(entre " in soon["tips"][5]
+        assert ("trop loin pour être vérifiée sur son passé" in soon["tips"][5]) == (not plan["etapes"][-1]["essais"])
+    assert near["note"]["etapes"][-1]["essais"] == 0 and near["erreur"]["etapes"][-1]["essais"] > 2     # dans 7 jours : trop loin pour la note (10 examens), vérifiable pour l'erreur
+    assert near["erreur"]["etapes"][0]["essais"] > 2 and "vérifiée sur son passé : à " in seen["soon"]["errsoon"]["tips"][1]     # dans 10 minutes : rejouée sur son passé
+    assert seen["soontable"][0] == "Quand Note estimée Entre Et Fiabilité" and seen["soontable"][1].startswith("dans 10 min ") and len(seen["soontable"]) == 6
+    assert seen["soonsay"]["note"].startswith("Recalculée en continu") and "En ce moment : + " in seen["soonsay"]["note"] and "En ce moment : − " in seen["soonsay"]["erreur"]
     known = desk.references()                                                                 # les modèles connus qui ont passé le même examen
     assert known and known == sorted(known, key=lambda r: -r["note"]) and seen["rivalsShown"]
     assert seen["rivals"][0] == "Modèle Note Français Compréhension Savoir Code" and len(seen["rivals"]) == len(known) + 2
@@ -164,9 +170,11 @@ def test_the_future_score_is_an_estimate_or_nothing(tmp_path, monkeypatch):
     first, last = plan["etapes"][0], plan["etapes"][-1]
     assert seen["future"][1].startswith("10 % vers le ") and f"(entre {first['bas']:.0f} et {first['haut']:.0f})" in seen["future"][1]
     assert seen["future"][-1].startswith("100 % vers le ") and "environ " in seen["future"][-1] and last["note"] > first["note"] > 10
-    assert "une estimation, pas une promesse" in seen["futurenote"] and "derniers examens" in seen["futurenote"]
+    assert "une estimation, pas une promesse" in seen["futurenote"] and "Recalculé à chaque examen, sur ses 6 derniers" in seen["futurenote"]
     few, _ = look(tmp_path, monkeypatch, "en cours", exams=3)                     # trois examens : on ne dit rien
-    assert not few["futureShown"] and few["futurenote"] == "Pas encore d’estimation : il faut au moins 5 examens."
+    assert not few["futureShown"] and few["futurenote"] == "Pas encore d’estimation : il faut au moins 6 examens."
+    assert few["soon"]["notesoon"]["dots"] == 0 and few["soon"]["notesoon"]["empty"] == "Pas encore de prévision : il faut au moins 6 examens."
+    assert few["soon"]["errsoon"]["dots"] == 6 and few["soonsay"]["note"] == ""               # l'erreur, elle, a assez de mesures
 
 
 def test_between_two_rounds_on_a_lent_card_the_page_says_the_save_is_travelling(tmp_path, monkeypatch):

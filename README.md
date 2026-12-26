@@ -128,9 +128,11 @@ La page est le tableau de bord du grand Jaris (990 millions de paramètres), dan
   (`jaris/machine.py`, relevés toutes les 5 secondes, courbe de la dernière heure) ;
 - **le modèle** : la courbe de son erreur avec un tableau de repères (« entre 4 et 5 : des débuts de
   phrases »…), sa note à l'examen et ses quatre niveaux, ce qu'il lit ;
-- **sa note plus tard** (`jaris/prevision.py`) : la tendance de ses derniers examens prolongée jusqu'aux
-  prochaines étapes, avec une marge qui s'élargit quand on regarde loin. Une estimation, pas une promesse ;
-  rien n'est affiché tant qu'il n'y a pas 5 examens ou que la note ne monte pas ;
+- **sa note et son erreur plus tard** (`jaris/prevision.py`) : dans 10 minutes, 1 heure, 6 heures,
+  24 heures, 7 jours, et aux prochaines étapes du plan. Recalculé en continu d'après ses vraies mesures et
+  sa vitesse du moment, entre deux scénarios (il garde son rythme, ou il ralentit comme tous les modèles),
+  avec une marge. La prévision se rejoue sur son propre passé pour dire de combien elle s'est trompée à
+  chaque distance. Une estimation, pas une promesse ; rien n'est affiché tant qu'il n'y a pas 6 mesures ;
 - **une question à lui poser pendant qu'il s'entraîne**, et le journal du programme ;
 - les boutons : durée de la séance (2 h, 6 h, 12 h, 24 h, ou « Libre » : il tourne jusqu'à ce qu'on
   l'arrête), puissance de la carte, démarrer, arrêter et sauvegarder.
