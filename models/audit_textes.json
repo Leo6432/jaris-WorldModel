@@ -255,12 +255,57 @@
    "Les conversations de tous les jours ne sont pas apprises (2,52 pour des dialogues très simples).",
    "Les pages web sont ce qu'il sait le moins bien prédire (3,36) : c'est là qu'il lui reste le plus à apprendre, et c'est sa plus grosse part.",
    "Vérification : pondérées par l'ancien dosage, ces mesures donnent 2,83 ; l'entraînement annonçait 3,00 sur ses textes de contrôle."
-  ],
-  "piste_non_appliquee": {
-   "quoi": "Lire les pages web dans epfml/FineWeb2-HQ (les 10 % de FineWeb-2 les mieux notés par un classifieur, licence ODC-By) au lieu de FineWeb-2.",
-   "preuve": "Ses auteurs (EPFL, arXiv 2502.10361) ont entraîné des modèles d'un milliard de paramètres : même note à MMLU, y compris en français, avec environ 6 fois moins de jetons. Mesuré par eux, sur leur examen, pas sur Jaris.",
-   "verifie_ici": "Même forme de fichiers que FineWeb-2. Sur 4 000 pages : 76 % passent le tri de jaris/flux.py (68 % pour FineWeb-2 sur 3 000 pages), 778 jetons par page. Tout le français : environ 19 milliards de jetons gardés, pour 12 milliards à lire d'ici la fin du plan.",
-   "etat": "proposée à Léo le 26 décembre 2026, pas appliquée"
-  }
+  ]
+ },
+ "pages_web_2026_12_26": {
+  "quoi": "Les pages web (63 % de ce que le modèle lit) viennent maintenant d'epfml/FineWeb2-HQ, et le tri est plus sévère.",
+  "pourquoi": "Léo : « nos pages d'entraînement ne sont pas très bien triées, on doit être plus sévères », et le plan (19,81 milliards de jetons) ne lit de toute façon qu'une partie des pages disponibles : autant lire les meilleures.",
+  "preuve_publiee": "Ses auteurs (EPFL, arXiv 2502.10361) ont entraîné des modèles d'un milliard de paramètres : même note à MMLU, y compris en français, avec environ 6 fois moins de jetons. Mesuré par eux, sur leur examen, pas sur Jaris.",
+  "source": {
+   "depot": "epfml/FineWeb2-HQ@c0c06e94fd3a44ae9e802b2b0fc533817601eb5e",
+   "dossier": "fra_Latn",
+   "licence": "ODC-By",
+   "fichiers": 435,
+   "groupes_de_1000_pages": "environ 32 700 (de 25 à 125 par fichier)"
+  },
+  "regard_sur_3723_pages_gardees_par_l_ancien_tri": {
+   "sites_differents": 2000,
+   "remplissage_reperable_par_mots_cles": {
+    "forum ou commentaires": 0.021,
+    "appels à s'abonner ou partager": 0.01,
+    "page de produit ou d'application": 0.003,
+    "communiqué de presse": 0.002,
+    "horoscope, programme télé": 0.002
+   },
+   "defauts_vus_a_l_oeil": [
+    "page qui commence en anglais",
+    "accents restés en code (\\u00e9)",
+    "restes de balises",
+    "textes traduits par une machine",
+    "fiction d'amateurs"
+   ],
+   "quart_le_mieux_note": "définitions, cours, textes de loi expliqués, littérature, encyclopédie",
+   "quart_le_moins_bien_note": "dépêches, billets de blog, et l'essentiel des défauts ci-dessus"
+  },
+  "regles_ajoutees": {
+   "note de qualité sous 0,18": "39,8 % des pages gardées jusque-là : ce ne sont pas des pages ratées, seulement les moins riches",
+   "la page ne commence pas en français": "0,3 %",
+   "accents restés en code": "rare"
+  },
+  "regles_essayees_puis_rejetees": {
+   "marques de forum": "écartait de vrais articles (« fibre: » pris pour « Re: »)",
+   "deux appels à s'abonner, partager, cliquer": "écartait des articles de loi de Légifrance (« En savoir plus sur cet article »)",
+   "tri boutique deux fois plus sévère": "écartait des articles de sport et de culture (« Grand Prix », « prix littéraire »)"
+  },
+  "apres": {
+   "pages_gardees": "43 % (6 vrais morceaux : 409 à 438 pages sur 1 000)",
+   "jetons_par_morceau": 330000,
+   "jetons_par_passage_estimes": 10600000000,
+   "a_lire_d_ici_la_fin": 11900000000,
+   "donc": "un passage entier, puis environ 12 % des pages relues une seconde fois"
+  },
+  "ordre_de_lecture": "Chaque fichier est lu en entier une fois avant qu'aucun ne recommence : sans cela, les petits fichiers auraient été relus jusqu'à cinq fois avant la fin des gros.",
+  "verifie": "Les tests passent. Une sauvegarde d'essai (petit modèle, vrais textes) a repris avec ce programme : 9 morceaux de FineWeb2-HQ lus, sans erreur.",
+  "limites": "Le gain annoncé par les auteurs est mesuré par eux, sur leur examen, avec les 10 % entiers et pas seulement les mieux notés. Son effet sur Jaris n'est pas mesuré. Les textes traduits par une machine ne sont pas repérés par le tri."
  }
 }

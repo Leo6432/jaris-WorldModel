@@ -160,8 +160,14 @@ python -m jaris.grand --heures 12
 - **Il tient dans 8 Go** parce que son optimiseur vit dans la mémoire du PC (`jaris/deporte.py`) :
   la carte ne garde que le modèle en demi-précision. Il faut environ 15 Go de RAM libres.
 - **Ses textes arrivent d'Internet pendant l'entraînement** (`jaris/flux.py`), par morceaux de
-  quelques Mo : pages web triées (FineWeb-2, 63 %), Wikipédia (15 %), code Python sous licence
+  quelques Mo : pages web triées (63 %), Wikipédia (15 %), code Python sous licence
   permissive (10 %), conversations (10 %) et mini-Python (2 %). Il faut donc rester connecté.
+- **Ses pages web sont les mieux notées du web français** : elles viennent de `epfml/FineWeb2-HQ`,
+  le dixième de FineWeb-2 qu'un classifieur juge le plus riche en connaissances, et Jaris n'en lit
+  que les 60 % les mieux notés, retriés par `jaris/flux.py`. Ses auteurs ont montré, sur des modèles
+  d'un milliard de paramètres, le même résultat avec environ 6 fois moins de texte. Le plan ne
+  pouvant lire qu'une partie des pages, autant lire les meilleures : il y en a pour un passage
+  entier, et les premières seront relues à la fin.
 - **Ses conversations viennent de cinq jeux lus à tour de rôle**, environ 360 millions de jetons :
   `angeluriot/french_instruct`, `legmlai/openhermes-fr`, la partie WildChat de
   `openeurollm/Dolci-Instruct-SFT-translated-decontaminated`, et deux petits jeux de CATIE-AQ, dont

@@ -5,7 +5,7 @@ source est découpée en « morceaux » numérotés d'environ mille documents. O
 a besoin (quelques Mo), on le transforme en jetons, et il prend la place de textes déjà lus.
 
 Les sources, et la part de chacune dans ce que le modèle lit :
-  web             63 %  FineWeb-2 en français (licence ODC-By) : des pages web triées, qu'on retrie ici
+  web             63 %  FineWeb2-HQ en français (licence ODC-By) : le dixième des pages de FineWeb-2 le mieux noté, qu'on retrie ici
   wiki            15 %  Wikipédia en français (CC BY-SA)
   code            10 %  des fichiers Python de GitHub sous licence permissive (codeparrot/github-code-clean)
   conversations   10 %  cinq jeux de conversations en français (SETS), aux réponses écrites pour la plupart par des chatbots
@@ -32,9 +32,14 @@ from . import data, tokenizer as tok
 # mini-Python, et il allait relire 25 fois le seul fichier de conversations (64 millions de jetons).
 PARTS = {"web": .63, "wiki": .15, "code": .10, "conversations": .10, "monde": .02}
 ROOM = {"web": 16_000_000, "wiki": 8_000_000, "code": 4_000_000, "conversations": 6_000_000, "monde": 2_000_000}   # jetons gardés en mémoire
-REPOS = {"web": ("HuggingFaceFW/fineweb-2", "data/fra_Latn/train"), "wiki": ("wikimedia/wikipedia", "20231101.fr"),
+# Les pages web : jusqu'au 26 décembre 2026, tout FineWeb-2 (HuggingFaceFW/fineweb-2, data/fra_Latn/train). Depuis, FineWeb2-HQ : les 10 % de
+# ces mêmes pages qu'un classifieur juge les plus riches en connaissances. Ses auteurs (EPFL, arXiv 2502.10361) ont entraîné des modèles d'un
+# milliard de paramètres, la taille de Jaris : même note à MMLU, français compris, avec environ 6 fois moins de jetons. Mêmes colonnes, mêmes
+# groupes de 1 000 lignes ; 76 % de ses pages passent notre tri, soit environ 19 milliards de jetons (models/audit_textes.json). On n'en lit
+# que les mieux notées (QUALITY).
+REPOS = {"web": ("epfml/FineWeb2-HQ@c0c06e94fd3a44ae9e802b2b0fc533817601eb5e", "fra_Latn"), "wiki": ("wikimedia/wikipedia", "20231101.fr"),
          "code": ("codeparrot/github-code-clean", "data")}
-UNSEEN = ("HuggingFaceFW/fineweb-2", "data/fra_Latn/test")          # des pages web que l'entraînement ne lit jamais
+UNSEEN = ("HuggingFaceFW/fineweb-2", "data/fra_Latn/test")          # des pages web que l'entraînement ne lit jamais (FineWeb2-HQ ne puise que dans « train »)
 TALKS = ("angeluriot/french_instruct", "dataset.parquet")
 SKIP = {"Logic Inference OA (translated)"}                          # des exercices de logique, pas des conversations
 SLICE = 1000                                                        # conversations par morceau, dans un fichier fait d'un seul bloc
@@ -69,7 +74,9 @@ ADULT = re.compile(r"\bporn|\bxxx\b|\bsexe? (gratuit|amateur|hard)|plan[s]? cul|
                    r"|rencontre[s]? (coquine|sexe|adulte|cougar)|webcam (sexe|coquine)|(femme|mature)s? cougars?|film[s]? (x\b(?!-)|érotique)"
                    r"|casino[s]? en ligne|paris sportifs|bonus sans dépôt|machines? à sous|\bviagra\b|\bcialis\b", re.I)
 SHOP = re.compile(r"€|\bprix\b|livraison|panier|promo|acheter|commande|en stock|boutique|tarif|réduction|soldes|code promo|pas cher", re.I)
-BROKEN = re.compile(r"[ÃĂ][©¨ȘȘª§¹»¢®´\u00a0\u0080-\u009f]|â€|Ĺ“|ďż˝|\ufffd")       # accents abîmés par une mauvaise conversion
+BROKEN = re.compile(r"[ÃĂ][©¨ȘȘª§¹»¢®´\u00a0\u0080-\u009f]|â€|Ĺ“|ďż˝|\ufffd|\\u00[0-9a-f]{2}")       # accents abîmés par une mauvaise conversion, ou restés en code
+QUALITY = .18                # note de FineWeb2-HQ sous laquelle une page n'est pas lue. Il y a plus de pages que le plan n'en lira (19 milliards de
+#                              jetons pour 12) : on écarte donc les 40 % les moins bien notées. Ce ne sont pas des pages ratées, seulement les moins riches.
 LOCAL = re.compile(r"\b\d{5}\b|\b0\d([ .]?\d\d){4}\b|\bdevis\b", re.I)      # codes postaux, téléphones, « devis » : annuaires et pages d'artisans
 LEGAL = re.compile(r"conditions générales|mentions légales|politique de confidentialité|données personnelles|\bcookies\b", re.I)
 REFUSAL = re.compile(r"^(je suis désolée?|désolée?[, ]|en tant qu'(ia|intelligence|assistant|modèle)|je ne peux pas|as an ai)", re.I)
@@ -94,7 +101,7 @@ def french(text):
 
 def web(row):
     """Une page web. On ne garde que celles faites surtout de vraies phrases, en français, sans publicité ni contenu pour adultes."""
-    if row.get("language_score", 1) < .9:
+    if row.get("language_score", 1) < .9 or row.get("quality_score", 1) < QUALITY:
         return None
     lines, seen = [], set()
     for line in row["text"].split("\n"):
@@ -112,6 +119,9 @@ def web(row):
         return None                                     # contenu pour adultes, page de boutique, accents abîmés
     if LEGAL.search(text[:300]) or not french(text):
         return None                                     # conditions de vente et autres textes juridiques tout faits ; autre langue
+    head = WORDS.findall(text[:700].lower())
+    if len(head) >= 25 and sum(w in COMMON for w in head) < .12 * len(head):
+        return None                                     # une page qui commence dans une autre langue, ou par du code
     if len(LOCAL.findall(text)) >= max(3, 2 * len(text) / 1000):
         return None                                     # annuaire ou page fabriquée en série pour chaque ville
     return tok.plain(text) + "<fin>"
@@ -232,7 +242,10 @@ def tour(human=False):
 
 
 MAKE = {"web": web, "wiki": wiki, "code": code, "conversations": talk}
-COLUMNS = {"web": ["text", "language_score"], "wiki": ["title", "text"], "code": ["code", "repo_name", "path", "language", "license"]}
+COLUMNS = {"web": ["text", "language_score", "quality_score"], "wiki": ["title", "text"], "code": ["code", "repo_name", "path", "language", "license"]}
+CHECK_COLUMNS = {"web": ["text", "language_score"]}          # les pages du contrôle viennent de FineWeb-2, qui n'a pas de note de qualité
+ROUNDS = 125                 # groupes de lignes du plus gros fichier de FineWeb2-HQ. Les autres en ont de 25 à 125 : un fichier fini attend le tour suivant,
+#                              au lieu de recommencer tout de suite (sinon les petits fichiers seraient relus cinq fois avant la fin des gros)
 
 
 # ---- aller chercher un morceau
@@ -241,7 +254,7 @@ class Net:
     """Lit les fichiers des sources sur Hugging Face, un groupe de lignes à la fois, sans télécharger le fichier entier."""
 
     def __init__(self):
-        self.lists, self.talks = {}, None
+        self.lists, self.talks, self.sizes = {}, None, {}
 
     def exam(self):
         """La fonction qui reconnaît une question de l'examen dans un texte."""
@@ -251,19 +264,27 @@ class Net:
     def files(self, repo, folder):
         if (repo, folder) not in self.lists:
             from huggingface_hub import list_repo_tree
-            found = sorted(f.path for f in list_repo_tree(repo, path_in_repo=folder, repo_type="dataset") if f.path.endswith(".parquet"))
+            name, _, version = repo.partition("@")           # « dépôt@version » : une version précise, celle qu'on a vérifiée
+            found = sorted(f.path for f in list_repo_tree(name, path_in_repo=folder, repo_type="dataset", revision=version or None) if f.path.endswith(".parquet"))
             if not found:
                 raise RuntimeError(f"aucun fichier dans {repo}/{folder}")
             self.lists[repo, folder] = found
         return self.lists[repo, folder]
 
-    def rows(self, repo, path, group, columns):
-        """Les lignes du groupe `group` d'un fichier (ou du dernier groupe si group = -1), et le nombre de groupes."""
+    def rows(self, repo, path, group, columns, wrap=True):
+        """Les lignes du groupe `group` d'un fichier (ou du dernier groupe si group = -1), et le nombre de groupes.
+
+        Au-delà du dernier groupe, on reprend au début du fichier ; avec wrap=False, on ne renvoie rien.
+        """
         import pyarrow.parquet as pq
         from huggingface_hub import HfFileSystem
+        if not wrap and group >= self.sizes.get((repo, path), group + 1):
+            return [], self.sizes[repo, path]              # on sait déjà que ce fichier est fini : inutile de le rouvrir
         with HfFileSystem().open(f"datasets/{repo}/{path}", "rb") as f:
             table = pq.ParquetFile(f)
-            groups = table.metadata.num_row_groups
+            groups = self.sizes[repo, path] = table.metadata.num_row_groups
+            if not wrap and group >= groups:
+                return [], groups
             return table.read_row_group(group % groups, columns=columns).to_pylist(), groups
 
     def talk_rows(self, k):
@@ -316,10 +337,13 @@ def piece(source, k, net, human=False):
     repo, folder = UNSEEN if source == "web" and k < 0 else REPOS[source]
     files = net.files(repo, folder)
     if k < 0:                                           # web : un fichier jamais lu ; sinon le dernier groupe du dernier fichier
-        rows, _ = net.rows(repo, files[-1], 0 if source == "web" else -1, COLUMNS[source])
+        rows, _ = net.rows(repo, files[-1], 0 if source == "web" else -1, CHECK_COLUMNS.get(source, COLUMNS[source]))
     else:
         path, group = files[k % len(files)], k // len(files)
-        rows, groups = net.rows(repo, path, group, COLUMNS[source])
+        if source == "web":                             # des fichiers de tailles très différentes : un passage entier, puis le suivant
+            rows, groups = net.rows(repo, path, group % ROUNDS, COLUMNS[source], wrap=False)
+        else:
+            rows, groups = net.rows(repo, path, group, COLUMNS[source])
         if path == files[-1] and source != "web" and group % groups == groups - 1:
             return []                                   # c'est le morceau du contrôle : l'entraînement ne le lit pas
     return [t for t in map(MAKE[source], rows) if t]

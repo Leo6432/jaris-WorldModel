@@ -24,13 +24,16 @@ class FakeNet:
     def files(self, repo, folder):
         return [f"{folder}/a.parquet", f"{folder}/b.parquet"]
 
-    def rows(self, repo, path, group, columns):
+    def rows(self, repo, path, group, columns, wrap=True):
         if self.broken:
             self.broken -= 1
             raise ConnectionError("plus d'Internet")
+        if not wrap and group >= 3:                          # ce faux fichier n'a que trois groupes
+            return [], 3
         self.asked.append((repo, path, group % 3))
+        self.columns = columns
         tag = f"{path} {group % 3}"
-        if "fineweb" in repo:
+        if "fineweb" in repo.lower():
             return [dict(text=f"{tag} {i}. " + PROSE, language_score=1.) for i in range(6)], 3
         if "wikipedia" in repo:
             return [dict(title=f"Article {tag} {i}", text=PROSE + "\nNotes et références\nà couper") for i in range(6)], 3
@@ -216,6 +219,46 @@ def test_a_training_started_with_the_old_mix_resumes_with_the_new_one(words, tmp
         new.batch(100, np.random.default_rng(seed))
     drawn = {s: (p.debt - before[s]) / 32 for s, p in new.pools.items()}
     assert sum(drawn.values()) == 4000 and 40 <= drawn["monde"] <= 130 and 320 <= drawn["conversations"] <= 480      # 2 % et 10 % de ce qu'il lit
+
+
+def test_web_pages_come_from_the_best_rated_tenth(monkeypatch):
+    """Léo : « tu n'as pas fait d'analyse pour avoir la meilleure IA ». Les pages web font 63 % de ce qu'il lit : autant lire les meilleures."""
+    repo, folder = flux.REPOS["web"]
+    name, _, version = repo.partition("@")
+    assert name == "epfml/FineWeb2-HQ" and len(version) == 40 and folder == "fra_Latn"       # une version précise, celle qui a été vérifiée
+    assert flux.UNSEEN == ("HuggingFaceFW/fineweb-2", "data/fra_Latn/test")                  # le contrôle garde ses pages jamais lues
+    asked = []
+
+    def tree(repo, path_in_repo, repo_type, revision=None):
+        asked.append((repo, path_in_repo, repo_type, revision))
+        return [type("F", (), dict(path=f"{path_in_repo}/{n}"))() for n in ("b.parquet", "a.parquet", "lisez-moi.md")]
+    import huggingface_hub
+    monkeypatch.setattr(huggingface_hub, "list_repo_tree", tree)
+    net = flux.Net()
+    assert net.files(repo, folder) == ["fra_Latn/a.parquet", "fra_Latn/b.parquet"] and net.files(repo, folder) and len(asked) == 1
+    assert asked[0] == (name, "fra_Latn", "dataset", version)                                # la liste des fichiers est celle de cette version
+    net.files(*flux.UNSEEN)
+    assert asked[1] == ("HuggingFaceFW/fineweb-2", "data/fra_Latn/test", "dataset", None)
+    fake = FakeNet()
+    assert len(flux.piece("web", 5, fake)) == 6 and fake.asked[-1] == (repo, "fra_Latn/b.parquet", 2)     # fichier 5 % 2, groupe 5 // 2
+    assert "quality_score" in fake.columns
+    asked = len(fake.asked)
+    assert flux.piece("web", 7, fake) == [] and len(fake.asked) == asked                               # ce fichier est fini : il attend le passage suivant
+    assert len(flux.piece("web", 2 * flux.ROUNDS + 1, fake)) == 6 and fake.asked[-1] == (repo, "fra_Latn/b.parquet", 0)     # le passage suivant
+    assert len(flux.piece("wiki", 7, fake)) == 6                                                       # les autres sources, elles, n'ont pas changé
+    flux.piece("web", -1, fake)
+    assert fake.asked[-1][0] == flux.UNSEEN[0] and fake.columns == ["text", "language_score"]            # les pages du contrôle n'ont pas de note
+
+
+def test_only_the_best_rated_pages_are_read():
+    """Léo : « nos pages d'entraînement ne sont pas très bien triées, on doit être plus sévères ». Il y a plus de pages que le plan n'en lira."""
+    assert flux.web(dict(text=PROSE, language_score=1., quality_score=.5)) and flux.web(dict(text=PROSE, language_score=1.))      # sans note : une page du contrôle
+    assert flux.web(dict(text=PROSE, language_score=1., quality_score=flux.QUALITY)) and flux.web(dict(text=PROSE, language_score=1., quality_score=flux.QUALITY - .01)) is None
+    english = "Our municipal leaders could not manage a simple project such as the road repairs downtown, it dragged on and on for years and the job is half done. " * 6
+    assert flux.web(dict(text=english + "\n" + PROSE * 6, language_score=1., quality_score=.9)) is None             # elle commence dans une autre langue
+    assert flux.web(dict(text=PROSE * 6 + "\n" + english, language_score=1., quality_score=.9))                      # une citation en anglais plus loin ne gêne pas
+    coded = PROSE.replace("é", "\\u00e9")
+    assert coded != PROSE and flux.web(dict(text=coded, language_score=1., quality_score=.9)) is None                # ses accents sont restés en code
 
 
 def test_a_pool_replaces_its_oldest_tokens():

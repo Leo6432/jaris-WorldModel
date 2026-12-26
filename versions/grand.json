@@ -202,6 +202,16 @@
         "Une conversation n'est pas lue si elle nomme une autre IA, ou si elle contient une question de l'examen.",
         "Vérifié : une sauvegarde faite avant ce changement reprend sans erreur et lit les nouveaux textes. Pas encore vérifié : l'effet sur ses réponses, qui ne se verra qu'après plusieurs heures d'entraînement."
       ]
+    },
+    {
+      "titre": "De meilleures pages web, triées plus sévèrement",
+      "points": [
+        "Mesuré sur le modèle à 4,6 % du plan : son erreur est de 0,41 sur le mini-Python (acquis), 1,63 sur le code, 2,4 à 2,7 sur les conversations, 2,86 sur Wikipédia et 3,36 sur les pages web. C'est sur les pages web qu'il lui reste le plus à apprendre, et elles font 63 % de ce qu'il lit.",
+        "Ses pages web viennent maintenant de FineWeb2-HQ : le dixième des mêmes pages qu'un classifieur juge le plus riche en connaissances. Ses auteurs ont obtenu, sur des modèles de cette taille et en français, le même résultat avec environ 6 fois moins de texte.",
+        "Le plan ne lira que 12 des 19 milliards de jetons disponibles : il ne lit donc que les pages les mieux notées, et aucune qui commence dans une autre langue.",
+        "Trois règles plus sévères ont été essayées puis rejetées : elles écartaient de bons articles.",
+        "Vérifié : une sauvegarde d'essai reprend sans erreur et lit les nouvelles pages. Pas encore vérifié : l'effet sur sa note, surtout en « Savoir et raisonner »."
+      ]
     }
   ],
   "suite": [
