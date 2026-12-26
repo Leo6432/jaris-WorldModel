@@ -139,7 +139,27 @@ class Studio:
             run["demarre"] = True
         elif run["etat"] == "pause":                          # grand modèle : la séance est finie, pas le plan
             run["etat"] = "arrêté"
-        return run
+        return self.newer(run) or run
+
+    def newer(self, run):
+        """La sauvegarde en ligne, quand elle est plus avancée que celle de cette machine : c'est elle que la page montre.
+
+        Vu chez Léo : après 4,6 % faits sur Colab, son PC affichait toujours les 0,021 % de sa vieille copie, et il a cru
+        avoir tout perdu. Au prochain démarrage, cette sauvegarde en ligne est téléchargée ici (jaris/colab.py).
+        """
+        online = self.far["baton"] if self.relay and not self.alive("train") and run.get("etat") in ("arrêté", "aucun") else {}
+        tokens, here = int(online.get("jetons") or 0), int(run.get("jetons") or 0)
+        if tokens <= here:
+            return None
+        news = self.far["news"] or {}
+        if abs(int(news.get("jetons") or 0) - tokens) <= tokens // 100:       # l'annonce publique décrit cette sauvegarde : sa note, son erreur
+            seen = self.elsewhere(news)
+        else:
+            seen = dict(prevu_jetons=online.get("prevu_jetons") or run.get("prevu_jetons"), parametres=run.get("parametres"), examens=[], historique=[],
+                        controles=[], version="commun")
+        seen.update(etat="arrêté", jetons=tokens, avancement=online.get("avancement"), minutes=0, vitesse=None, reste=None, reprenable=True,
+                    en_ligne=dict(machine=online.get("machine"), ici=here, prevu_jetons=run.get("prevu_jetons")))
+        return seen
 
     def elsewhere(self, news):
         """Ce que l'autre machine dit d'elle dans l'annonce publique, mis sous la forme d'un suivi, pour le montrer tel quel."""
@@ -215,6 +235,8 @@ class Studio:
             return
         home = self.home()
         target = ["--reference", "toutes"] if who == "modeles" else ["--grand"] if self.grand else []
+        if self.relay and who == "jaris":                     # la dernière sauvegarde est peut-être en ligne : l'examen va d'abord la chercher
+            target += ["--depot", self.relay]
         self.stopped = False
         (home / "examen.suivi.json").unlink(missing_ok=True)
         self.launch("examen", ["-m", "jaris.official", *target, *(["--rapide"] if mode == "rapide" else []), "--suivi", str(home / "examen.suivi.json")],

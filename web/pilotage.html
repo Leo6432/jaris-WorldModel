@@ -461,8 +461,8 @@ function official(now) {
   button('offgo'); button('offrefs'); button('offstop'); $('offbar').hidden = true; show('offcrash', false);
   if (O.en_cours) {
     const left = F && ok(F.reste) ? Math.max(0, F.reste - Math.max(0, now - F.maj)) : null, who = F ? (F.qui === 'Jaris' ? 'Jaris' : F.qui) : '';
-    $('offbar').hidden = false; $('offbar').firstChild.style.width = `${100 * (F ? F.part : 0)}%`; $('offbar').setAttribute('aria-valuenow', (100 * (F ? F.part : 0)).toFixed(0));
-    $('offsay').textContent = !F ? 'L’examen démarre : le modèle se charge…'
+    $('offbar').hidden = false; const part = F && ok(F.part) ? F.part : 0; $('offbar').firstChild.style.width = `${100 * part}%`; $('offbar').setAttribute('aria-valuenow', (100 * part).toFixed(0));
+    $('offsay').textContent = !F ? 'L’examen démarre : le modèle se charge…' : F.etat === 'copie' ? 'Téléchargement de la dernière sauvegarde, gardée en ligne (environ 12 Go)…'
       : `${who}, examen ${F.mode} · test ${num(F.numero)} sur ${num(F.sur)}${F.test ? ` : ${TESTS[F.test] || F.test}` : ''} · ${left === null ? 'temps restant : calcul en cours' : left < 50 ? 'reste moins d’une minute' : `reste environ ${span(left / 60)}`}`;
     button('offstop', 'Arrêter l’examen', () => post('/api/examen/arreter'));
   } else if (O.manque.length) {
@@ -473,6 +473,7 @@ function official(now) {
     if (n && !O.manque_modeles.length) button('offrefs', n === O.modeles.length ? `Mesurer les ${n} modèles de comparaison` : `Mesurer ${n === 1 ? 'le modèle qui manque' : `les ${n} modèles qui manquent`}`, () => post('/api/examen', { mode: offMode, qui: 'modeles' }), busy);
     $('offsay').textContent = busy ? 'Arrête d’abord l’entraînement : la carte ne peut pas faire les deux.'
       : `Durée estimée : environ ${dur(O.minutes[offMode])} pour Jaris${n && !O.manque_modeles.length ? `, environ ${dur(n * O.minutes[offMode])} pour ${n === 1 ? 'le modèle' : `les ${n} modèles`}` : ''}. C’est un ordre de grandeur : le vrai temps restant s’affiche pendant l’examen.`
+        + (R.en_ligne ? ' La dernière sauvegarde, gardée en ligne, sera d’abord téléchargée (environ 12 Go).' : '')
         + (n && O.manque_modeles.length ? ' Pour mesurer les modèles de comparaison, tape d’abord : pip install transformers accelerate' : '');
     if (O.erreur) show('offcrash', true, O.erreur);
   }
@@ -528,6 +529,8 @@ function draw() {
   const params = R.parametres ? `${big(R.parametres)} de paramètres` : 'grand modèle', name = cards.length > 1 ? `${cards.length} cartes graphiques` : (cards[0]?.nom || S.pc.carte);
   $('meta').textContent = `${params} · ${name || 'pas de carte graphique utilisable'}`;
   const far = run === 'ailleurs', other = far ? (R.machine === 'Colab' ? 'Google Colab' : R.machine === 'PC' ? 'Ton PC' : 'Une autre machine') : '';
+  // La sauvegarde en ligne est plus avancée que celle de cette machine : la page montre ses chiffres à elle (elle sera téléchargée au démarrage).
+  const ahead = R.en_ligne || null, away = far || !!ahead, made = ahead ? (ahead.machine === 'Colab' ? 'Google Colab' : ahead.machine === 'PC' ? 'ton PC' : 'une autre machine') : '';
   if (pending && (Date.now() > pending.until || (pending.kind === 'start' ? S.tourne : !S.tourne))) pending = null;      // elle a pris effet, ou le délai est passé
   const stopping = !!S.tourne && run !== 'sauvegarde' && (S.arret || (pending && pending.kind === 'stop')), launching = !S.tourne && !!pending && pending.kind === 'start';
   const pill = run === 'erreur' ? ['crit', 'Erreur'] : stopping ? ['warn', 'Arrêt demandé…'] : launching ? ['', 'Démarrage…'] : far ? ['good', `${other} entraîne`] : starting ? ['', 'Démarrage…'] : run === 'sauvegarde' ? ['good', 'Sauvegarde…'] : run === 'refroidit' ? ['warn', 'Pause : la carte refroidit']
@@ -539,7 +542,8 @@ function draw() {
   $('percent').innerHTML = `${num(100 * done, done < .01 ? 3 : done < .1 ? 2 : 1, done < .01 ? 3 : done < .1 ? 2 : 1)}<small> %</small>`;
   $('planbar').firstChild.style.width = `${100 * done}%`; $('planbar').setAttribute('aria-valuenow', (100 * done).toFixed(2));
   $('plan1').innerHTML = R.prevu_jetons ? `<b>${esc(big(R.jetons || 0))}</b> de jetons lus sur ${esc(big(R.prevu_jetons))}` : 'L’entraînement n’a pas encore commencé.';
-  $('plan2').innerHTML = run === 'fini' ? `Terminé en <b>${esc(long(R.minutes))}</b> d’entraînement.`
+  $('plan2').innerHTML = ahead ? `Sa dernière sauvegarde est gardée en ligne, faite sur <b>${esc(made)}</b>. Cette machine n’a encore qu’une copie plus ancienne${ok(ahead.ici) && ahead.prevu_jetons ? ` (${esc(num(100 * ahead.ici / ahead.prevu_jetons, 3))} %)` : ''}.`
+    : run === 'fini' ? `Terminé en <b>${esc(long(R.minutes))}</b> d’entraînement.`
     : (live || far) && ok(R.reste) && R.vitesse ? `Encore <b>${esc(long(R.reste))}</b> à ce rythme · fin vers le <b>${esc(day(Date.now() + R.reste * 60000))}</b>`
     : ok(R.minutes) && R.minutes > 0 ? `Déjà <b>${esc(long(R.minutes))}</b> d’entraînement en tout.` : '';
 
@@ -590,10 +594,11 @@ function draw() {
     const began = run === 'arrêté';
     $('sestitle').textContent = began ? 'En pause' : 'Prêt à démarrer';
     $('clock').textContent = began ? 'Reprends quand tu veux' : 'Choisis une durée';
-    $('sesnote').textContent = began ? 'Il reprendra exactement là où il s’est arrêté.' : 'Tu pourras arrêter et reprendre autant de fois que tu veux.';
+    $('sesnote').textContent = ahead ? 'Au démarrage, cette machine télécharge d’abord la sauvegarde en ligne (environ 12 Go), puis continue de là.'
+      : began ? 'Il reprendra exactement là où il s’est arrêté.' : 'Tu pourras arrêter et reprendre autant de fois que tu veux.';
     pickers();
     button('main', began ? 'Reprendre l’entraînement' : 'Démarrer l’entraînement', go, !S.pc.carte && !cards.length);
-    if (began && !S.discussion) button('second', 'Discuter avec Jaris', talk);
+    if (began && !S.discussion && !ahead) button('second', 'Discuter avec Jaris', talk);      // ici, il ne parlerait qu'avec la vieille copie
   }
 
   if (stopping) {                                             // le clic est bien pris : on le dit tout de suite, sans attendre la fin du calcul en cours
@@ -616,7 +621,7 @@ function draw() {
   // l'erreur
   const hist = R.historique || [], ctl = (R.controles || []).filter(c => ok(c.erreur)), xmin = m => m >= 2880 ? `${num(m / 1440, 1)} j` : m >= 120 ? `${num(m / 60, 1)} h` : `${num(m)} min`;
   $('errlegend').hidden = hist.length < 2 || !ctl.length;
-  chart('errplot', { sig: `${hist.length}|${hist.at(-1)}|${ctl.length}`, label: 'Courbe de l’erreur pendant l’entraînement', empty: far ? 'La courbe de l’erreur se voit sur la machine qui entraîne.' : 'La courbe apparaît après quelques minutes d’entraînement.',
+  chart('errplot', { sig: `${hist.length}|${hist.at(-1)}|${ctl.length}`, label: 'Courbe de l’erreur pendant l’entraînement', empty: far ? 'La courbe de l’erreur se voit sur la machine qui entraîne.' : ahead ? 'La courbe de l’erreur reviendra quand cette machine aura repris l’entraînement.' : 'La courbe apparaît après quelques minutes d’entraînement.',
     line: { name: 'pendant l’entraînement', pts: hist }, dots: ctl.length ? { name: 'sur des textes jamais lus', pts: ctl.map(c => [c.minutes, c.erreur]) } : null,
     xfmt: xmin, xtip: m => `Après ${span(m)} d’entraînement`, yfmt: y => num(y, 2, 2) });
   table('errtable', ['Temps d’entraînement', 'Erreur'], sample(hist, 10).map(p => [span(p[0]), num(p[1], 3, 3)]));
@@ -627,7 +632,7 @@ function draw() {
   const exams = R.examens || [], E = exams.at(-1);
   $('score').innerHTML = E ? `${esc(num(E.note, 1))}<small> sur 100</small>` : '—';
   const next = ok(R.prochain_examen) ? R.prochain_examen - now : null;
-  $('examnote').textContent = far ? (E ? `Chiffres reçus ${ago(Math.max(0, now - R.maj))}` : 'Pas encore d’examen.') : E ? `Dernier examen ${ago(Math.max(0, (R.minutes - E.minutes) * 60 + (live ? stale : 0)))}` + (ok(E.secondes) ? `, fait en ${num(E.secondes)} s` : '') + (live && next !== null ? ` · prochain ${soon(next)}` : '')
+  $('examnote').textContent = ahead ? (E ? 'La note de sa dernière sauvegarde, gardée en ligne.' : 'Pas encore d’examen.') : far ? (E ? `Chiffres reçus ${ago(Math.max(0, now - R.maj))}` : 'Pas encore d’examen.') : E ? `Dernier examen ${ago(Math.max(0, (R.minutes - E.minutes) * 60 + (live ? stale : 0)))}` + (ok(E.secondes) ? `, fait en ${num(E.secondes)} s` : '') + (live && next !== null ? ` · prochain ${soon(next)}` : '')
     : live ? 'Le premier examen arrive après une minute d’entraînement.' : 'Pas encore d’examen.';
   $('levels').innerHTML = E ? LEVELS.map(k => { const v = Number((E.niveaux || {})[k]) || 0; return `<div><span>${esc(k)}</span><span class="bar thin"><i style="width:${Math.min(100, Math.max(0, v))}%"></i></span><span class="num">${esc(num(v, 1))}</span></div>`; }).join('') : '';
   $('scale').innerHTML = '<tr><th>Note sur 100</th><th>À quoi ça correspond</th></tr>' + SCALE.map(([lo, hi, range, what]) => `<tr${E && E.note >= lo && E.note < hi ? ' class="here"' : ''}><td>${esc(range)}</td><td>${esc(what)}</td></tr>`).join('');
@@ -640,7 +645,7 @@ function draw() {
   const near = S.bientot || {}, span2 = e => (e.dans < 3600 ? `dans ${e.dans / 60} min` : e.dans < 86400 ? `dans ${e.dans / 3600} h` : `dans ${e.dans / 86400} jours`);
   const f1 = y => num(y, 1), f2 = y => num(y, 2, 2), rows = (F, fmt) => F && F.pret ? F.etapes.map(e => [span2(e), fmt(e.valeur), fmt(e.bas), fmt(e.haut), proven(e, fmt)]) : [];
   outlook('notesoon', near.note, f1, 'La prévision apparaît après six examens.');
-  outlook('errsoon', near.erreur, f2, far ? 'La prévision de l’erreur se voit sur la machine qui entraîne.' : 'La prévision apparaît après quelques minutes d’entraînement.');
+  outlook('errsoon', near.erreur, f2, far ? 'La prévision de l’erreur se voit sur la machine qui entraîne.' : ahead ? 'La prévision reviendra quand cette machine aura repris l’entraînement.' : 'La prévision apparaît après quelques minutes d’entraînement.');
   table('notesoontable', ['Quand', 'Note estimée', 'Entre', 'Et', 'Fiabilité'], rows(near.note, f1));
   table('errsoontable', ['Quand', 'Erreur estimée', 'Entre', 'Et', 'Fiabilité'], rows(near.erreur, f2));
   $('notesoonsay').textContent = pace(near.note, true, 1);
@@ -651,9 +656,9 @@ function draw() {
   $('futurenote').textContent = F.pret ? `Recalculé à chaque examen, sur ses ${num(F.examens)} derniers, entre deux scénarios : il garde son rythme du moment, ou il ralentit comme tous les modèles. C’est une estimation, pas une promesse.`
     : `Pas encore d’estimation : ${F.raison || 'il faut au moins 6 examens'}.`;
   chart('examplot', { sig: `${exams.length}|${E ? E.note : ''}`, label: 'Courbe de la note à l’examen', empty: 'La courbe apparaît après deux examens.',
-    line: { name: 'note sur 100', pts: exams.map(e => [far ? 100 * e.jetons / R.prevu_jetons : e.minutes, e.note]) },     // l'autre machine ne dit pas ses minutes : on place par avancement
-    xfmt: far ? v => `${num(v, 2)} %` : xmin, xtip: far ? v => `À ${num(v, 2)} % de l’entraînement` : m => `Après ${span(m)} d’entraînement`, yfmt: y => num(y, 1) });
-  table('examtable', [far ? 'Entraînement fait' : 'Temps d’entraînement', 'Note', ...LEVELS], exams.slice(-12).map(e => [far ? `${num(100 * e.jetons / R.prevu_jetons, 2)} %` : span(e.minutes), num(e.note, 1), ...LEVELS.map(k => num(Number((e.niveaux || {})[k]) || 0, 1))]));
+    line: { name: 'note sur 100', pts: exams.map(e => [away ? 100 * e.jetons / R.prevu_jetons : e.minutes, e.note]) },     // l'autre machine ne dit pas ses minutes : on place par avancement
+    xfmt: away ? v => `${num(v, 2)} %` : xmin, xtip: away ? v => `À ${num(v, 2)} % de l’entraînement` : m => `Après ${span(m)} d’entraînement`, yfmt: y => num(y, 1) });
+  table('examtable', [away ? 'Entraînement fait' : 'Temps d’entraînement', 'Note', ...LEVELS], exams.slice(-12).map(e => [away ? `${num(100 * e.jetons / R.prevu_jetons, 2)} %` : span(e.minutes), num(e.note, 1), ...LEVELS.map(k => num(Number((e.niveaux || {})[k]) || 0, 1))]));
 
   official(now);
   if ((S.officiel || {}).en_cours && !S.tourne && !$('main').hidden) {      // la carte est prise par l'examen
@@ -682,6 +687,7 @@ function draw() {
   if ((R.reculs || []).length) facts.push(['Retours en arrière', num(R.reculs.length)]);
   if (R.repos) facts.push(['Pauses pour refroidir', span(R.repos / 60)]);
   if (far) facts.push(['Machine qui entraîne', other], ['Dernières nouvelles', ago(Math.max(0, now - R.maj))]);
+  if (ahead) facts.push(['Dernière sauvegarde', `faite sur ${made}, gardée en ligne`]);
   const online = (S.relais || {}).en_ligne;
   if (online && ok(online.avancement)) facts.push(['Sauvegarde en ligne', `${num(100 * online.avancement, 2)} %, envoyée ${ago(Math.max(0, now - online.envoi))}${online.machine ? ` par ${online.machine === 'PC' ? 'ton PC' : online.machine}` : ''}`]);
   else if (S.relais) facts.push(['Sauvegarde en ligne', 'pas encore envoyée']);

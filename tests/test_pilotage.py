@@ -310,3 +310,27 @@ def test_while_the_exam_runs_the_page_says_how_long_is_left(tmp_path, monkeypatc
     off = seen["official"]                                                           # un PC où l'examen n'est pas installé : la page dit quoi taper
     assert not off["go"] and not off["refs"] and "pip install -r tests/requirements.txt" in off["say"]
 
+
+def test_the_page_shows_the_online_save_when_it_is_ahead_of_this_pc(tmp_path, monkeypatch):
+    """Léo, après 4,6 % faits sur Colab : « pourquoi il est aussi bas, j'avais fait jusqu'à 4 pourcent ». Son PC montrait sa vieille copie."""
+    news = dict(modele="Jaris", etat="arrêté", machine="Colab", maj=time.time() - 3600, jetons=1_600_000_000, prevu_jetons=19_800_000_000, avancement=.0808, parametres=990_723_072,
+                vitesse=18_900, erreur=3.0, reste=16_000, examens=[dict(avancement=.04, note=30.5, niveaux=[50, 12, 0, 60]), dict(avancement=.08, note=39.2, niveaux=[62, 17, 0, 77])])
+    seen, desk = look(tmp_path, monkeypatch, "pause", alive=False, relay="moi/modele", news=news)       # le PC, lui, n'a qu'une copie à 1,69 milliard… de moins
+    assert seen["errors"] == [] and not seen["overflow"]
+    assert seen["percent"] == "8,54 %"                                               # ici la copie du PC (1,69 milliard) est plus avancée que celle en ligne (1,6) : rien ne change
+    assert "copie plus ancienne" not in seen["plan"] and seen["main"] == "Reprendre l’entraînement"
+
+    def older(desk, now):                                                           # cette fois, le PC n'a qu'une vieille copie : 4,2 millions de jetons
+        board = json.loads((tmp_path / "commun.suivi.json").read_text(encoding="utf-8"))
+        board.update(jetons=4_200_000, avancement=.00021, minutes=36.0)
+        (tmp_path / "commun.suivi.json").write_text(json.dumps(board), encoding="utf-8")
+    seen, desk = look(tmp_path, monkeypatch, "pause", alive=False, relay="moi/modele", news=news, official=older)
+    assert seen["errors"] == [] and not seen["overflow"] and not seen["narrow"]
+    assert seen["pill"] == "En pause" and seen["percent"] == "8,08 %" and "1,6 milliard de jetons lus" in seen["plan"]      # l'avancement réel du modèle, pas celui de la vieille copie
+    assert "Sa dernière sauvegarde est gardée en ligne, faite sur Google Colab. Cette machine n’a encore qu’une copie plus ancienne (0,021 %)." in seen["plan"]
+    assert seen["session"].endswith("Au démarrage, cette machine télécharge d’abord la sauvegarde en ligne (environ 12 Go), puis continue de là.")
+    assert seen["score"] == "39,2 sur 100" and "Français 62" in seen["levels"] and seen["charts"]["examplot"]["line"] == 2     # la note de cette sauvegarde, d'après l'annonce
+    assert seen["tiles"][0].startswith("Vitesse —") and "Dernière sauvegarde faite sur Google Colab, gardée en ligne" in seen["facts"]
+    assert seen["main"] == "Reprendre l’entraînement" and seen["official"]["say"].endswith("La dernière sauvegarde, gardée en ligne, sera d’abord téléchargée (environ 12 Go).")
+    assert desk.launched and desk.launched[-1][:4] == ["-m", "jaris.colab", "--depot", "moi/modele"]      # reprendre : le relais la télécharge, puis entraîne
+

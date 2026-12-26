@@ -304,8 +304,18 @@ def test_with_the_relay_the_pc_sends_its_save_online_and_watches_the_other_machi
     assert far["examens"] == [dict(jetons=990_000_000, note=7.5, niveaux={"Français": 10, "Compréhension": 8, "Savoir et raisonner": 7, "Code": 5})]
     state = desk.state()
     assert state["relais"]["en_ligne"]["machine"] == "Colab" and not state["tourne"] and not state["pret"]
-    news["etat"] = "pause"                                                        # elle s'est arrêtée : le PC retrouve son propre suivi, et peut reprendre
-    assert desk.run()["etat"] == "arrêté" and desk.run()["jetons"] == 5
+    news["etat"] = "pause"                                                        # elle s'est arrêtée : sa sauvegarde en ligne est plus avancée que celle du PC,
+    back = desk.run()                                                             # c'est donc elle que la page montre (Léo a cru avoir perdu ses 4,6 %)
+    assert back["etat"] == "arrêté" and back["jetons"] == 1_600_000_000 and back["avancement"] == .08 and back["reprenable"]
+    assert back["en_ligne"] == dict(machine="Colab", ici=5, prevu_jetons=10) and back["examens"] == [] and back["prevu_jetons"] == 10
+    news["jetons"] = 1_600_000_000                                                # l'annonce publique décrit cette sauvegarde : on montre aussi sa note
+    back = desk.run()
+    assert back["examens"][0]["note"] == 7.5 and back["erreur"] == 5.1 and back["vitesse"] is None and back["etat"] == "arrêté" and back["prevu_jetons"] == 19_800_000_000
+    desk.jobs["train"] = Job(None)                                                # dès que le PC s'y met (il télécharge, puis entraîne), il montre son propre suivi
+    assert "en_ligne" not in desk.run()
+    del desk.jobs["train"]
+    desk.far["baton"] = dict(jetons=5, avancement=.5, machine="PC", envoi=1)       # la sauvegarde du PC est à jour : rien à signaler
+    assert desk.run()["jetons"] == 5 and "en_ligne" not in desk.run()
     monkeypatch.setattr(studio.relais, "news", lambda: (_ for _ in ()).throw(OSError("pas d'Internet")))
     desk.hear()                                                                   # sans Internet : on garde ce qu'on savait, sans planter
     assert desk.far["news"] is news
@@ -351,6 +361,12 @@ def test_the_official_exam_is_launched_followed_and_compared(desk, monkeypatch, 
     assert name == "examen" and args == ["-m", "jaris.official", "--grand", "--rapide", "--suivi", follow] and log == studio.GRAND / "examen.log"
     desk.exam("complet", "modeles")
     assert desk.launched[-1][1] == ["-m", "jaris.official", "--reference", "toutes", "--suivi", follow]
+    desk.relay = "moi/modele"                                                      # avec le relais : l'examen va d'abord chercher la dernière sauvegarde en ligne
+    desk.exam("rapide", "jaris")
+    assert desk.launched[-1][1] == ["-m", "jaris.official", "--grand", "--depot", "moi/modele", "--rapide", "--suivi", follow]
+    desk.exam("rapide", "modeles")
+    assert "--depot" not in desk.launched[-1][1]
+    desk.relay = None
     count = len(desk.launched)
     desk.exam("moyen", "jaris")
     desk.exam("rapide", "tout le monde")

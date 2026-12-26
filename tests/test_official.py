@@ -3,6 +3,7 @@ import argparse
 import json
 import sys
 import types
+from pathlib import Path
 
 import pytest
 import torch
@@ -200,7 +201,7 @@ def test_an_exam_resumes_where_it_stopped_and_starts_again_when_the_model_has_le
     def sit(*tests, **more):
         del asked[:]
         a = argparse.Namespace(modele=str(model), grand=False, reference=None, rapide=False, tests=list(tests), limite=None, sortie=None, suivi=None, refaire=False,
-                               processus=None, processeur=True)
+                               processus=None, processeur=True, depot=None)
         vars(a).update(more)
         official.sit(a, exam)
         return list(asked)
@@ -228,4 +229,62 @@ def test_an_exam_resumes_where_it_stopped_and_starts_again_when_the_model_has_le
     assert set(read(out)["tests"]) == {"french_bench_grammar"}
     with pytest.raises(SystemExit, match="examen rapide"):
         sit("french_bench_grammar", sortie=str(quick))
+    brought = []                                                                 # avec le relais : la dernière sauvegarde est cherchée avant tout le reste
+    monkeypatch.setattr(official, "bring", lambda depot, folder, follow: brought.append((depot, folder, follow)))
+    sit("french_bench_grammar", depot="moi/modele", suivi=str(tmp_path / "suivi.json"))
+    assert brought == [("moi/modele", tmp_path, str(tmp_path / "suivi.json"))]
+
+
+def test_before_the_exam_the_latest_save_is_fetched_when_it_is_online(tmp_path, monkeypatch):
+    """Un PC qui a passé le relais à une carte prêtée n'a qu'une vieille copie : l'examen va d'abord chercher la sauvegarde en ligne."""
+    from jaris import relais
+    home, follow, said, fetched = tmp_path / "JarisModele", tmp_path / "JarisModele" / "examen.suivi.json", [], []
+
+    class Relay:
+        online, problem, broken = dict(jetons=911, avancement=.046, machine="Colab"), None, False
+
+        def __init__(self, depot, say=print):
+            assert depot == "moi/modele"
+
+        def missing(self):
+            return self.problem
+
+        def state(self):
+            if self.broken:
+                raise OSError("pas d'Internet")
+            return self.online
+
+        def fetch(self, local):
+            fetched.append(json.loads(follow.read_text(encoding="utf-8"))["etat"])       # pendant le téléchargement, le tableau de bord sait quoi dire
+            for name in relais.SAVE:
+                (Path(local) / name).write_bytes(b"x")
+            (Path(local) / "commun.suivi.json").write_text(json.dumps(dict(jetons=911)), encoding="utf-8")
+
+    monkeypatch.setattr(relais, "Relay", Relay)
+    home.mkdir()
+    assert official.bring("moi/modele", home, follow, said.append) and fetched == ["copie"] and "4.60 %" in said[-1]     # machine neuve : tout est téléchargé
+    assert official.bring("moi/modele", home, follow, said.append) is False and len(fetched) == 1                        # déjà à jour : rien à faire
+    Relay.online = dict(jetons=5)
+    assert official.bring("moi/modele", home, follow, said.append) is False and len(fetched) == 1                        # ici c'est plus avancé : jamais remplacé
+    Relay.online, Relay.problem = dict(jetons=5000), "Pas connecté à Hugging Face."
+    assert official.bring("moi/modele", home, follow, said.append) is False and len(fetched) == 1                        # pas connecté : l'examen se fait avec ce qu'il y a
+    Relay.problem, Relay.broken = None, True
+    assert official.bring("moi/modele", home, follow, said.append) is False and "OSError" in said[-1]                    # pas d'Internet : pareil, sans planter
+
+
+def test_one_model_that_fails_to_load_does_not_stop_the_others(monkeypatch, capsys):
+    seen = []
+
+    def sit(a, lm_eval, who=None):
+        seen.append(who)
+        if who == "Qwen3.5-0.8B":
+            raise OSError("ce modèle demande une version plus récente de transformers")
+    monkeypatch.setattr(official, "sit", sit)
+    with pytest.raises(SystemExit, match="Pas mesuré : Qwen3.5-0.8B"):
+        official.main(["--rapide", "--reference", "toutes"])
+    assert seen == ["LFM2-700M", "Qwen3.5-0.8B", "Qwen3-0.6B"] and "impossible de le mesurer (OSError" in capsys.readouterr().out
+    with pytest.raises(OSError):                                                 # un seul modèle demandé : son erreur se voit en entier
+        official.main(["--rapide", "--reference", "Qwen3.5-0.8B"])
+    official.main(["--rapide"])                                                  # et Jaris, comme avant
+    assert seen[-1] is None
 

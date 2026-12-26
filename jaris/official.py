@@ -504,6 +504,29 @@ def expected(log, mode, machine, big, card):
     return 60 * GUESS[("carte" if card else "processeur", mode)] if big else None
 
 
+def bring(depot, folder, follow=None, say=print):
+    """Avant l'examen : si la sauvegarde en ligne (le relais) est plus avancée que celle de cette machine, elle est téléchargée.
+
+    Sans ça, un PC qui a passé le relais à une carte prêtée ferait passer l'examen à sa vieille copie. Une sauvegarde
+    plus avancée ici n'est jamais remplacée. Sans Internet, l'examen se fait avec ce qu'il y a sur la machine.
+    """
+    from .relais import Relay, kept
+    try:
+        relay = Relay(depot, say=say)
+        online = {} if relay.missing() else relay.state() or {}
+        if int(online.get("jetons") or 0) <= kept(folder):
+            return False
+        if follow:
+            Path(follow).parent.mkdir(parents=True, exist_ok=True)
+            Path(follow).write_text(json.dumps(dict(etat="copie", qui="Jaris", maj=round(time.time())), ensure_ascii=False), encoding="utf-8")
+        say(f"Je télécharge d'abord la dernière sauvegarde, gardée en ligne ({100 * float(online.get('avancement') or 0):.2f} % de l'entraînement)…")
+        relay.fetch(folder)
+        return True
+    except Exception as e:                               # pas d'Internet, dépôt injoignable : on ne bloque pas l'examen pour ça
+        say(f"Je n'ai pas pu récupérer la sauvegarde en ligne ({type(e).__name__}) : l'examen se fait avec celle de cette machine.")
+        return False
+
+
 def sit(a, lm_eval, who=None):
     """Fait passer l'examen à Jaris, ou à un autre modèle (`who`, un nom de REFERENCES)."""
     mode, kind = "rapide" if a.rapide else "complet", "rapide" if a.rapide else "officiel"
@@ -514,6 +537,8 @@ def sit(a, lm_eval, who=None):
         out = Path(a.sortie) if a.sortie else None if a.limite else OTHERS / f"{who}.{kind}.json"
     else:
         path = Path(a.modele or (GRAND / "commun.pt" if a.grand else latest()) or sys.exit("Aucun modèle. Entraîne-le d'abord : python -m jaris.train")).absolute()
+        if a.depot:
+            bring(a.depot, path.parent, a.suivi)
         path.exists() or sys.exit(f"Je ne trouve pas le modèle {path}")
         out, about = Path(a.sortie) if a.sortie else None if a.limite else path.with_suffix(f".{kind}.json"), identity(path)
     result = json.loads(out.read_text(encoding="utf-8")) if out and out.exists() else dict(tests={})
@@ -584,6 +609,7 @@ def main(argv=None):
     ap.add_argument("--sortie", help="fichier de résultat (par défaut : à côté du modèle, en .officiel.json ou .rapide.json)")
     ap.add_argument("--suivi", help="fichier où écrire l'avancement et le temps restant (par défaut : à côté du résultat)")
     ap.add_argument("--refaire", action="store_true", help="repasser aussi les tests déjà passés")
+    ap.add_argument("--depot", help="avant l'examen, récupérer la sauvegarde gardée en ligne dans ce dépôt (le relais) si elle est plus avancée")
     ap.add_argument("--processus", type=int, help="copies du modèle qui travaillent en même temps (par défaut : ce qui tient en mémoire, 4 au plus)")
     ap.add_argument("--processeur", action="store_true", help="ne pas se servir de la carte graphique (par exemple pendant un entraînement)")
     a = ap.parse_args(argv)
@@ -593,8 +619,17 @@ def main(argv=None):
     import lm_eval.tasks                                 # noqa: F401  (pour lm_eval.tasks.TaskManager)
     if a.sortie and a.reference == "toutes":
         sys.exit("--sortie ne va qu'avec un seul modèle")
-    for who in (list(REFERENCES) if a.reference == "toutes" else [a.reference]):
-        sit(a, lm_eval, who)
+    names, failed = list(REFERENCES) if a.reference == "toutes" else [a.reference], []
+    for who in names:
+        try:
+            sit(a, lm_eval, who)
+        except Exception as e:                           # un modèle qui ne se charge pas n'empêche pas de mesurer les autres
+            if len(names) == 1:
+                raise
+            failed.append(who)
+            print(f"{who} : impossible de le mesurer ({type(e).__name__}: {e})"[:400], flush=True)
+    if failed:
+        sys.exit(f"Pas mesuré : {', '.join(failed)}. Les autres résultats sont gardés.")
 
 
 if __name__ == "__main__":

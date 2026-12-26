@@ -373,10 +373,6 @@ jamais. Chacun se mesure une seule fois, en rapide ou en complet, puis son résu
 `models/references/` : le bouton « Mesurer les modèles de comparaison » du tableau de bord, ou
 
 ```bash
-pip install transformers accelerate
-```
-
-```bash
 python -m jaris.official --rapide --reference toutes
 ```
 
@@ -385,6 +381,9 @@ python -m jaris.official --rapide --reference toutes
   Ces ordres de grandeur ne sont pas mesurés sur une carte ; après un premier examen, il se sert de sa vraie durée.
 - Un examen arrêté reprend où il s'était arrêté. Si le modèle a appris entre-temps, il recommence au début.
 - `--grand` note le grand modèle de ce PC. Arrête d'abord l'entraînement : la carte ne peut pas faire les deux.
+- Avec le relais, l'examen va d'abord chercher la sauvegarde en ligne si elle est plus avancée que celle de la
+  machine (`--depot`, ce que fait le bouton du tableau de bord). De même, le tableau de bord montre l'avancement de
+  la sauvegarde en ligne quand la machine n'en a qu'une copie plus ancienne.
 - Deux tests passent en plus, hors note : CRUXEval (deviner ce que renvoie une fonction) et MGSM (des problèmes
   de maths en français).
 - S'il y a une carte graphique, l'examen s'en sert, et le modèle répond à plusieurs questions à la fois. Il écrit
