@@ -104,6 +104,11 @@ def test_while_it_trains_everything_is_on_one_page(tmp_path, monkeypatch):
     assert seen["charts"]["errplot"] == dict(line=60, dots=3, ref=False, end="5,00")           # la courbe, les 3 contrôles, la valeur au bout
     assert seen["guide"] == 7 and seen["here"] == ["5 à 6 Des mots qui vont ensemble, pas encore de phrases"]      # son erreur sur des textes jamais lus : 5,87
     assert seen["scale"] == 7 and seen["rank"] == ["5 à 15 Il reconnaît quelques tournures du français, sans comprendre"]       # sa note : 10 sur 100
+    soon = seen["soon"]["notesoon"]                                                           # la prévision : maintenant, puis dans 10 min, 1 h, 6 h, 24 h, 7 jours
+    assert soon["dots"] == 6 and soon["band"] and soon["dashed"] and soon["labels"][0] == "10" and len(soon["labels"]) == 6
+    assert soon["tips"][0] == "Maintenant : 10" and soon["tips"][2].startswith("Dans 1 h : environ ") and "(entre " in soon["tips"][5]
+    assert seen["soontable"][0] == "Quand Note estimée Entre Et" and seen["soontable"][1].startswith("dans 10 min ") and len(seen["soontable"]) == 6
+    assert seen["soon"]["errsoon"]["empty"] == "Pas encore de prévision : il faut au moins 5 mesures." and seen["soon"]["errsoon"]["dots"] == 0      # 3 sauvegardes : on ne dit rien
     known = desk.references()                                                                 # les modèles connus qui ont passé le même examen
     assert known and known == sorted(known, key=lambda r: -r["note"]) and seen["rivalsShown"]
     assert seen["rivals"][0] == "Modèle Note Français Compréhension Savoir Code" and len(seen["rivals"]) == len(known) + 2

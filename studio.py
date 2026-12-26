@@ -31,7 +31,7 @@ from jaris import relais
 from jaris.annonce import machine
 from jaris.colab import DRIVE
 from jaris.machine import Watch
-from jaris.prevision import forecast
+from jaris.prevision import forecast, soon
 from jaris.versions import GRAND, following, latest
 
 ROOT = Path(__file__).parent
@@ -187,7 +187,7 @@ class Studio:
             run = seen["entrainement"]
             seen.update(machine=self.watch.now, mesures=list(self.watch.past), journal=tail(GRAND / "journal.log", 14),
                         tourne=self.alive("train"), prevision=forecast(run.get("examens"), run.get("prevu_jetons")), pret=self.away,
-                        relais=dict(en_ligne=self.far["baton"]) if self.relay else None, references=self.references(),
+                        relais=dict(en_ligne=self.far["baton"]) if self.relay else None, references=self.references(), bientot=soon(run),
                         arret=(GRAND / "commun.stop").exists())      # l'arrêt est demandé, pas encore fait : la page le dit tout de suite
         return seen
 

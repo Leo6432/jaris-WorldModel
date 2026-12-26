@@ -1,7 +1,7 @@
 """L'estimation de la note future (jaris/prevision.py) : une tendance prolongée, avec sa marge, ou rien du tout."""
 import math
 
-from jaris.prevision import MARGIN, forecast
+from jaris.prevision import MARGIN, ahead, forecast, soon
 
 PLAN = 19_800_000_000
 
@@ -48,3 +48,23 @@ def test_exams_at_regular_times_are_enough():
     seen = forecast(regular, PLAN)
     assert seen["pret"] and seen["examens"] == 30 and seen["par_doublement"] == 2                 # ceux lus depuis le quart du chemin
     assert abs(seen["etapes"][-1]["note"] - (2 + 2 * math.log2(PLAN / (60 * 60 * 2974)))) < .1    # la droite, prolongée jusqu'à la fin du plan
+
+
+def test_the_next_minutes_and_hours_follow_the_same_trend_at_the_current_speed():
+    """Léo : « fais un graphique de prévision : les 10 prochaines minutes, 1 h, etc. »"""
+    speed, now = 18_840, 50_000_000
+    board = dict(jetons=now, vitesse=speed,
+                 examens=[dict(jetons=t, note=2 + 3 * math.log2(t / 1e6)) for t in (6e6, 9e6, 14e6, 20e6, 30e6, 40e6, 50e6)],      # +3 points par doublement
+                 controles=[dict(jetons=t, erreur=8 - .5 * math.log2(t / 1e6)) for t in (6e6, 12e6, 24e6, 36e6, 48e6)] + [dict(jetons=1, erreur=None)])
+    seen = soon(board)
+    note, error = seen["note"], seen["erreur"]
+    assert note["pret"] and [s["quand"] for s in note["etapes"]] == ["dans 10 min", "dans 1 h", "dans 6 h", "dans 24 h", "dans 7 jours"]
+    for step in note["etapes"]:                                                   # la droite, au nombre de jetons qu'il aura lus à ce moment-là
+        assert abs(step["valeur"] - (2 + 3 * math.log2((now + speed * step["dans"]) / 1e6))) < .06 and step["bas"] <= step["valeur"] <= step["haut"]
+    assert [s["valeur"] for s in note["etapes"]] == sorted(s["valeur"] for s in note["etapes"]) and note["etapes"][0]["valeur"] - 18.9 < 1     # dans 10 min : presque pareil
+    assert error["pret"] and error["etapes"][0]["valeur"] > error["etapes"][-1]["valeur"] > 0                                                # l'erreur, elle, descend
+    assert abs(error["etapes"][1]["valeur"] - (8 - .5 * math.log2((now + speed * 3600) / 1e6))) < .01 and error["mesures"] == 5
+    assert soon(dict(board, vitesse=None))["note"] == dict(pret=False, raison="il faut qu'il soit en train d'apprendre, pour connaître sa vitesse")
+    assert soon(dict(jetons=now, vitesse=speed))["note"]["raison"] == "il faut au moins 5 mesures" and not soon({})["erreur"]["pret"]
+    flat = ahead([(t, 150.) for t in (1e6, 2e6, 4e6, 8e6, 16e6)], 16e6, 1000, 0., 100., 1.5)       # jamais hors des bornes
+    assert all(s["valeur"] == 100 and s["haut"] == 100 for s in flat["etapes"])
