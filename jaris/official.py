@@ -3,6 +3,11 @@
     pip install lm-eval langdetect immutabledict rouge_score
     python -m jaris.official                    tout l'examen, sur la dernière version
     python -m jaris.official --tests humaneval  un seul test
+    python -m jaris.official --modele CHEMIN/commun.pt --sortie models/grand.officiel.json      le grand modèle
+
+Le grand modèle pèse 4 Go : sur un processeur, il passe l'examen dans un seul processus (plusieurs copies ne
+tiendraient pas en mémoire) et il lui faut environ une journée. Les tests déjà faits restent dans le fichier de résultat :
+on peut donc le faire passer en plusieurs fois, avec --tests.
 
 Jaris doit devenir un assistant. L'examen note six capacités, sur 100 points :
 
@@ -50,10 +55,33 @@ MAIN = ["acc,none", "exact,none", "rouge1,none", "pass@1,create_test", "pass_at_
 MODEL = None
 
 
-def start(path):
+def start(path, threads=1):
     global MODEL
-    torch.set_num_threads(1)
+    torch.set_num_threads(threads)
     MODEL = load(path)[0]
+
+
+def free_memory():
+    """La mémoire libre du PC, en octets (None si on ne sait pas la lire)."""
+    try:
+        for line in open("/proc/meminfo", encoding="ascii"):
+            if line.startswith("MemAvailable:"):
+                return int(line.split()[1]) * 1024
+    except OSError:
+        pass
+    return None
+
+
+def crew(size, cores, free):
+    """Combien de processus font passer l'examen, et combien de fils chacun : (processus, fils).
+
+    Chaque processus charge sa copie du modèle, et il lui faut un peu plus de deux fois sa taille le temps de la charger.
+    Un petit modèle : un processus par cœur, jusqu'à 4. Un gros : ce qui tient en mémoire, et les cœurs restants en fils.
+    """
+    cores = max(1, cores or 1)
+    fit = 4 if free is None and size < 500e6 else 1 if free is None else int(free // (2.2 * size + 1e9))
+    workers = max(1, min(4, cores, fit))
+    return workers, max(1, cores // workers)
 
 
 def prompt(context, room):
@@ -105,9 +133,11 @@ def rolling(text):
 class JarisLM(LM):
     """Ce que lm-evaluation-harness attend d'un modèle. Le travail est réparti sur plusieurs processus."""
 
-    def __init__(self, path, workers=4):
+    def __init__(self, path, workers=None, threads=None):
         super().__init__()
-        self.pool = ProcessPoolExecutor(workers, multiprocessing.get_context("spawn"), start, (str(path),))
+        best = crew(Path(path).stat().st_size, os.cpu_count(), free_memory())
+        self.workers, self.threads = workers or best[0], threads or (best[1] if not workers else max(1, (os.cpu_count() or 1) // workers))
+        self.pool = ProcessPoolExecutor(self.workers, multiprocessing.get_context("spawn"), start, (str(path), self.threads))
 
     def generate_until(self, requests, disable_tqdm=False):
         return list(self.pool.map(answer, [(i, *r.args) for i, r in enumerate(requests)], chunksize=16))
@@ -156,6 +186,7 @@ def main():
     ap.add_argument("--tests", nargs="*", default=[t for c in EXAM for t in c["tests"]] + BONUS)
     ap.add_argument("--limite", type=int, help="essai rapide sur les premières questions (résultat non officiel)")
     ap.add_argument("--sortie", help="fichier de résultat (par défaut : à côté du modèle, en .officiel.json)")
+    ap.add_argument("--processus", type=int, help="copies du modèle qui travaillent en même temps (par défaut : ce qui tient en mémoire, 4 au plus)")
     a = ap.parse_args()
     os.environ.setdefault("HF_ALLOW_CODE_EVAL", "1")
     import lm_eval
@@ -163,7 +194,11 @@ def main():
     out = Path(a.sortie) if a.sortie else None if a.limite else path.with_suffix(".officiel.json")
     result = json.loads(out.read_text(encoding="utf-8")) if out and out.exists() else dict(tests={})
     result.update(outil=f"lm-evaluation-harness {lm_eval.__version__}", protocole=1)
-    lm = JarisLM(path)
+    lm = JarisLM(path, a.processus)
+    ck = torch.load(path, map_location="cpu", weights_only=True, mmap=True)          # sans charger les poids : seulement de quoi dire quel modèle c'est
+    result["modele"] = {k: ck[k] for k in ("taille", "jetons", "minutes") if k in ck}
+    del ck
+    print(f"{path.name} : {lm.workers} processus de {lm.threads} fil(s)", flush=True)
     for name in a.tests:
         t = time.time()
         try:
