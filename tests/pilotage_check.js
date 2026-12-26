@@ -55,7 +55,10 @@ const [url, question, pick = '24', act = ''] = process.argv.slice(2);
         crash: seen(e.querySelector('#offcrash')) ? e.querySelector('#offcrash').textContent : '', legend: seen(e.querySelector('#offlegend')), empty: tidy(e.querySelector('#duel .empty')?.textContent),
         blocks: [...e.querySelectorAll('#duel > div')].map(b => ({ title: tidy(b.querySelector('h3').textContent), rows: [...b.querySelectorAll('.levels > div')].map(r => ({ text: tidy(r.innerText), me: !!r.querySelector('.meter.me'),
           width: r.querySelector('.meter i')?.style.width || '', chance: r.querySelector('.meter b')?.style.left || '', tip: r.title })) })),
-        table: [...e.querySelectorAll('#offtable tr')].map(r => tidy([...r.cells].map(c => c.textContent).join(' | '))), note: tidy(e.querySelector('#offnote').textContent), mainOff: document.querySelector('#main').disabled };
+        table: [...e.querySelectorAll('#offtable tr')].map(r => tidy([...r.cells].map(c => c.textContent).join(' | '))), note: tidy(e.querySelector('#offnote').textContent), mainOff: document.querySelector('#main').disabled,
+        curve: { points: e.querySelector('#offplot .ln') ? e.querySelector('#offplot .ln').getAttribute('d').split('L').length : 0, end: tidy(e.querySelector('#offplot text.end')?.textContent),
+          ref: [...e.querySelectorAll('#offplot text')].map(t => tidy(t.textContent)).find(t => t.includes(' : ')) || '', empty: tidy(e.querySelector('#offplot .empty')?.textContent),
+          table: [...e.querySelectorAll('#offcurve tr')].map(r => tidy([...r.cells].map(c => c.textContent).join(' | '))) } };
     });
     out.official = await official();
     if (act) {

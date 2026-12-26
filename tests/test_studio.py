@@ -347,7 +347,7 @@ def test_the_official_exam_is_launched_followed_and_compared(desk, monkeypatch, 
     monkeypatch.setattr(desk, "launch", lambda name, args, log: desk.launched.append((name, args, log)))
     seen = desk.official()
     assert not seen["en_cours"] and seen["suivi"] is None and seen["erreur"] == ""
-    assert seen["resultats"] == dict(rapide=dict(jaris=None, references=[]), complet=dict(jaris=None, references=[]))
+    assert seen["resultats"] == dict(rapide=dict(jaris=None, references=[], courbe=[]), complet=dict(jaris=None, references=[], courbe=[]))
     assert seen["total"] == 65 and seen["questions"] == 100 and seen["modeles"] == ["LFM2-700M", "Qwen3.5-0.8B", "Qwen3-0.6B"]
     assert seen["minutes"] == dict(rapide=120, complet=720)                         # sans carte graphique : un ordre de grandeur
     desk._pc["carte"] = "NVIDIA GeForce RTX 3070"
@@ -367,6 +367,11 @@ def test_the_official_exam_is_launched_followed_and_compared(desk, monkeypatch, 
     exam_file(studio.GRAND / "commun.officiel.json", 26, mode="complet", tests=["french_bench_grammar", "french_bench_arc_challenge", "global_mmlu_fr"], jetons=5)
     part = desk.official()["resultats"]["complet"]["jaris"]                          # un examen pas fini : seulement les capacités complètes
     assert part["passes"] == 3 and part["sur"] == 15 and [c["points"] for c in part["capacites"]] == [None, None, None, 6]
+    assert desk.official()["resultats"]["rapide"]["courbe"] == [[911_114_240, 26]] and desk.official()["resultats"]["complet"]["courbe"] == []     # un examen fini : un point
+    (studio.GRAND / "commun.examens.json").write_text(json.dumps([dict(mode="rapide", jetons=400_000_000, points=14.5, sur=65), dict(mode="rapide", jetons=911_114_240, points=25, sur=65),
+                                                                  dict(mode="complet", jetons=400_000_000, points=13.9, sur=65), dict(mode="rapide", jetons=5, points=3, sur=15), "abîmé"]), encoding="utf-8")
+    seen = desk.official()["resultats"]                                            # la courbe : chaque examen terminé, dans l'ordre de l'entraînement ; l'examen affiché fait foi
+    assert seen["rapide"]["courbe"] == [[400_000_000, 14.5], [911_114_240, 26]] and seen["complet"]["courbe"] == [[400_000_000, 13.9]]
     (studio.GRAND / "commun.officiel.json").unlink()                                # rien passé sur ce PC : l'examen gardé dans le projet, s'il y en a un
     exam_file(studio.KNOWN / "grand.officiel.json", 13, mode="complet", jetons=911_114_240)
     assert desk.official()["resultats"]["complet"]["jaris"]["points"] == 13 and desk.official()["resultats"]["rapide"]["jaris"]["points"] == 26
@@ -375,8 +380,10 @@ def test_the_official_exam_is_launched_followed_and_compared(desk, monkeypatch, 
     name, args, log = desk.launched[-1]
     follow = str(studio.GRAND / "examen.suivi.json")
     assert name == "examen" and args == ["-m", "jaris.official", "--grand", "--rapide", "--suivi", follow] and log == studio.GRAND / "examen.log"
-    desk.exam("complet", "modeles")
-    assert desk.launched[-1][1] == ["-m", "jaris.official", "--reference", "toutes", "--suivi", follow]
+    desk.exam("rapide", "modeles")
+    assert desk.launched[-1][1] == ["-m", "jaris.official", "--reference", "toutes", "--rapide", "--suivi", follow]
+    desk.exam("complet", "modeles")                                                # les modèles de comparaison : seulement l'examen rapide
+    assert len(desk.launched) == 2
     desk.relay = "moi/modele"                                                      # avec le relais : l'examen va d'abord chercher la dernière sauvegarde en ligne
     desk.exam("rapide", "jaris")
     assert desk.launched[-1][1] == ["-m", "jaris.official", "--grand", "--depot", "moi/modele", "--rapide", "--suivi", follow]

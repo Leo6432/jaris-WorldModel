@@ -30,7 +30,7 @@ from pathlib import Path
 
 from jaris import relais
 from jaris.annonce import machine
-from jaris.bareme import EXAM, GUESS, OTHERS, QUICK, REFERENCES, gather
+from jaris.bareme import EXAM, GUESS, OTHERS, QUICK, REFERENCES, gather, past
 from jaris.colab import DRIVE
 from jaris.machine import Watch
 from jaris.prevision import forecast, soon
@@ -231,15 +231,23 @@ class Studio:
                     manque_modeles=[m for m in ("transformers", "accelerate") if importlib.util.find_spec(m) is None],
                     questions=QUICK, total=sum(c["poids"] for c in EXAM if c["tests"]), modeles=list(REFERENCES),
                     minutes={mode: GUESS[("carte" if self.pc()["carte"] else "processeur", mode)] for mode in ("rapide", "complet")}, resultats={})
+        whole = seen["total"]
         for mode, kind in (("rapide", "rapide"), ("complet", "officiel")):
             mine = self.marks(home / f"{name}.{kind}.json", "Jaris") or (self.marks(KNOWN / f"grand.{kind}.json", "Jaris") if self.grand else None)
             others = [self.marks(OTHERS / f"{ref}.{kind}.json", ref) for ref in REFERENCES]
-            seen["resultats"][mode] = dict(jaris=mine, references=[o for o in others if o])
+            # La courbe : la note de Jaris à chaque examen terminé, au fil de son entraînement (une ligne par sauvegarde).
+            curve = {e["jetons"]: e["points"] for e in past(home / f"{name}.examens.json")
+                     if e.get("mode") == mode and e.get("sur") == whole and isinstance(e.get("jetons"), int) and isinstance(e.get("points"), (int, float))}
+            if mine and mine["sur"] == whole and isinstance(mine["jetons"], int):
+                curve[mine["jetons"]] = mine["points"]        # l'examen affiché en fait partie, même si la liste ne l'a pas (encore)
+            seen["resultats"][mode] = dict(jaris=mine, references=[o for o in others if o], courbe=[[tokens, curve[tokens]] for tokens in sorted(curve)])
         return seen
 
     def exam(self, mode, who):
         """Lance l'examen officiel de Jaris (who = "jaris") ou des modèles de comparaison (who = "modeles"), s'il ne tourne rien d'autre."""
         if mode not in ("rapide", "complet") or who not in ("jaris", "modeles") or self.alive("train") or self.alive("examen"):
+            return
+        if who == "modeles" and mode != "rapide":              # les modèles de comparaison : seulement l'examen rapide, une seule fois
             return
         home = self.home()
         target = ["--reference", "toutes"] if who == "modeles" else ["--grand"] if self.grand else []

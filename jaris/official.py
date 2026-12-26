@@ -5,8 +5,8 @@
     python -m jaris.official --rapide           l'examen rapide : les mêmes tests, 100 questions par test tirées au sort une fois pour toutes
     python -m jaris.official --grand --rapide   … pour le grand modèle de ce PC
     python -m jaris.official --tests humaneval  un seul test
-    python -m jaris.official --rapide --reference toutes      le même examen pour trois autres modèles, pour comparer
-                                                (pip install transformers accelerate ; mesurés une seule fois)
+    python -m jaris.official --rapide --reference toutes      l'examen rapide pour trois autres modèles, pour comparer
+                                                (mesurés une seule fois, et seulement en rapide)
 
 Pendant l'examen, le programme dit le temps qu'il reste, et l'écrit dans un petit fichier que le tableau de bord relit.
 Un examen interrompu reprend où il s'était arrêté : les tests déjà passés par la même sauvegarde ne sont pas refaits.
@@ -45,7 +45,7 @@ import torch
 from lm_eval.api.model import LM
 
 from . import tokenizer as tok
-from .bareme import BONUS, CAP, COST, EXAM, GUESS, OTHERS, QUICK, REFERENCES, SIZE, gather
+from .bareme import BONUS, CAP, COST, EXAM, GUESS, OTHERS, QUICK, REFERENCES, SIZE, gather, merged, past
 from .deporte import half
 from .model import load
 from .versions import GRAND, latest
@@ -481,24 +481,18 @@ def remember(log, result, mode):
     whole = result.get("modele_seul") or {}
     if not log or whole.get("sur") != sum(c["poids"] for c in EXAM if c["tests"]):
         return                                           # il manque des tests : pas encore une note
-    try:
-        past = json.loads(log.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        past = []
-    jetons = (result.get("modele") or {}).get("jetons")
-    line = dict(date=time.strftime("%Y-%m-%d %H:%M"), mode=mode, jetons=jetons, machine=result.get("machine"),
+    line = dict(date=time.strftime("%Y-%m-%d %H:%M:%S"), mode=mode, jetons=(result.get("modele") or {}).get("jetons"), machine=result.get("machine"),
                 secondes=sum(t.get("secondes", 0) for t in result["tests"].values()), points=whole["points"], sur=whole["sur"],
                 capacites={c["nom"]: c["points"] for c in result["capacites"] if "points" in c})
-    past = [e for e in past if (e.get("mode"), e.get("jetons")) != (mode, jetons)] + [line]
-    log.write_text(json.dumps(past, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    log.write_text(json.dumps(merged(past(log), [line]), indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 def expected(log, mode, machine, big, card):
     """Combien de secondes l'examen devrait durer : ce qu'il a duré la dernière fois sur cette machine, sinon un ordre de grandeur."""
     try:
-        same = [e for e in json.loads(log.read_text(encoding="utf-8")) if e.get("mode") == mode and e.get("machine") == machine and e.get("secondes")]
+        same = [e for e in past(log) if e.get("mode") == mode and e.get("machine") == machine and e.get("secondes")]
         if same:
-            return same[-1]["secondes"]
+            return max(same, key=lambda e: str(e.get("date") or ""))["secondes"]
     except (OSError, ValueError, AttributeError, TypeError):
         pass
     return 60 * GUESS[("carte" if card else "processeur", mode)] if big else None
@@ -561,6 +555,7 @@ def sit(a, lm_eval, who=None):
     place = "cuda" if torch.cuda.is_available() and not a.processeur else "cpu"
     tests = a.tests or [t for c in EXAM for t in c["tests"]] + BONUS
     if who:
+        a.rapide or sys.exit("Les modèles de comparaison ne passent que l'examen rapide, une seule fois : ajoute --rapide.")
         path, about = None, dict(nom=who, depot=REFERENCES[who])
         out = Path(a.sortie) if a.sortie else None if a.limite else OTHERS / f"{who}.{kind}.json"
         if a.depot:
@@ -577,11 +572,17 @@ def sit(a, lm_eval, who=None):
         sys.exit(f"{out} contient déjà un examen {result.get('mode', 'complet')} : donne un autre fichier avec --sortie")
     if not who and result["tests"] and result.get("modele", about) != about:
         result = dict(tests={})                          # le modèle a appris depuis : ses anciens résultats ne sont plus les siens
-    todo = [t for t in tests if a.refaire or a.limite or not result["tests"].get(t, {}).get("principale")]
+    again = (a.refaire and not who) or a.limite          # --refaire ne vaut que pour Jaris : un modèle de comparaison ne se mesure qu'une fois
+    todo = [t for t in tests if again or not result["tests"].get(t, {}).get("principale")]
     name = who or path.name
-    if not todo:
-        print(f"{name} : examen {mode} déjà passé ({out}). Ajoute --refaire pour le repasser.", flush=True)
+    if not todo and who:
+        print(f"{name} : déjà mesuré à l'examen {mode} ({out}). Un modèle de comparaison ne se mesure qu'une fois.", flush=True)
         return result
+    if not todo and a.tests:
+        print(f"{name} : ces tests de l'examen {mode} sont déjà passés ({out}). Ajoute --refaire pour les repasser.", flush=True)
+        return result
+    if not todo:                                         # Jaris a déjà tout passé avec cette sauvegarde : il repasse l'examen en entier, quand on veut
+        result, todo = dict(tests={}), list(tests)
     result.update(outil=f"lm-evaluation-harness {lm_eval.__version__}", protocole=1, mode=mode)
     if a.rapide:
         result["questions_par_test"] = QUICK
@@ -643,13 +644,13 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--modele")
     ap.add_argument("--grand", action="store_true", help=f"le grand modèle de ce PC ({GRAND / 'commun.pt'})")
-    ap.add_argument("--reference", choices=[*REFERENCES, "toutes"], help="faire passer l'examen à un autre modèle, pour comparer (une seule fois)")
+    ap.add_argument("--reference", choices=[*REFERENCES, "toutes"], help="faire passer l'examen rapide à un autre modèle, pour comparer (une seule fois, avec --rapide)")
     ap.add_argument("--rapide", action="store_true", help=f"l'examen rapide : les mêmes tests, {QUICK} questions par test, toujours les mêmes")
     ap.add_argument("--tests", nargs="*", help="seulement ces tests")
     ap.add_argument("--limite", type=int, help="essai sur les premières questions (résultat non officiel)")
     ap.add_argument("--sortie", help="fichier de résultat (par défaut : à côté du modèle, en .officiel.json ou .rapide.json)")
     ap.add_argument("--suivi", help="fichier où écrire l'avancement et le temps restant (par défaut : à côté du résultat)")
-    ap.add_argument("--refaire", action="store_true", help="repasser aussi les tests déjà passés")
+    ap.add_argument("--refaire", action="store_true", help="repasser aussi les tests déjà passés (Jaris seulement : un autre modèle ne se mesure qu'une fois)")
     ap.add_argument("--depot", help="avant l'examen, récupérer la sauvegarde gardée en ligne dans ce dépôt (le relais) si elle est plus avancée")
     ap.add_argument("--processus", type=int, help="copies du modèle qui travaillent en même temps (par défaut : ce qui tient en mémoire, 4 au plus)")
     ap.add_argument("--processeur", action="store_true", help="ne pas se servir de la carte graphique (par exemple pendant un entraînement)")

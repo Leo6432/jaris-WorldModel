@@ -341,3 +341,55 @@ def test_the_result_is_kept_online_and_read_back_without_ever_blocking_the_exam(
     count = len(kept)
     assert official.publish("moi/modele", out, log, None, said.append) is False and official.collect("moi/modele", tmp_path, said.append) == [] and len(kept) == count
 
+
+def test_jaris_retakes_the_exam_whenever_asked_but_another_model_is_measured_only_once(tmp_path, monkeypatch, capsys):
+    """Léo : « les 3 modèles, on peut juste faire une seule fois rapide et complet et plus jamais, mais Jaris tout le temps quand on veut »."""
+    model, asked = tmp_path / "commun.pt", []
+    model.write_bytes(b"x")
+    every = [t for c in official.EXAM for t in c["tests"]] + official.BONUS
+
+    class Exam:
+        __version__ = "0.4.13"
+        tasks = types.SimpleNamespace(TaskManager=lambda: None)
+
+        def simple_evaluate(self, model, tasks, **more):
+            asked.append(tasks[0])
+            return dict(samples={tasks[0]: [dict(doc_id=0, arguments=[("question", " a"), ("question", " b")], resps=[["a"]])]},
+                        results={tasks[0]: {"acc,none": .5}}, configs={tasks[0]: dict(output_type="multiple_choice")})
+
+    class Model:
+        model = types.SimpleNamespace(parameters=lambda: [types.SimpleNamespace(numel=lambda: 700)])
+
+        def __init__(self, *a, **k): pass
+        where, close = (lambda self: "sur le processeur"), (lambda self: None)
+
+    monkeypatch.setattr(official, "JarisLM", Model)
+    monkeypatch.setattr(official, "other", lambda who, place: Model())
+    monkeypatch.setattr(official, "identity", lambda path: dict(taille="milliard", jetons=5))
+    monkeypatch.setattr(official, "parts", lambda test, manager: {test: 500})
+    monkeypatch.setattr(official, "OTHERS", tmp_path / "references")
+
+    def sit(who=None, **more):
+        del asked[:]
+        a = argparse.Namespace(modele=str(model), grand=False, reference=who, rapide=True, tests=None, limite=None, sortie=None, suivi=str(tmp_path / "suivi.json"), refaire=False,
+                               processus=None, processeur=True, depot=None)
+        vars(a).update(more)
+        official.sit(a, Exam(), who)
+        return list(asked)
+
+    read = lambda name: json.loads((tmp_path / name).read_text(encoding="utf-8"))
+    assert sit() == every and read("commun.rapide.json")["modele_seul"]["sur"] == 65
+    assert len(read("commun.examens.json")) == 1 and read("commun.examens.json")[0]["points"] == 32.5
+    assert sit() == every                                                        # la même sauvegarde, une deuxième fois : il repasse tout l'examen
+    assert len(read("commun.examens.json")) == 1                                 # … et sa courbe garde un seul point pour cette sauvegarde
+    assert sit("LFM2-700M") == every and read("references/LFM2-700M.rapide.json")["modele"] == dict(nom="LFM2-700M", depot="LiquidAI/LFM2-700M", parametres=700)
+    capsys.readouterr()
+    assert sit("LFM2-700M") == [] and "ne se mesure qu'une fois" in capsys.readouterr().out      # un modèle de comparaison : mesuré une fois, plus jamais
+    assert sit("LFM2-700M", refaire=True) == []                                   # même en le demandant
+    with pytest.raises(SystemExit, match="que l'examen rapide"):                 # et jamais l'examen complet : pour eux, seulement le rapide
+        sit("LFM2-700M", rapide=False)
+    assert asked == [] and sit("Qwen3-0.6B") == every                            # chaque modèle a son propre compte
+    assert official.merged([dict(mode="rapide", jetons=9, points=2, date="2026-12-27"), dict(mode="complet", jetons=5, points=1, date="2026-12-26")],
+                           [dict(mode="rapide", jetons=9, points=3, date="2026-12-28"), dict(mode="rapide", jetons=5, points=4, date="2026-12-20")]) == [
+        dict(mode="complet", jetons=5, points=1, date="2026-12-26"), dict(mode="rapide", jetons=5, points=4, date="2026-12-20"), dict(mode="rapide", jetons=9, points=3, date="2026-12-28")]
+

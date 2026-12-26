@@ -236,6 +236,9 @@ pre{margin:0;font:12.5px/1.5 ui-monospace,Consolas,Menlo,monospace;white-space:p
     <div class="legend" id="offlegend" hidden><span><i class="key block"></i>Jaris</span><span><i class="key block other"></i>modèles de comparaison</span><span><i class="key tick"></i>niveau du hasard</span></div>
     <div class="duel" id="duel"></div>
     <details id="offtable" hidden><summary>Voir les valeurs, test par test</summary><div></div></details>
+    <h3>La note de Jaris à cet examen, au fil de son entraînement</h3>
+    <div class="plot" id="offplot"></div>
+    <details id="offcurve" hidden><summary>Voir les valeurs</summary><div></div></details>
     <p class="sub" id="offnote"></p>
   </section>
 
@@ -403,7 +406,8 @@ function spark(values) {
 }
 function table(id, head, rows) {
   const box = $(id); box.hidden = !rows.length;
-  if (!rows.length || box.dataset.sig === JSON.stringify(rows)) return;
+  if (!rows.length) { if (box.dataset.sig) { box.dataset.sig = ''; box.querySelector('div').replaceChildren(); } return; }      // plus rien à montrer : l'ancien tableau ne reste pas
+  if (box.dataset.sig === JSON.stringify(rows)) return;
   box.dataset.sig = JSON.stringify(rows);
   const t = document.createElement('table'), line = (cells, tag) => { const tr = document.createElement('tr'); for (const c of cells) { const e = document.createElement(tag); e.textContent = c; tr.append(e); } t.append(tr); };
   line(head, 'th'); rows.forEach(r => line(r, 'td'));
@@ -449,8 +453,9 @@ function official(now) {
   const O = S.officiel, R = S.entrainement;
   $('official').hidden = !O;
   if (!O) return;
-  const res = O.resultats[offMode] || {}, mine = res.jaris, others = (res.references || []).slice().sort((a, b) => (b.points || 0) - (a.points || 0));
-  const missing = O.modeles.filter(n => !others.some(o => o.nom === n && o.passes >= o.prevus)), F = O.suivi, word = offMode === 'rapide' ? 'rapide' : 'complet';
+  // Les modèles de comparaison ne passent que l'examen rapide, une seule fois : en « complet », ce sont leurs notes de l'examen rapide qu'on montre.
+  const res = O.resultats[offMode] || {}, mine = res.jaris, quick = offMode === 'rapide', others = ((O.resultats.rapide || {}).references || []).slice().sort((a, b) => (b.points || 0) - (a.points || 0));
+  const missing = O.modeles.filter(n => !others.some(o => o.nom === n && o.passes >= o.prevus)), F = O.suivi, word = quick ? 'rapide' : 'complet';
   const dur = m => m >= 90 ? `${num(m / 60)} ${plural(m / 60, 'heure')}` : `${num(m)} minutes`;
   $('offintro').textContent = `Les vrais tests de lm-evaluation-harness : ${mine ? mine.prevus : 18} tests, ${O.total} points pour le modèle seul. Rapide : ${O.questions} questions par test, toujours les mêmes. Complet : toutes les questions.`;
   const box = $('offmode');
@@ -468,9 +473,10 @@ function official(now) {
   } else if (O.manque.length) {
     $('offsay').textContent = 'L’examen n’est pas encore installé sur cette machine. Dans la fenêtre noire, tape : pip install -r tests/requirements.txt  puis relance le tableau de bord.';
   } else {
-    const busy = !!S.tourne, n = missing.length;
-    button('offgo', `Lancer l’examen ${word} de Jaris`, () => post('/api/examen', { mode: offMode, qui: 'jaris' }), busy);
-    if (n && !O.manque_modeles.length) button('offrefs', n === O.modeles.length ? `Mesurer les ${n} modèles de comparaison` : `Mesurer ${n === 1 ? 'le modèle qui manque' : `les ${n} modèles qui manquent`}`, () => post('/api/examen', { mode: offMode, qui: 'modeles' }), busy);
+    const busy = !!S.tourne, n = quick ? missing.length : 0, same = mine && ok(mine.jetons) && ok(R.jetons) && mine.jetons >= R.jetons * .999;      // déjà passé avec cette sauvegarde ?
+    const verb = !same ? 'Lancer' : mine.passes < mine.prevus ? 'Continuer' : 'Repasser';                    // Jaris peut le repasser quand on veut
+    button('offgo', `${verb} l’examen ${word} de Jaris`, () => post('/api/examen', { mode: offMode, qui: 'jaris' }), busy);
+    if (n && !O.manque_modeles.length) button('offrefs', n === O.modeles.length ? `Mesurer les ${n} modèles de comparaison` : `Mesurer ${n === 1 ? 'le modèle qui manque' : `les ${n} modèles qui manquent`}`, () => post('/api/examen', { mode: 'rapide', qui: 'modeles' }), busy);
     $('offsay').textContent = busy ? 'Arrête d’abord l’entraînement : la carte ne peut pas faire les deux.'
       : `Durée estimée : environ ${dur(O.minutes[offMode])} pour Jaris${n && !O.manque_modeles.length ? `, environ ${dur(n * O.minutes[offMode])} pour ${n === 1 ? 'le modèle' : `les ${n} modèles`}` : ''}. C’est un ordre de grandeur : le vrai temps restant s’affiche pendant l’examen.`
         + (R.en_ligne ? ' La dernière sauvegarde, gardée en ligne, sera d’abord téléchargée (environ 12 Go).' : '')
@@ -480,24 +486,35 @@ function official(now) {
 
   // le graphique : une barre par modèle, pour la note totale puis pour chaque capacité
   const rows = [mine && { ...mine, moi: true }, ...others].filter(Boolean), sig = JSON.stringify([offMode, rows, R.prevu_jetons]);
+  const only = t => quick || !!(mine && mine.tests[t]);       // examen complet : le tableau test par test ne mélange pas les deux examens
   $('offlegend').hidden = !rows.length;
   if ($('duel').dataset.sig !== sig) {
     $('duel').dataset.sig = sig;
     const caps = (rows.find(r => r.capacites.length) || { capacites: [] }).capacites;
     const blocks = [{ nom: 'Note du modèle seul', poids: O.total, of: r => r.sur === O.total ? r : null }, ...caps.map(c => ({ nom: c.nom, poids: c.poids, of: r => r.capacites.find(x => x.nom === c.nom && ok(x.points)) }))];
     const line = (r, b) => {
-      const got = b.of(r), v = got ? got.points : null, chance = got && ok(got.hasard) ? got.hasard : null, at = r.moi && ok(r.jetons) && R.prevu_jetons ? `entraîné à ${num(100 * r.jetons / R.prevu_jetons, 1)} %` : '';
+      const got = b.of(r), v = got ? got.points : null, chance = got && ok(got.hasard) ? got.hasard : null;
+      const at = r.moi ? (ok(r.jetons) && R.prevu_jetons ? `entraîné à ${num(100 * r.jetons / R.prevu_jetons, 1)} %` : '') : quick ? '' : 'à l’examen rapide';
       const tip = v === null ? `${r.nom} : il manque des tests pour cette note` : `${r.nom} : ${num(v, 1)} sur ${b.poids}${chance !== null ? ` (en répondant au hasard : ${num(chance, 1)})` : ''}`;
       return `<div title="${esc(tip)}"><span>${esc(r.nom)}${at ? `<small>${esc(at)}</small>` : ''}</span><span class="meter${r.moi ? ' me' : ''}">${v === null ? '' : `<i style="width:${Math.min(100, Math.max(0, 100 * v / b.poids))}%"></i>`}${chance !== null ? `<b style="left:${Math.min(100, 100 * chance / b.poids)}%"></b>` : ''}</span><span class="num">${esc(v === null ? '—' : num(v, 1))}</span></div>`;
     };
     $('duel').innerHTML = rows.length ? blocks.map(b => `<div><h3>${esc(b.nom)} <small>· sur ${b.poids}</small></h3><div class="levels">${rows.map(r => line(r, b)).join('')}</div></div>`).join('')
       : `<p class="empty">Pas encore d’examen ${word}.</p>`;
+    if (rows.length && !mine) $('duel').insertAdjacentHTML('afterbegin', `<p class="empty" style="grid-column:1/-1;padding:6px 0;text-align:left">Jaris n’a pas encore passé l’examen ${word}.</p>`);
   }
-  const names = Object.keys(TESTS).filter(t => rows.some(r => r.tests[t])), chanceOf = t => (rows.find(r => r.tests[t]) || { tests: {} }).tests[t];
-  table('offtable', ['Test', ...rows.map(r => r.nom), 'Au hasard'], names.map(t => [TESTS[t], ...rows.map(r => r.tests[t] && ok(r.tests[t].note) ? `${num(100 * r.tests[t].note, 1)} %` : '—'), ok(chanceOf(t).hasard) ? `${num(100 * chanceOf(t).hasard)} %` : '—']));
+  // la courbe : la note de Jaris à chaque examen terminé, et en pointillés le meilleur des modèles de comparaison
+  const curve = (res.courbe || []).map(([tokens, points]) => [R.prevu_jetons ? 100 * tokens / R.prevu_jetons : tokens, points]), best = others.find(o => o.sur === O.total);
+  chart('offplot', { sig: `${offMode}|${JSON.stringify(curve)}|${best ? best.nom + best.points : ''}`, label: `Courbe de la note de Jaris à l’examen ${word}`,
+    empty: curve.length ? 'Un seul examen pour l’instant : la courbe se dessinera au prochain, quand il aura appris davantage.' : `Pas encore d’examen ${word} terminé.`,
+    line: { name: `note sur ${O.total}`, pts: curve }, ref: best ? { y: best.points, label: `${best.nom}${quick ? '' : ', à l’examen rapide'} : ${num(best.points, 1)}` } : null,
+    xfmt: v => `${num(v, 1)} %`, xtip: v => `À ${num(v, 2)} % de l’entraînement`, yfmt: y => num(y, 1) });
+  table('offcurve', ['Entraînement fait', `Note sur ${O.total}`], curve.map(p => [`${num(p[0], 2)} %`, num(p[1], 1)]));
+  const shown = quick ? rows : rows.filter(r => r.moi), names = Object.keys(TESTS).filter(t => only(t) && shown.some(r => r.tests[t])), chanceOf = t => (shown.find(r => r.tests[t]) || { tests: {} }).tests[t];
+  table('offtable', ['Test', ...shown.map(r => r.nom), 'Au hasard'], names.map(t => [TESTS[t], ...shown.map(r => r.tests[t] && ok(r.tests[t].note) ? `${num(100 * r.tests[t].note, 1)} %` : '—'), ok(chanceOf(t).hasard) ? `${num(100 * chanceOf(t).hasard)} %` : '—']));
   const notes = [];
   if (mine && mine.passes < mine.prevus) notes.push(`Jaris a passé ${num(mine.passes)} tests sur ${num(mine.prevus)} : sa note totale s’affichera quand ils seront tous passés. L’examen reprend où il s’était arrêté.`);
-  if (rows.length) notes.push(missing.length ? `Pas encore ${missing.length === 1 ? 'mesuré' : 'mesurés'} : ${missing.join(', ')}. Chaque modèle se mesure une seule fois, puis son résultat est gardé.` : `Les ${O.modeles.length} modèles de comparaison sont mesurés une fois pour toutes, dans les mêmes conditions que Jaris.`);
+  if (!quick) notes.push('Les modèles de comparaison ne passent que l’examen rapide, une seule fois : ce sont ces notes-là qui sont montrées ici.');
+  else if (rows.length) notes.push(missing.length ? `Pas encore ${missing.length === 1 ? 'mesuré' : 'mesurés'} : ${missing.join(', ')}. Chaque modèle se mesure une seule fois, en examen rapide, puis son résultat est gardé.` : `Les ${O.modeles.length} modèles de comparaison sont mesurés, une fois pour toutes, dans les mêmes conditions que Jaris. Jaris, lui, peut repasser l’examen quand tu veux.`);
   $('offnote').textContent = notes.join(' ');
 }
 

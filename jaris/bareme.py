@@ -55,6 +55,23 @@ def passed(path):
         return None
 
 
+def past(path):
+    """La liste des examens passés gardée dans ce fichier ([] s'il est absent ou illisible)."""
+    try:
+        seen = json.loads(Path(path).read_text(encoding="utf-8"))
+        return [e for e in seen if isinstance(e, dict)] if isinstance(seen, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def merged(here, there):
+    """Deux listes d'examens passés réunies : une ligne par sauvegarde et par sorte d'examen (la plus récente), dans l'ordre de l'entraînement."""
+    kept = {}
+    for e in sorted(list(there) + list(here), key=lambda e: str(e.get("date") or "")):
+        kept[(e.get("mode"), e.get("jetons"))] = e
+    return sorted(kept.values(), key=lambda e: (e.get("jetons") or 0, str(e.get("mode"))))
+
+
 def gather(relay, home, others=None):
     """Recopie sur cette machine les résultats d'examen gardés en ligne (relay.exams), quand ils sont plus avancés que ceux d'ici.
 
@@ -66,6 +83,13 @@ def gather(relay, home, others=None):
     cache = home / "en_ligne"
     for name in relay.exams(cache):
         target = others / name[len("references/"):] if name.startswith("references/") else home / name
+        if name.endswith(".examens.json"):                # la liste des examens passés : on réunit celles des deux machines
+            both = merged(past(target), past(cache / name))
+            if both != past(target):
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(json.dumps(both, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+                taken.append(name)
+            continue
         new, old = passed(cache / name), passed(target)
         if new is not None and (old is None or new > old):
             target.parent.mkdir(parents=True, exist_ok=True)

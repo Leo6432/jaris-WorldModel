@@ -369,7 +369,7 @@ sur un graphique. L'entraînement doit être arrêté : la carte ne peut pas fai
 
 **Trois autres modèles pour comparer** : LFM2-700M, Qwen3.5-0.8B et Qwen3-0.6B passent le même examen, dans les
 mêmes conditions que Jaris (la question posée comme un message, 256 jetons au plus par réponse). Jaris ne s'en sert
-jamais. Chacun se mesure une seule fois, en rapide ou en complet, puis son résultat est gardé dans
+jamais. Chacun se mesure une seule fois, et seulement à l'examen rapide, puis son résultat est gardé dans
 `models/references/` : le bouton « Mesurer les modèles de comparaison » du tableau de bord, ou
 
 ```bash
@@ -380,6 +380,11 @@ python -m jaris.official --rapide --reference toutes
   10 minutes en rapide et 1 heure en complet sur une carte graphique, 2 heures et une demi-journée sans carte.
   Ces ordres de grandeur ne sont pas mesurés sur une carte ; après un premier examen, il se sert de sa vraie durée.
 - Un examen arrêté reprend où il s'était arrêté. Si le modèle a appris entre-temps, il recommence au début.
+- Jaris peut repasser l'examen, rapide ou complet, quand on veut, même avec la même sauvegarde. Un modèle de
+  comparaison, lui, ne passe que l'examen rapide, une seule fois : ensuite son bouton disparaît, et `--refaire`
+  ne le concerne pas. À l'examen complet de Jaris, le graphique montre leurs notes de l'examen rapide.
+- Chaque examen terminé de Jaris ajoute un point à une courbe du tableau de bord : sa note au fil de son
+  entraînement, avec en pointillés le meilleur des modèles de comparaison.
 - `--grand` note le grand modèle de ce PC. Arrête d'abord l'entraînement : la carte ne peut pas faire les deux.
 - Avec le relais, les résultats de l'examen sont gardés en ligne, à côté de la sauvegarde (dossier `examens` du dépôt
   privé) : passés sur une carte prêtée, ils se retrouvent sur le PC, et un modèle déjà mesuré ne l'est pas deux fois.

@@ -253,6 +253,8 @@ def test_the_official_exam_compares_jaris_with_the_other_models(tmp_path, monkey
         exam_file(tmp_path / "commun.rapide.json", 26, jetons=1_690_000_000, taille="milliard")
         exam_file(tmp_path / "references" / "LFM2-700M.rapide.json", 39, nom="LFM2-700M", parametres=742_489_344)
         exam_file(tmp_path / "references" / "Qwen3.5-0.8B.rapide.json", 32.5, nom="Qwen3.5-0.8B", parametres=800_000_000)
+        (tmp_path / "commun.examens.json").write_text(json.dumps([dict(mode="rapide", jetons=396_000_000, points=14.5, sur=65), dict(mode="rapide", jetons=990_000_000, points=20.2, sur=65),
+                                                                  dict(mode="complet", jetons=396_000_000, points=13.1, sur=65)]), encoding="utf-8")
     seen, desk = look(tmp_path, monkeypatch, "pause", alive=False, official=results, act="go")
     off = seen["official"]
     assert seen["errors"] == [] and not seen["overflow"] and not seen["narrow"] and off["shown"]
@@ -266,16 +268,21 @@ def test_the_official_exam_compares_jaris_with_the_other_models(tmp_path, monkey
     assert [r["text"].split()[-1] for r in french["rows"]] == ["6", "9", "7,5"] and [r["text"].split()[-1] for r in code["rows"]] == ["8", "12", "10"]
     assert total["rows"][1]["tip"] == "LFM2-700M : 39 sur 65 (en répondant au hasard : 6,5)"
     assert off["table"][0] == "Test | Jaris | LFM2-700M | Qwen3.5-0.8B | Au hasard" and len(off["table"]) == 19 and off["table"][1] == "Grammaire | 40 % | 60 % | 50 % | 25 %"
-    assert off["go"] == dict(text="Lancer l’examen rapide de Jaris", off=False) and off["refs"] == dict(text="Mesurer le modèle qui manque", off=False)
+    assert off["go"] == dict(text="Repasser l’examen rapide de Jaris", off=False) and off["refs"] == dict(text="Mesurer le modèle qui manque", off=False)      # déjà passé avec cette sauvegarde : Jaris peut le repasser
+    assert off["curve"]["points"] == 3 and off["curve"]["end"] == "26" and off["curve"]["ref"] == "LFM2-700M : 39"       # sa note au fil de l'entraînement, face au meilleur des autres
+    assert off["curve"]["table"] == ["Entraînement fait | Note sur 65", "2 % | 14,5", "5 % | 20,2", "8,54 % | 26"]
     assert off["say"].startswith("Durée estimée : environ 10 minutes pour Jaris, environ 10 minutes pour le modèle.")
-    assert off["note"] == "Pas encore mesuré : Qwen3-0.6B. Chaque modèle se mesure une seule fois, puis son résultat est gardé."
+    assert off["note"] == "Pas encore mesuré : Qwen3-0.6B. Chaque modèle se mesure une seule fois, en examen rapide, puis son résultat est gardé."
     assert ["-m", "jaris.official", "--grand", "--rapide", "--suivi", str(tmp_path / "examen.suivi.json")] in desk.launched      # le clic lance l'examen de Jaris
 
     seen, desk = look(tmp_path, monkeypatch, "pause", alive=False, official=results, act="complet")
-    after = seen["officialAfter"]                                                    # l'examen complet : personne ne l'a encore passé
-    assert after["modes"] == ["Examen rapide", "Examen complet *"] and after["empty"] == "Pas encore d’examen complet." and not after["blocks"] and not after["legend"]
-    assert after["go"]["text"] == "Lancer l’examen complet de Jaris" and after["refs"]["text"] == "Mesurer les 3 modèles de comparaison"
-    assert after["say"].startswith("Durée estimée : environ 60 minutes pour Jaris, environ 3 heures pour les 3 modèles.")
+    after = seen["officialAfter"]                                                    # l'examen complet : pour Jaris seulement, quand on veut
+    assert after["modes"] == ["Examen rapide", "Examen complet *"] and after["empty"] == "Jaris n’a pas encore passé l’examen complet."
+    assert after["go"]["text"] == "Lancer l’examen complet de Jaris" and after["refs"] is None       # les 3 modèles ne passent que le rapide : pas de bouton ici
+    assert [r["text"] for r in after["blocks"][0]["rows"]] == ["LFM2-700M à l’examen rapide 39", "Qwen3.5-0.8B à l’examen rapide 32,5"]      # … et ce sont leurs notes du rapide qu'on montre
+    assert after["note"] == "Les modèles de comparaison ne passent que l’examen rapide, une seule fois : ce sont ces notes-là qui sont montrées ici." and not after["table"]
+    assert after["curve"]["points"] == 0 and after["curve"]["empty"] == "Un seul examen pour l’instant : la courbe se dessinera au prochain, quand il aura appris davantage."
+    assert after["say"].startswith("Durée estimée : environ 60 minutes pour Jaris. C’est un ordre de grandeur")
 
     seen, desk = look(tmp_path, monkeypatch, "en cours", official=results)                 # pendant l'entraînement : la carte est prise, les boutons sont éteints
     off = seen["official"]
@@ -300,7 +307,8 @@ def test_while_the_exam_runs_the_page_says_how_long_is_left(tmp_path, monkeypatc
     assert off["note"].startswith("Jaris a passé 3 tests sur 18 : sa note totale s’affichera quand ils seront tous passés.")
     assert desk.stopped and desk.jobs["examen"].returncode == -15                   # le bouton arrête l'examen
     after = seen["officialAfter"]
-    assert not after["bar"] and after["go"]["text"] == "Lancer l’examen rapide de Jaris" and not after["crash"]
+    assert not after["bar"] and after["go"]["text"] == "Continuer l’examen rapide de Jaris" and not after["crash"]      # pas fini : il reprendra où il s'est arrêté
+    assert after["curve"]["empty"] == "Pas encore d’examen rapide terminé."
 
     def missing(desk, now):
         real = studio.importlib.util.find_spec
