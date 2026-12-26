@@ -320,6 +320,22 @@ def test_with_the_relay_the_pc_sends_its_save_online_and_watches_the_other_machi
     desk.hear()                                                                   # sans Internet : on garde ce qu'on savait, sans planter
     assert desk.far["news"] is news
 
+    gathered = []                                                                 # les examens officiels passés sur l'autre machine sont relus de temps en temps
+    monkeypatch.setattr(studio.relais, "news", lambda: news)
+    monkeypatch.setattr(studio, "gather", lambda relay, home, others: gathered.append((home, others)))
+    quiet = type("R", (), dict(state=lambda self: {}))()
+    desk.gathered = 0
+    desk.hear(relay=quiet)
+    desk.hear(relay=quiet)                                                        # pas à chaque coup d'oreille : toutes les 5 minutes
+    assert gathered == [(studio.GRAND, studio.OTHERS)]
+    desk.gathered = 0
+    desk.jobs["examen"] = Job(None)                                               # jamais pendant un examen ici : il écrit ces fichiers
+    desk.hear(relay=quiet)
+    assert len(gathered) == 1
+    desk.jobs["examen"] = Job(0)
+    monkeypatch.setattr(studio, "gather", lambda *a: (_ for _ in ()).throw(OSError("pas d'Internet")))
+    desk.hear(relay=quiet)                                                        # et une panne ne casse rien
+
 
 def test_the_official_exam_is_launched_followed_and_compared(desk, monkeypatch, tmp_path):
     """L'examen officiel dans le tableau de bord : rapide ou complet, pour Jaris ou pour les modèles de comparaison (une seule fois chacun)."""
@@ -364,8 +380,8 @@ def test_the_official_exam_is_launched_followed_and_compared(desk, monkeypatch, 
     desk.relay = "moi/modele"                                                      # avec le relais : l'examen va d'abord chercher la dernière sauvegarde en ligne
     desk.exam("rapide", "jaris")
     assert desk.launched[-1][1] == ["-m", "jaris.official", "--grand", "--depot", "moi/modele", "--rapide", "--suivi", follow]
-    desk.exam("rapide", "modeles")
-    assert "--depot" not in desk.launched[-1][1]
+    desk.exam("rapide", "modeles")                                                 # … et les modèles déjà mesurés sur une autre machine ne le sont pas deux fois
+    assert desk.launched[-1][1] == ["-m", "jaris.official", "--reference", "toutes", "--depot", "moi/modele", "--rapide", "--suivi", follow]
     desk.relay = None
     count = len(desk.launched)
     desk.exam("moyen", "jaris")
@@ -412,4 +428,3 @@ def test_the_official_exam_is_launched_followed_and_compared(desk, monkeypatch, 
         assert c.getresponse().status == 400
     finally:
         server.shutdown()
-

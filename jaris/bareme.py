@@ -3,6 +3,11 @@
 Rien ici ne fait passer l'examen (c'est jaris/official.py, qui a besoin de lm-evaluation-harness) : ce fichier ne dépend
 de rien, pour que le tableau de bord (studio.py) puisse le lire sur un PC où l'examen n'est pas encore installé.
 """
+import json
+import os
+import shutil
+from pathlib import Path
+
 from .versions import MODELS
 
 QUICK = 100                                       # questions par test dans l'examen rapide
@@ -34,3 +39,38 @@ SIZE = dict(french_bench_boolqa=178, french_bench_fquadv2=800, french_bench_fqua
 COST = dict(french_bench_grammar=.5, french_bench_vocab=.5, french_bench_reading_comp=7, french_bench_boolqa=3, global_mmlu_fr=3.5,
             french_bench_arc_challenge=1, french_bench_hellaswag=1.5, french_bench_xnli=1.3, french_bench_topic_based_nli=1.5)
 GUESS = {("carte", "rapide"): 10, ("carte", "complet"): 60, ("processeur", "rapide"): 120, ("processeur", "complet"): 720}     # minutes, pour un gros modèle
+
+
+def passed(path):
+    """Ce que contient un résultat d'examen : (jetons lus par le modèle, nombre de tests passés). None s'il est absent ou illisible.
+
+    La liste des examens passés (…examens.json) se compare par son nombre de lignes.
+    """
+    try:
+        seen = json.loads(Path(path).read_text(encoding="utf-8"))
+        if isinstance(seen, list):
+            return 0, len(seen)
+        return int((seen.get("modele") or {}).get("jetons") or 0), sum(1 for t in seen["tests"].values() if t.get("principale"))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
+def gather(relay, home, others=None):
+    """Recopie sur cette machine les résultats d'examen gardés en ligne (relay.exams), quand ils sont plus avancés que ceux d'ici.
+
+    Plus avancé : un modèle qui a lu plus de jetons ou, pour le même modèle, plus de tests passés. Ceux de Jaris vont dans
+    `home` (à côté de sa sauvegarde), ceux des modèles de comparaison dans `others`. Renvoie les noms recopiés.
+    C'est ce qui permet de mesurer un modèle une seule fois : fait sur une carte prêtée, le résultat se retrouve sur le PC.
+    """
+    home, others, taken = Path(home), Path(others or OTHERS), []
+    cache = home / "en_ligne"
+    for name in relay.exams(cache):
+        target = others / name[len("references/"):] if name.startswith("references/") else home / name
+        new, old = passed(cache / name), passed(target)
+        if new is not None and (old is None or new > old):
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(cache / name, target.with_name(target.name + ".part"))
+            os.replace(target.with_name(target.name + ".part"), target)
+            taken.append(name)
+    return taken
+

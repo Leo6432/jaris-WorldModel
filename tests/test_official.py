@@ -229,10 +229,19 @@ def test_an_exam_resumes_where_it_stopped_and_starts_again_when_the_model_has_le
     assert set(read(out)["tests"]) == {"french_bench_grammar"}
     with pytest.raises(SystemExit, match="examen rapide"):
         sit("french_bench_grammar", sortie=str(quick))
-    brought = []                                                                 # avec le relais : la dernière sauvegarde est cherchée avant tout le reste
-    monkeypatch.setattr(official, "bring", lambda depot, folder, follow: brought.append((depot, folder, follow)))
-    sit("french_bench_grammar", depot="moi/modele", suivi=str(tmp_path / "suivi.json"))
-    assert brought == [("moi/modele", tmp_path, str(tmp_path / "suivi.json"))]
+    steps = []                                                                   # avec le relais : la dernière sauvegarde et les résultats en ligne d'abord, le résultat gardé en ligne à la fin
+    monkeypatch.setattr(official, "bring", lambda depot, folder, follow: steps.append(("sauvegarde", depot, folder, follow)))
+    monkeypatch.setattr(official, "collect", lambda depot, home: steps.append(("résultats", depot, home, set(read(out)["tests"]))))
+    monkeypatch.setattr(official, "publish", lambda depot, path, log, who: steps.append(("garde", depot, path.name, log.name, who, set(read(path)["tests"]))))
+    sit("french_bench_grammar", "ifeval", depot="moi/modele", suivi=str(tmp_path / "suivi.json"))
+    assert steps == [("sauvegarde", "moi/modele", tmp_path, str(tmp_path / "suivi.json")), ("résultats", "moi/modele", tmp_path, {"french_bench_grammar"}),
+                     ("garde", "moi/modele", "commun.officiel.json", "commun.examens.json", None, {"french_bench_grammar", "ifeval"})]
+    del steps[:]
+    exam.breaks = "mbpp"                                                         # arrêté en route : ce qui est passé est quand même gardé en ligne
+    with pytest.raises(KeyboardInterrupt):
+        sit("humaneval", "mbpp", depot="moi/modele")
+    assert steps[-1][0] == "garde" and "humaneval" in steps[-1][-1] and "mbpp" not in steps[-1][-1]
+    exam.breaks = None
 
 
 def test_before_the_exam_the_latest_save_is_fetched_when_it_is_online(tmp_path, monkeypatch):
@@ -287,4 +296,48 @@ def test_one_model_that_fails_to_load_does_not_stop_the_others(monkeypatch, caps
         official.main(["--rapide", "--reference", "Qwen3.5-0.8B"])
     official.main(["--rapide"])                                                  # et Jaris, comme avant
     assert seen[-1] is None
+
+
+def test_the_result_is_kept_online_and_read_back_without_ever_blocking_the_exam(tmp_path, monkeypatch):
+    from jaris import relais
+    kept, said = [], []
+
+    class Relay:
+        problem, broken = None, False
+
+        def __init__(self, depot, say=print):
+            assert depot == "moi/modele"
+
+        def missing(self):
+            return self.problem
+
+        def keep(self, path, name):
+            if self.broken:
+                raise ConnectionError("coupure")
+            kept.append((Path(path).name, name))
+
+        def exams(self, folder):
+            if self.broken:
+                raise ConnectionError("coupure")
+            (Path(folder) / "references").mkdir(parents=True, exist_ok=True)
+            (Path(folder) / "references" / "Qwen3-0.6B.rapide.json").write_text(json.dumps(dict(tests=dict(ifeval=dict(principale="x")), modele=dict(nom="Qwen3-0.6B"))), encoding="utf-8")
+            return ["references/Qwen3-0.6B.rapide.json"]
+
+    monkeypatch.setattr(relais, "Relay", Relay)
+    monkeypatch.setattr(official, "gather", lambda relay, home: __import__("jaris.bareme", fromlist=["gather"]).gather(relay, home, tmp_path / "autres"))
+    out, log = tmp_path / "commun.rapide.json", tmp_path / "commun.examens.json"
+    out.write_text("{}", encoding="utf-8")
+    assert official.publish("moi/modele", out, log, None, said.append) and kept == [("commun.rapide.json", "commun.rapide.json")]      # pas encore de liste d'examens : seulement le résultat
+    log.write_text("[]", encoding="utf-8")
+    ref = tmp_path / "LFM2-700M.rapide.json"
+    ref.write_text("{}", encoding="utf-8")
+    assert official.publish("moi/modele", out, log, None, said.append) and kept[-2:] == [("commun.rapide.json", "commun.rapide.json"), ("commun.examens.json", "commun.examens.json")]
+    assert official.publish("moi/modele", ref, None, "LFM2-700M", said.append) and kept[-1] == ("LFM2-700M.rapide.json", "references/LFM2-700M.rapide.json")
+    assert official.collect("moi/modele", tmp_path / "JarisModele", said.append) == ["references/Qwen3-0.6B.rapide.json"] and (tmp_path / "autres" / "Qwen3-0.6B.rapide.json").exists()
+    Relay.broken = True                                                          # une coupure d'Internet : l'examen continue, et il le dit
+    assert official.publish("moi/modele", out, log, None, said.append) is False and "il reste sur cette machine" in said[-1]
+    assert official.collect("moi/modele", tmp_path / "JarisModele", said.append) == [] and "ConnectionError" in said[-1]
+    Relay.broken, Relay.problem = False, "Pas connecté à Hugging Face."          # pas connecté : rien n'est envoyé, rien ne plante
+    count = len(kept)
+    assert official.publish("moi/modele", out, log, None, said.append) is False and official.collect("moi/modele", tmp_path, said.append) == [] and len(kept) == count
 

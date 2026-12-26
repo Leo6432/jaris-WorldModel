@@ -381,6 +381,8 @@ python -m jaris.official --rapide --reference toutes
   Ces ordres de grandeur ne sont pas mesurés sur une carte ; après un premier examen, il se sert de sa vraie durée.
 - Un examen arrêté reprend où il s'était arrêté. Si le modèle a appris entre-temps, il recommence au début.
 - `--grand` note le grand modèle de ce PC. Arrête d'abord l'entraînement : la carte ne peut pas faire les deux.
+- Avec le relais, les résultats de l'examen sont gardés en ligne, à côté de la sauvegarde (dossier `examens` du dépôt
+  privé) : passés sur une carte prêtée, ils se retrouvent sur le PC, et un modèle déjà mesuré ne l'est pas deux fois.
 - Avec le relais, l'examen va d'abord chercher la sauvegarde en ligne si elle est plus avancée que celle de la
   machine (`--depot`, ce que fait le bouton du tableau de bord). De même, le tableau de bord montre l'avancement de
   la sauvegarde en ligne quand la machine n'en a qu'une copie plus ancienne.

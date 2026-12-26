@@ -30,7 +30,7 @@ from pathlib import Path
 
 from jaris import relais
 from jaris.annonce import machine
-from jaris.bareme import EXAM, GUESS, OTHERS, QUICK, REFERENCES
+from jaris.bareme import EXAM, GUESS, OTHERS, QUICK, REFERENCES, gather
 from jaris.colab import DRIVE
 from jaris.machine import Watch
 from jaris.prevision import forecast, soon
@@ -67,6 +67,7 @@ class Studio:
         self.far = dict(news=None, baton={})                  # ce qu'on sait de l'autre machine et de la sauvegarde en ligne
         self.watch, self.asking = Watch(pace=self.pace), threading.Lock()
         self.stopped = False                                  # l'examen officiel a été arrêté par un clic, pas par une panne
+        self.gathered = 0                                     # la dernière fois qu'on a relu les résultats d'examen gardés en ligne
 
     def home(self):
         """Le dossier des modèles : celui du programme pour les versions 1 et 2, un dossier fixe du PC pour le grand modèle."""
@@ -172,10 +173,17 @@ class Studio:
 
     def hear(self, relay=None):
         """Un coup d'oreille : l'annonce publique (qui entraîne ?) et le témoin de la sauvegarde en ligne. Ne lève jamais."""
+        relay = relay or relais.Relay(self.relay, say=lambda line: None)
         try:
             self.far["news"] = relais.news() or self.far["news"]
-            self.far["baton"] = (relay or relais.Relay(self.relay, say=lambda line: None)).state() or self.far["baton"]
+            self.far["baton"] = relay.state() or self.far["baton"]
         except Exception:                                     # pas d'Internet : on garde ce qu'on savait
+            pass
+        try:                                                  # les examens officiels passés sur une autre machine : toutes les 5 minutes, jamais pendant un examen ici
+            if not self.alive("examen") and time.time() - self.gathered >= 300:
+                self.gathered = time.time()
+                gather(relay, self.home(), OTHERS)
+        except Exception:
             pass
 
     def listen(self, every=60):
@@ -235,8 +243,8 @@ class Studio:
             return
         home = self.home()
         target = ["--reference", "toutes"] if who == "modeles" else ["--grand"] if self.grand else []
-        if self.relay and who == "jaris":                     # la dernière sauvegarde est peut-être en ligne : l'examen va d'abord la chercher
-            target += ["--depot", self.relay]
+        if self.relay:                                        # avec le relais : l'examen va d'abord chercher la dernière sauvegarde de Jaris et les
+            target += ["--depot", self.relay]                 # résultats déjà gardés en ligne, puis y garde le sien
         self.stopped = False
         (home / "examen.suivi.json").unlink(missing_ok=True)
         self.launch("examen", ["-m", "jaris.official", *target, *(["--rapide"] if mode == "rapide" else []), "--suivi", str(home / "examen.suivi.json")],

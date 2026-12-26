@@ -25,6 +25,7 @@ REPO = "Jaris53/jaris-commun-modele"                        # le dépôt privé 
 BATON = "relais.json"                                       # le témoin : ce que contient la sauvegarde en ligne, et qui l'a envoyée
 SAVE = ("commun.pt", "commun.suite.pt")                     # les deux fichiers sans lesquels on ne peut pas reprendre
 FILES = SAVE + ("commun.suivi.json", "flux/flux.npz", "flux/controle.npy")
+EXAMS = "examens"                                           # en ligne, le dossier des résultats de l'examen officiel (jaris/official.py)
 LIVE = ("textes", "en cours", "sauvegarde", "refroidit", "recul")      # ce que dit une machine qui entraîne
 ALIVE = 30 * 60                                             # secondes sans nouvelles : la machine a sans doute été coupée
 
@@ -122,6 +123,26 @@ class Relay:
                 api.permanently_delete_lfs_files(self.repo, old, rewrite_history=False, repo_type="model")
         except Exception as e:                              # le ménage peut attendre : la sauvegarde, elle, est bien envoyée
             self.say(f"      ménage en ligne remis à plus tard ({type(e).__name__})")
+
+    def keep(self, path, name):
+        """Garde en ligne un résultat de l'examen officiel : un petit fichier, rangé à part de la sauvegarde (dossier « examens »)."""
+        from huggingface_hub import CommitOperationAdd
+        api = self.hub()
+        api.create_repo(self.repo, repo_type="model", private=True, exist_ok=True)
+        api.create_commit(self.repo, repo_type="model", commit_message=f"examen officiel : {name}",
+                          operations=[CommitOperationAdd(f"{EXAMS}/{name}", Path(path).read_bytes())])
+
+    def exams(self, folder):
+        """Recopie dans ce dossier les résultats d'examen gardés en ligne, et renvoie leurs noms (« references/… » pour les autres modèles)."""
+        from huggingface_hub import hf_hub_download
+        api, folder = self.hub(), Path(folder)
+        names = sorted(f[len(EXAMS) + 1:] for f in api.list_repo_files(self.repo, repo_type="model") if f.startswith(EXAMS + "/") and f.endswith(".json"))
+        for name in names:
+            got = hf_hub_download(self.repo, f"{EXAMS}/{name}", repo_type="model", token=getattr(api, "token", None))
+            (folder / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(got, folder / (name + ".part"))
+            os.replace(folder / (name + ".part"), folder / name)
+        return names
 
     def fetch(self, local):
         """Télécharge la sauvegarde en ligne dans ce dossier. Chaque fichier prend sa place d'un coup, une fois tout arrivé."""

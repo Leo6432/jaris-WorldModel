@@ -54,6 +54,9 @@ class Hub:
         for f in files:
             del self.heavy[f.file_oid]
 
+    def list_repo_files(self, repo, repo_type):
+        return list(self.files)
+
     def repo_info(self, repo, repo_type):
         return types.SimpleNamespace(sha=f"envoi-{self.commits}")
 
@@ -202,3 +205,35 @@ def test_one_command_puts_the_save_online_or_brings_it_back(tmp_path, hub):
     assert run("--recevoir") == 3 and relais.kept(tmp_path / "pc") == 5000                        # ni dans l'autre sens
     hub.down = True
     assert run() == 2 and "n'est pas connectée" in said[-1]
+
+
+def test_exam_results_are_kept_online_beside_the_save_and_found_on_another_machine(tmp_path, hub):
+    """Léo : « pour les 3 modèles on fait juste une fois ». Mesuré sur une carte prêtée, le résultat doit se retrouver sur le PC."""
+    from jaris import bareme
+    relay = relais.Relay("moi/modele", hub, say=lambda line: None)
+    assert relay.exams(tmp_path / "vide") == []                                               # rien en ligne pour l'instant
+    result = lambda tokens, tests, **model: json.dumps(dict(tests={t: dict(principale="acc,none") for t in tests}, modele=dict(jetons=tokens, **model)))
+    colab, pc, others = tmp_path / "colab", tmp_path / "pc", tmp_path / "pc-references"
+    colab.mkdir()
+    (colab / "commun.rapide.json").write_text(result(911, ["a", "b", "c"]), encoding="utf-8")
+    (colab / "LFM2-700M.rapide.json").write_text(result(0, ["a", "b"], nom="LFM2-700M"), encoding="utf-8")
+    (colab / "commun.examens.json").write_text(json.dumps([dict(mode="rapide", jetons=911, points=21.5)]), encoding="utf-8")
+    relay.keep(colab / "commun.rapide.json", "commun.rapide.json")
+    relay.keep(colab / "LFM2-700M.rapide.json", "references/LFM2-700M.rapide.json")
+    relay.keep(colab / "commun.examens.json", "commun.examens.json")
+    relay.send(save(colab, 911, "de Colab"), "Colab")                                         # une sauvegarde envoyée ensuite ne les efface pas
+    assert relay.exams(tmp_path / "copie") == ["commun.examens.json", "commun.rapide.json", "references/LFM2-700M.rapide.json"]
+    assert (tmp_path / "copie" / "references" / "LFM2-700M.rapide.json").read_text(encoding="utf-8") == (colab / "LFM2-700M.rapide.json").read_text(encoding="utf-8")
+
+    assert bareme.gather(relay, pc, others) == ["commun.examens.json", "commun.rapide.json", "references/LFM2-700M.rapide.json"]      # le PC n'avait rien : il reprend tout
+    assert bareme.passed(pc / "commun.rapide.json") == (911, 3) and bareme.passed(others / "LFM2-700M.rapide.json") == (0, 2) and bareme.passed(pc / "commun.examens.json") == (0, 1)
+    assert bareme.gather(relay, pc, others) == []                                             # déjà à jour
+    (pc / "commun.rapide.json").write_text(result(911, ["a", "b", "c", "d"]), encoding="utf-8")     # le PC a continué l'examen : plus de tests que la copie en ligne
+    (others / "LFM2-700M.rapide.json").write_text(result(0, ["a"], nom="LFM2-700M"), encoding="utf-8")      # … et pour ce modèle, c'est la copie en ligne la plus complète
+    assert bareme.gather(relay, pc, others) == ["references/LFM2-700M.rapide.json"] and bareme.passed(pc / "commun.rapide.json") == (911, 4)
+    (pc / "commun.rapide.json").write_text(result(2000, ["a"]), encoding="utf-8")              # le modèle du PC a appris depuis : son résultat, même court, est le plus récent
+    assert bareme.gather(relay, pc, others) == []
+    (pc / "commun.rapide.json").write_text("{abîmé", encoding="utf-8")                         # un fichier abîmé est remplacé par la copie en ligne
+    assert bareme.gather(relay, pc, others) == ["commun.rapide.json"] and bareme.passed(pc / "commun.rapide.json") == (911, 3)
+    assert bareme.passed(tmp_path / "absent.json") is None
+

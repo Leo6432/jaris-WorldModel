@@ -45,7 +45,7 @@ import torch
 from lm_eval.api.model import LM
 
 from . import tokenizer as tok
-from .bareme import BONUS, CAP, COST, EXAM, GUESS, OTHERS, QUICK, REFERENCES, SIZE
+from .bareme import BONUS, CAP, COST, EXAM, GUESS, OTHERS, QUICK, REFERENCES, SIZE, gather
 from .deporte import half
 from .model import load
 from .versions import GRAND, latest
@@ -527,6 +527,34 @@ def bring(depot, folder, follow=None, say=print):
         return False
 
 
+def collect(depot, home, say=print):
+    """Avant l'examen : reprend les résultats gardés en ligne s'ils sont plus avancés que ceux d'ici (un modèle déjà mesuré ne l'est pas deux fois)."""
+    from .relais import Relay
+    try:
+        relay = Relay(depot, say=say)
+        return [] if relay.missing() else gather(relay, home)
+    except Exception as e:
+        say(f"Je n'ai pas pu lire les résultats gardés en ligne ({type(e).__name__}) : je fais avec ceux de cette machine.")
+        return []
+
+
+def publish(depot, out, log=None, who=None, say=print):
+    """Après l'examen : garde le résultat en ligne, à côté de la sauvegarde, pour le retrouver sur une autre machine."""
+    from .relais import Relay
+    try:
+        relay = Relay(depot, say=say)
+        if relay.missing():
+            return False
+        relay.keep(out, f"references/{out.name}" if who else out.name)
+        if log and log.exists():
+            relay.keep(log, log.name)
+        say("Le résultat est gardé en ligne, à côté de la sauvegarde.")
+        return True
+    except Exception as e:
+        say(f"Le résultat n'a pas pu être gardé en ligne ({type(e).__name__}) : il reste sur cette machine.")
+        return False
+
+
 def sit(a, lm_eval, who=None):
     """Fait passer l'examen à Jaris, ou à un autre modèle (`who`, un nom de REFERENCES)."""
     mode, kind = "rapide" if a.rapide else "complet", "rapide" if a.rapide else "officiel"
@@ -535,10 +563,13 @@ def sit(a, lm_eval, who=None):
     if who:
         path, about = None, dict(nom=who, depot=REFERENCES[who])
         out = Path(a.sortie) if a.sortie else None if a.limite else OTHERS / f"{who}.{kind}.json"
+        if a.depot:
+            collect(a.depot, GRAND)
     else:
         path = Path(a.modele or (GRAND / "commun.pt" if a.grand else latest()) or sys.exit("Aucun modèle. Entraîne-le d'abord : python -m jaris.train")).absolute()
         if a.depot:
             bring(a.depot, path.parent, a.suivi)
+            collect(a.depot, path.parent)
         path.exists() or sys.exit(f"Je ne trouve pas le modèle {path}")
         out, about = Path(a.sortie) if a.sortie else None if a.limite else path.with_suffix(f".{kind}.json"), identity(path)
     result = json.loads(out.read_text(encoding="utf-8")) if out and out.exists() else dict(tests={})
@@ -568,6 +599,20 @@ def sit(a, lm_eval, who=None):
     print(f"{name} : examen {mode} {lm.where()}" + (f", environ {lasts(guess)}" if guess else ""), flush=True)
     manager = lm_eval.tasks.TaskManager()                # la liste de tous les tests : longue à dresser, on ne le fait qu'une fois
     try:
+        watched(a, lm_eval, lm, eta, manager, todo, result, out, who)
+        if not a.limite and not a.tests:
+            remember(log, result, mode)
+    finally:                                             # même arrêté en route : ce qui est passé est gardé en ligne
+        if a.depot and out and out.exists() and not a.limite:
+            publish(a.depot, out, log, who)
+    print(json.dumps(summarize(result["tests"]), indent=1, ensure_ascii=False), flush=True)
+    return result
+
+
+def watched(a, lm_eval, lm, eta, manager, todo, result, out, who):
+    """Les tests, l'un après l'autre : chaque résultat est écrit aussitôt, et le temps restant mis à jour."""
+    global REPORT
+    try:
         for test in todo:
             t = time.time()
             eta.begin(test)
@@ -592,10 +637,6 @@ def sit(a, lm_eval, who=None):
         REPORT = None
         eta.tell("fini" if eta.done >= eta.total else "arrêté", force=True)
         lm.close()
-    if not a.limite and not a.tests:
-        remember(log, result, mode)
-    print(json.dumps(summarize(result["tests"]), indent=1, ensure_ascii=False), flush=True)
-    return result
 
 
 def main(argv=None):
