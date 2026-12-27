@@ -334,9 +334,13 @@ réponse, visées sur ce qu'il rate à l'examen officiel (dire bonjour, suivre u
 les mots exacts d'un texte, dire quand il ne peut pas répondre).
 
 - **L'atelier** (`jaris/atelier.py`) demande ces leçons à un modèle « professeur », des milliers de fois, en changeant
-  à chaque envoi de sorte de leçon, de thème, d'angle et de style. Le professeur est n'importe quel modèle qui répond
-  à une adresse au format « chat completions » : par exemple un modèle libre servi par vLLM sur une carte prêtée.
-  S'il faut une clé, elle se lit dans la variable d'environnement `JARIS_CLE_PROFESSEUR`.
+  à chaque envoi de sorte de leçon, de thème, d'angle, de lettres, de prénoms ou de nombres. Le professeur est
+  n'importe quel modèle qui répond à une adresse au format « chat completions » : un modèle libre servi par vLLM sur
+  une carte prêtée, ou un service payant. S'il faut une clé, l'atelier la demande au clavier sans l'afficher (ou la
+  lit dans la variable d'environnement `JARIS_CLE_PROFESSEUR`) ; elle ne s'écrit jamais dans la commande.
+  `--reglage nom=valeur` ajoute un réglage propre au service, `--prix` son tarif pour chiffrer le coût.
+  L'atelier rappelle un service débordé, s'arrête net sur un refus (clé, crédit, nom du modèle) et s'arrête de
+  lui-même quand le professeur se répète trop. Le cahier s'écrit dans le dossier `JarisModele`, hors du programme.
 - **Le correcteur** (`jaris/lecons.py`) contrôle chaque leçon : il compte les mots et les phrases d'une consigne,
   vérifie qu'une réponse tirée d'un texte y figure mot pour mot, et jette les doublons, les questions de l'examen et
   les leçons qui nomment une autre IA. Ce qu'un programme ne sait pas juger est noté « à relire ».
@@ -351,7 +355,9 @@ python -m jaris.lecons cahier.jsonl --garder bon.jsonl --relire relire.jsonl
 
 Où ça en est : sur 94 leçons d'essai écrites par un professeur, le correcteur en garde 49, en signale 25 à relire
 et en jette 20 (consignes de nombre de mots ratées, doublons, un tic de langage). L'atelier n'a pas encore tourné
-avec un vrai professeur, et les leçons ne sont pas encore données à lire à Jaris.
+avec un vrai professeur : il n'est essayé qu'avec de faux services, qui rejouent ces leçons et les refus habituels.
+Les leçons « à relire » (un fait, un « impossible de répondre ») restent à faire vérifier avant d'être utilisées,
+et rien n'est encore donné à lire à Jaris.
 
 ## Les limites de la version 1
 

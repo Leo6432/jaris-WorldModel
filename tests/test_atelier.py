@@ -1,12 +1,14 @@
 """L'atelier (jaris/atelier.py) : faire écrire des leçons par un modèle professeur, des milliers de fois, sans garder les mauvaises."""
 import json
+import re
 import threading
+import types
 from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from jaris import atelier, lecons
+from jaris import atelier, lecons, versions
 
 
 @pytest.fixture(autouse=True)
@@ -32,19 +34,28 @@ def professor(text):
 
 
 def test_each_send_asks_for_something_different_and_always_the_same_for_one_number():
-    """Le professeur se répète quand on lui redemande la même chose : chaque envoi a sa sorte, son thème, son angle, son style."""
-    orders = [atelier.order(n) for n in range(4000)]
+    """Le professeur se répète quand on lui redemande la même chose : chaque envoi a sa sorte, son thème, son angle, ses lettres, ses prénoms ou ses nombres."""
+    orders = [atelier.order(n) for n in range(6000)]
     assert orders[:50] == [atelier.order(n) for n in range(50)]                  # un envoi refait après une panne redemande la même chose
     share = Counter(o["sorte"] for o in orders)
-    assert set(share) == set(lecons.KINDS) and share["texte"] > share["consigne"] > share["savoir"] > share["salutation"] > 20
-    assert len({json.dumps(o, sort_keys=True) for o in orders if o["sorte"] == "texte"} - {None}) > 1500 or len({(o["theme"], o["angle"], o.get("style")) for o in orders if o["sorte"] == "texte"}) > 1200
-    assert all("theme" not in o and o["ton"] in atelier.MOODS for o in orders if o["sorte"] == "salutation")
-    assert all(o["theme"] in atelier.THEMES and o["angle"] in atelier.ANGLES for o in orders if o["sorte"] != "salutation")
-    text = atelier.prompt(dict(numero=7, sorte="texte", theme="les transports", angle="les problèmes et les pannes", style="une annonce"))
+    assert set(share) == set(lecons.KINDS) and share["texte"] > share["consigne"] > share["savoir"] > share["salutation"] > 50
+    asked = Counter(atelier.prompt(o) for o in orders)
+    assert len(asked) > .99 * len(orders)                                        # presque aucun envoi ne redemande la même chose qu'un autre
+    for o in orders:
+        if o["sorte"] == "salutation":
+            assert "theme" not in o and o["ton"] in atelier.MOODS and o["moment"] in atelier.MOMENTS and len(set(o["prenoms"])) == 3
+        else:
+            assert o["theme"] in atelier.THEMES and o["angle"] in atelier.ANGLES and len(set(o["lettres"])) == 3 and set(o["lettres"]) <= set(atelier.LETTERS)
+        assert ("style" in o) == (o["sorte"] == "texte") and ("nombres" in o) == (o["sorte"] == "consigne")
+    text = atelier.prompt(dict(numero=7, sorte="texte", theme="les transports", angle="les problèmes et les pannes", lettres=["B", "M", "T"], style="une annonce",
+                               prenoms=["Nora", "Paul", "Sofia"]))
     assert 'Écris 20 leçons de la sorte "texte"' in text and "Thème : les transports. Angle : les problèmes et les pannes." in text and "comme une annonce" in text
+    assert "commence par l'une de ces lettres : B, M, T." in text and "Prénoms à donner aux personnes : Nora, Paul, Sofia." in text
     assert lecons.IMPOSSIBLE in text and '{"type": "texte", "question": "...", "reponse": "..."}' in text and text.endswith("Écris seulement les 20 lignes JSON.")
-    assert "compte les mots un par un" in atelier.prompt(dict(numero=1, sorte="consigne", theme="le sport", angle="les records et les extrêmes"))
-    assert "Les utilisateurs écrivent le soir." in atelier.prompt(dict(numero=2, sorte="salutation", ton="le soir"))
+    text = atelier.prompt(dict(numero=1, sorte="consigne", theme="le sport", angle="les records et les extrêmes", lettres=["A", "C", "D"], nombres=[3, 7, 12]))
+    assert "compte les mots un par un" in text and "utilise ces nombres : 3, 7, 12." in text
+    text = atelier.prompt(dict(numero=2, sorte="salutation", ton="le soir", moment="un jour de pluie", prenoms=["Awa", "Tom", "Lou"]))
+    assert "Les utilisateurs écrivent le soir, un jour de pluie. Certains donnent leur prénom : Awa, Tom, Lou." in text
 
 
 def test_what_the_professor_writes_is_read_line_by_line():
@@ -104,11 +115,37 @@ def test_a_trial_sends_a_few_requests_and_a_broken_professor_does_not_run_foreve
         raise ConnectionError("adresse injoignable")
     said = []
     bill = atelier.run(dead, tmp_path / "mort.jsonl", target=400, workers=2, count=words, say=said.append)
-    assert bill["pannes"] >= 20 and bill["envois"] < 40 and bill["gardees"] == 0 and said[-1].startswith("Trop d'envois ratés")
+    assert bill["pannes"] >= 20 and bill["envois"] < 40 and bill["gardees"] == 0 and bill["arret"] == "trop d'envois ratés"
+    assert said[-1] == "J'arrête : trop d'envois ratés. Le cahier garde ce qui est déjà écrit."
 
 
-def test_the_professor_is_reached_over_the_usual_chat_address(tmp_path, monkeypatch, capsys):
-    seen = []
+def test_it_stops_by_itself_when_the_professor_repeats_itself_or_refuses(tmp_path):
+    """Un professeur qui se répète fait payer chaque envoi pour presque rien : l'atelier s'arrête. Un refus (clé, crédit) l'arrête tout de suite."""
+    words, said = lambda text: len(text.split()), []
+    same = json.dumps(dict(type="savoir", question="Combien de côtés possède un hexagone ?", reponse="Six."), ensure_ascii=False)
+    bill = atelier.run(lambda text: (same + "\n" + same, 10, 10), tmp_path / "pareil.jsonl", target=10 ** 6, workers=2, count=words, say=said.append, window=10)
+    assert 10 <= bill["envois"] <= 12 and bill["gardees"] + bill["a_relire"] == 1 and "se répète ou se trompe trop (moins de 25 %" in bill["arret"]
+    assert said[-1].startswith("J'arrête : le professeur se répète")
+    bill = atelier.run(professor, tmp_path / "varie.jsonl", target=3000, workers=2, count=words, say=said.append, window=10)        # un professeur qui varie va au bout
+    assert bill["arret"] is None and bill["jetons"] >= 3000 and bill["envois"] > 10 and bill["secondes"] > 0 and bill["avant"] == 0
+
+    calls, said = [], []
+
+    def refusing(text):
+        calls.append(text)
+        raise atelier.Refused("le compte du professeur n'a plus de crédit")
+    bill = atelier.run(refusing, tmp_path / "refus.jsonl", target=10 ** 6, workers=3, count=words, say=said.append)
+    assert bill["arret"] == "le compte du professeur n'a plus de crédit" and len(calls) <= 6 and bill["pannes"] == 0       # pas vingt essais : un seul refus suffit
+    assert said == ["J'arrête : le compte du professeur n'a plus de crédit. Le cahier garde ce qui est déjà écrit."]
+
+
+@pytest.fixture
+def service():
+    """Un faux service de professeur. `service.rule(corps, en-têtes)` renvoie (statut, réponse, en-têtes en plus) ; `service.seen` garde les demandes."""
+    box = types.SimpleNamespace(seen=[], usage=dict(prompt_tokens=321, completion_tokens=123), finish="stop")
+    box.good = lambda body: (200, dict(choices=[dict(message=dict(role="assistant", content=professor(body["messages"][0]["content"])[0]), finish_reason=box.finish)],
+                                       usage=box.usage), {})
+    box.rule = lambda body, head: box.good(body)
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_):
@@ -116,29 +153,116 @@ def test_the_professor_is_reached_over_the_usual_chat_address(tmp_path, monkeypa
 
         def do_POST(self):
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-            seen.append((self.path, self.headers.get("Authorization"), body["model"], body["messages"][0]["role"]))
-            text = professor(body["messages"][0]["content"])[0]
-            data = json.dumps(dict(choices=[dict(message=dict(role="assistant", content=text))], usage=dict(prompt_tokens=321, completion_tokens=123))).encode()
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(data)))
+            box.seen.append((self.path, self.headers.get("Authorization"), body))
+            status, answer, more = box.rule(body, self.headers)
+            data = json.dumps(answer).encode()
+            self.send_response(status)
+            for name, value in {"Content-Type": "application/json", "Content-Length": str(len(data)), **more}.items():
+                self.send_header(name, value)
             self.end_headers()
             self.wfile.write(data)
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    address = f"http://127.0.0.1:{server.server_port}/v1/"
-    try:
-        text, read, written = atelier.call(address, "professeur-libre", atelier.prompt(atelier.order(3)), key="clé-d-essai")
-        assert "```json" in text and (read, written) == (321, 123)
-        assert seen[-1] == ("/v1/chat/completions", "Bearer clé-d-essai", "professeur-libre", "user")
-        atelier.call(address, "professeur-libre", atelier.prompt(atelier.order(4)))      # sans clé : pas d'en-tête (un modèle servi sur la machine n'en demande pas)
-        assert seen[-1][1] is None
-        monkeypatch.setenv(atelier.KEY, "clé-de-l-environnement")                # la clé ne passe jamais par la commande
-        out = tmp_path / "cahier.jsonl"
-        assert atelier.main(["--adresse", address, "--modele", "professeur-libre", "--sortie", str(out), "--essai", "4", "--ensemble", "2"]) == 0
-        assert seen[-1][1] == "Bearer clé-de-l-environnement" and out.exists()
-        said = capsys.readouterr().out
-        assert "4 envois" in said and "Le professeur a lu 1 284 jetons et en a écrit 492." in said and "Il garde" in said
-    finally:
-        server.shutdown()
+    box.address = f"http://127.0.0.1:{server.server_port}/v1/"
+    yield box
+    server.shutdown()
+
+
+def refusal(message, param=None, code=None):
+    return dict(error=dict(message=message, type="invalid_request_error", param=param, code=code))
+
+
+def test_the_professor_is_reached_over_the_usual_chat_address(service):
+    text, read, written = atelier.Teacher(service.address, "professeur-libre", key="clé-d-essai").ask(atelier.prompt(atelier.order(3)))
+    assert "```json" in text and (read, written) == (321, 123)
+    path, key, body = service.seen[-1]
+    assert (path, key, body["model"], body["messages"][0]["role"]) == ("/v1/chat/completions", "Bearer clé-d-essai", "professeur-libre", "user")
+    assert body["max_tokens"] == 8192 and body["temperature"] == .9
+    atelier.Teacher(service.address, "professeur-libre").ask(atelier.prompt(atelier.order(4)))       # sans clé : pas d'en-tête (un modèle servi sur la machine n'en demande pas)
+    assert service.seen[-1][1] is None
+    atelier.Teacher(service.address, "professeur-libre", extra=dict(service_tier="flex", reasoning_effort="low")).ask(atelier.prompt(atelier.order(5)))
+    assert service.seen[-1][2]["service_tier"] == "flex" and service.seen[-1][2]["reasoning_effort"] == "low"     # les réglages propres au service partent avec la demande
+
+
+def test_the_professor_adapts_to_what_the_service_accepts(service):
+    """Certains services appellent la limite d'écriture autrement et n'acceptent que leur propre température : le professeur l'apprend au premier refus."""
+    def picky(body, head):
+        if "max_tokens" in body:
+            return 400, refusal("Unsupported parameter: 'max_tokens' is not supported with this model. Use 'max_completion_tokens' instead.", "max_tokens", "unsupported_parameter"), {}
+        if body.get("temperature", 1) != 1:
+            return 400, refusal("Unsupported value: 'temperature' does not support 0.9 with this model. Only the default (1) value is supported.", "temperature", "unsupported_value"), {}
+        return service.good(body)
+    service.rule, service.finish = picky, "length"
+    service.usage = dict(prompt_tokens=300, completion_tokens=2000, completion_tokens_details=dict(reasoning_tokens=1500))
+    waits = []
+    teacher = atelier.Teacher(service.address, "professeur-payant", key="k", sleep=waits.append)
+    text, read, written = teacher.ask(atelier.prompt(atelier.order(3)))
+    bodies = [body for _, _, body in service.seen]
+    assert "```json" in text and (read, written) == (300, 2000) and waits == []                      # s'adapter n'est pas attendre
+    assert ["max_tokens" in b for b in bodies] == [True, False, False] and ["temperature" in b for b in bodies] == [True, True, False]
+    assert bodies[-1]["max_completion_tokens"] == 8192
+    teacher.ask(atelier.prompt(atelier.order(4)))
+    assert len(service.seen) == 4 and (teacher.thought, teacher.cut) == (3000, 2)                    # la deuxième demande part du premier coup, bien écrite
+
+
+def test_a_busy_service_is_called_again_and_a_refusal_is_explained(service):
+    turn, waits = iter([(429, refusal("Rate limit reached for requests", code="rate_limit_exceeded"), {"Retry-After": "7"}),
+                        (503, refusal("Resource unavailable"), {})]), []
+    service.rule = lambda body, head: next(turn, None) or service.good(body)
+    text, _, _ = atelier.Teacher(service.address, "m", sleep=waits.append).ask(atelier.prompt(atelier.order(3)))
+    assert "```json" in text and waits == [7.0, 10.0] and len(service.seen) == 3                     # il attend ce que le service demande, sinon de plus en plus
+
+    service.rule, waits = (lambda body, head: (503, refusal("en panne"), {})), []
+    with pytest.raises(RuntimeError, match="le professeur répond 503 en panne"):
+        atelier.Teacher(service.address, "m", tries=3, sleep=waits.append).ask("x")
+    assert waits == [5.0, 10.0]                                                                      # trois essais, deux attentes, puis l'envoi est compté raté
+
+    for status, said, expected in [(401, refusal("Incorrect API key provided", code="invalid_api_key"), "le professeur n'accepte pas la clé"),
+                                   (429, refusal("You exceeded your current quota, please check your plan and billing details.", code="insufficient_quota"),
+                                    "le compte du professeur n'a plus de crédit"),
+                                   (404, refusal("The model `m` does not exist", code="model_not_found"), "le modèle « m » n'existe pas à cette adresse"),
+                                   (400, refusal("Flex processing is not available for this model."), "le professeur refuse la demande (Flex processing is not available for this model.)")]:
+        service.rule, waits, before = (lambda body, head, status=status, said=said: (status, said, {})), [], len(service.seen)
+        with pytest.raises(atelier.Refused) as caught:
+            atelier.Teacher(service.address, "m", key="k", sleep=waits.append).ask("x")
+        assert str(caught.value) == expected and waits == [] and len(service.seen) == before + 1     # un refus net : une seule demande, pas d'attente
+    assert atelier.pause("3", 0) == 3.0 and atelier.pause("999", 0) == 120.0 and atelier.pause(None, 9) == 60.0
+
+
+def test_the_command_takes_settings_prices_and_a_hidden_key(service, tmp_path, monkeypatch, capsys):
+    assert atelier.setting("service_tier=flex") == ("service_tier", "flex") and atelier.setting("top_p=0.9") == ("top_p", .9) and atelier.setting("store=false") == ("store", False)
+    assert atelier.prices("0.05,0.25") == (.05, .25) and atelier.local("http://localhost:8000/v1") and not atelier.local("https://api.exemple.com/v1")
+    for bad, reader in [("flex", atelier.setting), ("=flex", atelier.setting), ("gratuit", atelier.prices), ("1,2,3", atelier.prices)]:
+        with pytest.raises(Exception):
+            reader(bad)
+
+    service.usage = dict(prompt_tokens=300_000, completion_tokens=1_000_000, completion_tokens_details=dict(reasoning_tokens=250_000))
+    asked = []
+    monkeypatch.setattr(atelier.getpass, "getpass", lambda prompt: asked.append(prompt) or "  clé-tapée  ")
+    monkeypatch.setattr(atelier.sys, "stdin", types.SimpleNamespace(isatty=lambda: True))
+    monkeypatch.setenv(atelier.KEY, "clé-de-l-environnement")                    # la clé ne passe jamais par la commande
+    out = tmp_path / "cahier.jsonl"
+    command = ["--adresse", service.address, "--modele", "professeur-payant", "--sortie", str(out), "--essai", "4", "--ensemble", "2", "--jetons", "100000",
+               "--reglage", "service_tier=flex", "--reglage", "reasoning_effort=low", "--prix", "0.05,0.25"]
+    assert atelier.main(command) == 0
+    assert asked == [] and service.seen[-1][1] == "Bearer clé-de-l-environnement" and service.seen[-1][2]["service_tier"] == "flex"
+    said = capsys.readouterr().out
+    assert "Professeur : professeur-payant, service_tier=flex, reasoning_effort=low." in said and "clé" not in said        # la clé ne s'affiche nulle part
+    assert "4 envois" in said and "Le professeur a lu 1 200 000 jetons et en a écrit 4 000 000, dont 1 000 000 de réflexion : environ 1,06 $." in said
+    size = int(re.search(r"Le cahier fait ([\d ]+) jetons de Jaris", said).group(1).replace(" ", ""))
+    left = re.search(r"Pour finir le cahier \(100 000 jetons\), il faudrait encore environ ([\d ]+) envois et [\d ,]+ h, soit environ ([\d ,]+) \$, si le professeur", said)
+    times = (100_000 - size) / size
+    assert 0 < size < 100_000 and abs(int(left.group(1).replace(" ", "")) - 4 * times) <= 1 and abs(float(left.group(2).replace(" ", "").replace(",", ".")) - 1.06 * times) < .02 * times + .02
+
+    assert atelier.fr(1234567) == "1 234 567" and atelier.fr(34.66, 1) == "34,7" and atelier.money(1234.5) == "1 234,50 $" and atelier.money(.0027) == "0,003 $"
+    assert atelier.BOOK == atelier.GRAND / "cahier.jsonl" and versions.ROOT not in atelier.BOOK.parents       # par défaut, hors du projet : le retélécharger n'efface pas le cahier
+    monkeypatch.delenv(atelier.KEY)                                              # sans clé gardée : sur la machine, rien n'est demandé…
+    assert atelier.main(command[:8] + ["--sortie", str(tmp_path / "local.jsonl")]) == 0 and asked == [] and service.seen[-1][1] is None
+    monkeypatch.setattr(atelier, "local", lambda address: False)                 # … pour un service distant, elle se tape sans s'afficher
+    assert atelier.main(command[:8] + ["--sortie", str(tmp_path / "distant.jsonl")]) == 0
+    assert len(asked) == 1 and "rien ne s'affiche" in asked[0] and service.seen[-1][1] == "Bearer clé-tapée"
+    service.rule = lambda body, head: (401, refusal("Incorrect API key provided", code="invalid_api_key"), {})
+    capsys.readouterr()
+    assert atelier.main(command[:8] + ["--sortie", str(tmp_path / "refus.jsonl")]) == 1
+    assert "J'arrête : le professeur n'accepte pas la clé." in capsys.readouterr().out

@@ -2,31 +2,42 @@
 
     python -m jaris.atelier --adresse http://localhost:8000/v1 --modele NOM --jetons 30000000
     python -m jaris.atelier --adresse … --modele NOM --essai 5          cinq envois seulement, pour voir ce que ça donne
+    python -m jaris.atelier --adresse … --modele NOM --essai 5 --reglage service_tier=flex --prix 0.05,0.25
 
 Le professeur est n'importe quel modèle qui répond à l'adresse donnée dans le format « chat completions » (celui que
-parlent vLLM, Ollama, llama.cpp et la plupart des services) : par exemple un modèle libre servi par vLLM sur une carte
-prêtée. S'il faut une clé, elle se lit dans la variable d'environnement JARIS_CLE_PROFESSEUR, jamais dans la commande.
+parlent vLLM, Ollama, llama.cpp et la plupart des services) : un modèle libre servi par vLLM sur une carte prêtée, ou
+un service payant. S'il faut une clé, l'atelier la demande au clavier sans l'afficher, ou la lit dans la variable
+d'environnement JARIS_CLE_PROFESSEUR ; elle ne s'écrit jamais dans la commande. `--reglage nom=valeur` ajoute un
+réglage propre au service (un palier de prix, un effort de réflexion) ; `--prix` donne son tarif pour chiffrer le coût.
 
-À chaque envoi, l'atelier demande une vingtaine de leçons d'une seule sorte, sur un thème, sous un angle et dans un
-style tirés au sort (toujours les mêmes pour un même numéro d'envoi) : c'est ce qui évite que le professeur se répète.
-Chaque leçon reçue passe par le correcteur (jaris/lecons.py) ; les bonnes s'ajoutent au cahier, une par ligne.
-L'atelier s'arrête quand le cahier atteint le nombre de jetons demandé. Relancé, il reprend où il en était.
+À chaque envoi, l'atelier demande une vingtaine de leçons d'une seule sorte, sur un thème, sous un angle, avec des
+lettres, des prénoms ou des nombres tirés au sort (toujours les mêmes pour un même numéro d'envoi) : c'est ce qui
+évite que le professeur se répète. Chaque leçon reçue passe par le correcteur (jaris/lecons.py) ; les bonnes
+s'ajoutent au cahier, une par ligne. L'atelier s'arrête quand le cahier atteint le nombre de jetons demandé, ou de
+lui-même quand le professeur se répète trop pour que ça vaille la peine. Relancé, il reprend où il en était.
 
 Jaris ne dépend pas de ce fichier pour tourner : il ne sert qu'à préparer ses textes d'entraînement.
 """
 import argparse
+import getpass
 import json
 import os
 import random
 import sys
+import threading
 import time
+import urllib.error
+import urllib.parse
 import urllib.request
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 from . import lecons
+from .versions import GRAND
 
 KEY = "JARIS_CLE_PROFESSEUR"
+BOOK = GRAND / "cahier.jsonl"                     # hors du dossier du programme : le retélécharger n'efface pas le cahier
 BATCH = 20                                        # leçons demandées par envoi
 # La part de chaque sorte dans les envois. Les salutations se ressemblent vite : peu d'envois leur suffisent.
 SHARE = dict(texte=.45, consigne=.33, savoir=.20, salutation=.02)
@@ -43,6 +54,14 @@ ANGLES = ["les débuts et les origines", "les chiffres et les mesures", "les per
           "les erreurs fréquentes", "les records et les extrêmes", "hier et aujourd'hui", "les petits détails pratiques"]
 STYLES = ["un récit", "un article de journal", "une notice", "une lettre", "une page d'encyclopédie", "un mode d'emploi", "une annonce",
           "un compte rendu", "un courriel", "un dialogue rapporté"]
+LETTERS = "ABCDEFGHIJLMNOPRSTV"
+NAMES = ["Léa", "Hugo", "Inès", "Karim", "Chloé", "Malik", "Jeanne", "Tom", "Aïcha", "Louis", "Nora", "Paul", "Sofia", "Yanis", "Emma", "Lucas",
+         "Fatou", "Jules", "Clara", "Mehdi", "Alice", "Noé", "Lina", "Adam", "Rose", "Enzo", "Maya", "Théo", "Zoé", "Samir", "Anna", "Rémi",
+         "Élise", "Omar", "Camille", "Victor", "Awa", "Basile", "Lou", "Marius"]
+MOMENTS = ["en commençant sa journée", "avant un examen", "après une longue journée de travail", "un jour de pluie", "pendant une pause",
+           "en rentrant de vacances", "tard dans la nuit", "un jour de fête", "en découvrant l'assistant pour la première fois",
+           "après avoir reçu une bonne nouvelle", "en étant de mauvaise humeur", "en étant pressé par le temps", "un dimanche matin",
+           "avant de partir en voyage", "en revenant après quelques semaines"]
 MOODS = ["le matin", "le soir", "en vouvoyant", "en tutoyant", "sur un ton familier", "sur un ton pressé", "sur un ton timide", "après une longue absence"]
 RULES = dict(
     salutation="Ce sont des salutations et des débuts de discussion : bonjour, ça va, merci, au revoir, qui es-tu, que sais-tu faire. "
@@ -63,11 +82,13 @@ def order(number):
     """Ce qu'on demande au professeur à l'envoi numéro `number` : toujours pareil pour un même numéro, différent d'un numéro à l'autre."""
     draw = random.Random(f"jaris atelier {number}")
     kind = draw.choices(list(SHARE), weights=list(SHARE.values()))[0]
-    found = dict(numero=number, sorte=kind, theme=draw.choice(THEMES), angle=draw.choice(ANGLES))
-    if kind == "texte":
-        found["style"] = draw.choice(STYLES)
     if kind == "salutation":
-        found = dict(numero=number, sorte=kind, ton=draw.choice(MOODS))
+        return dict(numero=number, sorte=kind, ton=draw.choice(MOODS), moment=draw.choice(MOMENTS), prenoms=draw.sample(NAMES, 3))
+    found = dict(numero=number, sorte=kind, theme=draw.choice(THEMES), angle=draw.choice(ANGLES), lettres=sorted(draw.sample(LETTERS, 3)))
+    if kind == "texte":
+        found.update(style=draw.choice(STYLES), prenoms=draw.sample(NAMES, 3))
+    if kind == "consigne":
+        found["nombres"] = sorted(draw.sample(range(2, 13), 3))
     return found
 
 
@@ -77,10 +98,13 @@ def prompt(work, batch=BATCH):
              "Chaque leçon est une question d'un utilisateur suivie de la réponse idéale de Jaris, tout en français."]
     if "theme" in work:
         lines.append(f"Thème : {work['theme']}. Angle : {work['angle']}.")
+        lines.append(f"Chaque leçon porte sur un sujet différent du thème, dont le nom commence par l'une de ces lettres : {', '.join(work['lettres'])}.")
     if "style" in work:
-        lines.append(f"Chaque passage est écrit comme {work['style']}.")
+        lines.append(f"Chaque passage est écrit comme {work['style']}. Prénoms à donner aux personnes : {', '.join(work['prenoms'])}.")
+    if "nombres" in work:
+        lines.append(f"Pour les contraintes de nombre, utilise ces nombres : {', '.join(map(str, work['nombres']))}.")
     if "ton" in work:
-        lines.append(f"Les utilisateurs écrivent {work['ton']}.")
+        lines.append(f"Les utilisateurs écrivent {work['ton']}, {work['moment']}. Certains donnent leur prénom : {', '.join(work['prenoms'])}.")
     lines += [RULES[work["sorte"]],
               "Chaque question est différente des autres. Varie le tutoiement et le vouvoiement, la longueur des questions et les formulations.",
               "Format de sortie : une leçon par ligne, en JSON, avec exactement ces trois champs :",
@@ -102,15 +126,97 @@ def harvest(text):
     return found
 
 
-def call(address, model, text, key=None, heat=.9, wait=300):
-    """Envoie une demande au professeur. Renvoie (sa réponse, jetons lus, jetons écrits) ; les comptes valent 0 s'il ne les donne pas."""
-    body = json.dumps(dict(model=model, messages=[dict(role="user", content=text)], temperature=heat, max_tokens=4096)).encode()
-    head = {"Content-Type": "application/json", **({"Authorization": f"Bearer {key}"} if key else {})}
-    request = urllib.request.Request(address.rstrip("/") + "/chat/completions", body, head)
-    with urllib.request.urlopen(request, timeout=wait) as answer:
-        got = json.loads(answer.read())
-    usage = got.get("usage") or {}
-    return got["choices"][0]["message"]["content"], int(usage.get("prompt_tokens") or 0), int(usage.get("completion_tokens") or 0)
+class Refused(Exception):
+    """Le professeur refuse, et recommencer n'y changerait rien : la clé, le crédit, le nom du modèle ou un réglage."""
+
+
+def problem(error):
+    """Ce que dit un refus du professeur : (son message, le réglage en cause, son code), vides s'il ne dit rien de lisible."""
+    try:
+        said = json.loads(error.read() or b"{}")
+        said = said.get("error", said) if isinstance(said, dict) else {}
+        said = dict(message=said) if isinstance(said, str) else said
+        return str(said.get("message") or ""), str(said.get("param") or ""), str(said.get("code") or said.get("type") or "")
+    except Exception:
+        return "", "", ""
+
+
+def pause(after, attempt):
+    """Les secondes à attendre avant de rappeler un professeur débordé : ce qu'il demande, sinon de plus en plus longtemps."""
+    try:
+        return min(120.0, max(1.0, float(after)))
+    except (TypeError, ValueError):
+        return min(60.0, 5.0 * 2 ** attempt)
+
+
+class Teacher:
+    """Un professeur : un modèle joint à une adresse au format « chat completions ».
+
+    Il s'adapte au service : certains appellent la limite d'écriture « max_completion_tokens », d'autres n'acceptent
+    que leur propre température ; il l'apprend au premier refus. Un service débordé (429, 5xx, coupure) est rappelé
+    après une attente. Une clé refusée, un compte sans crédit ou un modèle inconnu arrêtent tout, avec la raison.
+    """
+
+    def __init__(self, address, model, key=None, extra=None, heat=.9, most=8192, wait=900, tries=6, sleep=time.sleep):
+        self.url, self.model, self.key, self.extra = address.rstrip("/") + "/chat/completions", model, key, dict(extra or {})
+        self.limit, self.heat, self.most, self.wait, self.tries, self.sleep = "max_tokens", heat, most, wait, tries, sleep
+        self.cut = self.thought = 0                   # réponses coupées avant la fin ; jetons de réflexion (comptés parmi les jetons écrits)
+        self.lock = threading.Lock()
+
+    def body(self, text):
+        body = {"model": self.model, "messages": [dict(role="user", content=text)], self.limit: self.most}
+        if self.heat is not None:
+            body["temperature"] = self.heat
+        return {**body, **self.extra}
+
+    def adapt(self, body, param, said):
+        """Vrai si le refus vient d'un réglage que ce service écrit autrement : la demande peut repartir."""
+        if "max_tokens" in body and "max_tokens" not in self.extra and (param == "max_tokens" or "max_completion_tokens" in said):
+            self.limit = "max_completion_tokens"
+            return True
+        if "temperature" in body and "temperature" not in self.extra and (param == "temperature" or "temperature" in said):
+            self.heat = None
+            return True
+        return False
+
+    def ask(self, text):
+        """Envoie une demande. Renvoie (la réponse, jetons lus, jetons écrits) ; les comptes valent 0 si le service ne les donne pas."""
+        last = None
+        for attempt in range(self.tries):
+            body = self.body(text)
+            head = {"Content-Type": "application/json", **({"Authorization": f"Bearer {self.key}"} if self.key else {})}
+            try:
+                with urllib.request.urlopen(urllib.request.Request(self.url, json.dumps(body).encode(), head), timeout=self.wait) as answer:
+                    got = json.loads(answer.read())
+            except urllib.error.HTTPError as e:
+                status, (said, param, code), after = e.code, problem(e), e.headers.get("Retry-After") if e.headers else None
+                if status == 400 and self.adapt(body, param, said):
+                    continue
+                if status in (401, 403):
+                    raise Refused("le professeur n'accepte pas la clé") from None
+                if status == 404:
+                    raise Refused(f"le modèle « {self.model} » n'existe pas à cette adresse") from None
+                if status == 429 and "quota" in (code + " " + said).lower():
+                    raise Refused("le compte du professeur n'a plus de crédit") from None
+                if status in (400, 422):
+                    raise Refused(f"le professeur refuse la demande ({said[:200] or status})") from None
+                last = RuntimeError(f"le professeur répond {status} {said[:120]}".strip())
+                if status != 429 and status < 500:
+                    raise last from None
+                if attempt + 1 < self.tries:
+                    self.sleep(pause(after, attempt))
+                continue
+            except (OSError, ValueError) as e:              # une coupure, une attente dépassée, une réponse illisible
+                last = e
+                if attempt + 1 < self.tries:
+                    self.sleep(pause(None, attempt))
+                continue
+            choice, usage = (got.get("choices") or [{}])[0], got.get("usage") or {}
+            with self.lock:
+                self.cut += choice.get("finish_reason") == "length"
+                self.thought += int((usage.get("completion_tokens_details") or {}).get("reasoning_tokens") or 0)
+            return (choice.get("message") or {}).get("content") or "", int(usage.get("prompt_tokens") or 0), int(usage.get("completion_tokens") or 0)
+        raise last
 
 
 def size(lesson, count):
@@ -128,10 +234,12 @@ def counter():
         return lambda text: max(1, round(len(text) / 4.7))
 
 
-def run(ask, out, target, start=0, trial=None, workers=8, count=None, say=print, clock=time.time, state=None):
+def run(ask, out, target, start=0, trial=None, workers=8, count=None, say=print, clock=time.time, state=None, window=200, floor=.25):
     """Remplit le cahier `out` jusqu'à `target` jetons, en appelant `ask(texte)` -> (réponse, lus, écrits) autant de fois qu'il faut.
 
     Reprend un cahier déjà commencé : ses questions ne sont pas reprises, et les envois repartent du numéro noté dans `state`.
+    S'arrête de lui-même, en disant pourquoi (`arret`), quand le professeur refuse, tombe en panne, ou quand moins de `floor`
+    des leçons des `window` derniers envois sont gardées : il se répète, et chaque envoi de plus coûterait pour presque rien.
     Renvoie le bilan : envois, leçons reçues, gardées, à relire, jetées (et pourquoi), jetons du cahier, jetons lus et écrits par le professeur.
     """
     out, count = Path(out), count or counter()
@@ -142,8 +250,10 @@ def run(ask, out, target, start=0, trial=None, workers=8, count=None, say=print,
         memo = {}
     kept = [x for x in lecons.read(out) if isinstance(x, dict)] if out.exists() else []
     seen = {lecons.plain(x["question"]) for x in kept}
-    bill = dict(envois=0, recues=0, gardees=0, a_relire=0, jetees=0, pourquoi={}, jetons=sum(size(x, count) for x in kept), lus=0, ecrits=0, pannes=0)
-    number, began, told = max(start, int(memo.get("suivant", 0))), clock(), clock()
+    bill = dict(envois=0, recues=0, gardees=0, a_relire=0, jetees=0, pourquoi={}, jetons=sum(size(x, count) for x in kept), lus=0, ecrits=0, pannes=0,
+                secondes=0.0, arret=None)
+    bill["avant"] = bill["jetons"]
+    number, began, told, recent = max(start, int(memo.get("suivant", 0))), clock(), clock(), deque(maxlen=window)
     limit = None if trial is None else number + trial
     out.parent.mkdir(parents=True, exist_ok=True)
 
@@ -161,19 +271,23 @@ def run(ask, out, target, start=0, trial=None, workers=8, count=None, say=print,
             done = next(as_completed(waiting))
             waiting.discard(done)
             bill["envois"] += 1
+            text = None
             try:
                 n, (text, read, written) = done.result()
-            except Exception as e:                           # une panne du professeur : on le dit, on continue ; trop de pannes de suite, on s'arrête
+            except Refused as e:                             # la clé, le crédit, le nom du modèle : recommencer n'y changerait rien
+                bill["arret"] = str(e)
+            except Exception as e:                           # une panne du professeur : on le dit, on continue ; trop de pannes, on s'arrête
                 bill["pannes"] += 1
                 say(f"   envoi raté ({type(e).__name__}: {str(e)[:120]})")
                 if bill["pannes"] >= 20 and bill["pannes"] > bill["envois"] // 2:
-                    say("Trop d'envois ratés : j'arrête. Le cahier garde ce qui est déjà écrit.")
-                    for other in waiting:
-                        other.cancel()
+                    bill["arret"] = "trop d'envois ratés"
+            if text is None:
+                if bill["arret"]:
                     break
                 continue
             bill["lus"], bill["ecrits"] = bill["lus"] + read, bill["ecrits"] + written
-            for lesson in harvest(text):
+            lessons, before = harvest(text), bill["gardees"] + bill["a_relire"]
+            for lesson in lessons:
                 bill["recues"] += 1
                 verdict, why = lecons.check(lesson, seen)
                 if verdict == "jetée":
@@ -187,33 +301,96 @@ def run(ask, out, target, start=0, trial=None, workers=8, count=None, say=print,
                 bill["jetons"] += size(lesson, count)
             book.flush()
             state.write_text(json.dumps(dict(suivant=number - len(waiting))), encoding="utf-8")       # les envois encore en route seront refaits
+            recent.append((len(lessons), bill["gardees"] + bill["a_relire"] - before))
+            if len(recent) == window and sum(k for _, k in recent) < floor * max(1, sum(r for r, _ in recent)):
+                bill["arret"] = f"le professeur se répète ou se trompe trop (moins de {100 * floor:.0f} % de leçons gardées sur les {window} derniers envois)"
+                break
             if clock() - told >= 30:
                 told = clock()
                 speed = bill["jetons"] / max(1e-9, clock() - began)
                 left = (target - bill["jetons"]) / speed if speed > 0 else None
-                say(f"   {bill['envois']} envois · {bill['gardees'] + bill['a_relire']} leçons gardées · {bill['jetons']:,} jetons sur {target:,}".replace(",", " ")
-                    + (f" · reste environ {left / 3600:.1f} h" if left and left > 5400 else f" · reste environ {left / 60:.0f} min" if left else ""))
+                say(f"   {bill['envois']} envois · {bill['gardees'] + bill['a_relire']} leçons gardées sur {bill['recues']} reçues · {fr(bill['jetons'])} jetons sur {fr(target)}"
+                    + (f" · reste environ {fr(left / 3600, 1)} h" if left and left > 5400 else f" · reste environ {left / 60:.0f} min" if left else ""))
+        for other in waiting:                                # après un arrêt : les envois pas encore partis ne partent pas
+            other.cancel()
+    if bill["arret"]:
+        say(f"J'arrête : {bill['arret']}. Le cahier garde ce qui est déjà écrit.")
+    bill["secondes"] = clock() - began
     return bill
+
+
+def fr(number, decimals=0):
+    """Un nombre écrit à la française : 1 234 567, ou 34,7 avec une décimale."""
+    return f"{number:,.{decimals}f}".replace(",", " ").replace(".", ",")
+
+
+def money(dollars):
+    """Une somme en dollars : au centime, ou au dixième de centime quand elle est toute petite."""
+    return fr(dollars, 2 if dollars >= 1 else 3) + " $"
+
+
+def setting(text):
+    """Un réglage « nom=valeur » de la commande : la valeur se lit comme un nombre ou vrai/faux quand c'en est un, sinon comme du texte."""
+    name, equals, value = text.partition("=")
+    if not equals or not name.strip():
+        raise argparse.ArgumentTypeError("un réglage s'écrit nom=valeur, par exemple service_tier=flex")
+    try:
+        return name.strip(), json.loads(value)
+    except ValueError:
+        return name.strip(), value
+
+
+def prices(text):
+    """Le tarif du professeur, « LU,ÉCRIT » : des dollars par million de jetons lus, puis écrits."""
+    try:
+        read, written = (float(x) for x in text.split(","))
+        return read, written
+    except ValueError:
+        raise argparse.ArgumentTypeError("le prix s'écrit LU,ÉCRIT en dollars par million de jetons, par exemple 0.05,0.25") from None
+
+
+def local(address):
+    """Vrai si le professeur tourne sur cette machine : il ne demande alors pas de clé."""
+    return urllib.parse.urlsplit(address).hostname in ("localhost", "127.0.0.1", "::1")
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Faire écrire des leçons pour Jaris par un modèle professeur")
     ap.add_argument("--adresse", required=True, help="l'adresse du professeur, par exemple http://localhost:8000/v1")
     ap.add_argument("--modele", required=True, help="le nom du modèle à cette adresse")
-    ap.add_argument("--sortie", default="cahier.jsonl", help="le cahier à remplir (une leçon par ligne)")
+    ap.add_argument("--sortie", default=str(BOOK), help="le cahier à remplir, une leçon par ligne (par défaut : cahier.jsonl dans le dossier JarisModele)")
     ap.add_argument("--jetons", type=int, default=30_000_000, help="s'arrêter quand le cahier atteint ce nombre de jetons de Jaris")
     ap.add_argument("--essai", type=int, help="seulement ce nombre d'envois, pour voir ce que ça donne")
     ap.add_argument("--ensemble", type=int, default=8, help="envois faits en même temps")
+    ap.add_argument("--reglage", type=setting, action="append", default=[], metavar="NOM=VALEUR",
+                    help="un réglage propre au service du professeur, par exemple service_tier=flex ; peut se répéter")
+    ap.add_argument("--prix", type=prices, metavar="LU,ÉCRIT", help="le tarif du professeur en dollars par million de jetons, pour chiffrer le coût")
     a = ap.parse_args(argv)
     key = os.environ.get(KEY)
-    bill = run(lambda text: call(a.adresse, a.modele, text, key), a.sortie, a.jetons, trial=a.essai, workers=a.ensemble)
+    if not key and not local(a.adresse) and sys.stdin.isatty():
+        key = getpass.getpass("Colle la clé du professeur, puis appuie sur Entrée (rien ne s'affiche, c'est normal) : ").strip() or None
+    teacher = Teacher(a.adresse, a.modele, key, dict(a.reglage))
+    print(f"Professeur : {a.modele}" + "".join(f", {name}={value}" for name, value in a.reglage) + f". Cahier : {a.sortie}.", flush=True)
+    bill = run(teacher.ask, a.sortie, a.jetons, trial=a.essai, workers=a.ensemble)
     got = bill["gardees"] + bill["a_relire"]
+    cost = (lambda read, written: (read * a.prix[0] + written * a.prix[1]) / 1e6) if a.prix else None
     print(f"{a.sortie} : {bill['envois']} envois, {bill['recues']} leçons reçues — {bill['gardees']} gardées, {bill['a_relire']} à relire, {bill['jetees']} jetées")
     for why, n in sorted(bill["pourquoi"].items(), key=lambda x: -x[1]):
         print(f"   jetées, {why} : {n}")
-    print(f"Le cahier fait {bill['jetons']:,} jetons de Jaris.".replace(",", " ") + (f" Le professeur a lu {bill['lus']:,} jetons et en a écrit {bill['ecrits']:,}.".replace(",", " ") if bill["ecrits"] else ""))
+    print(f"Le cahier fait {fr(bill['jetons'])} jetons de Jaris.")
+    if bill["ecrits"]:
+        print(f"Le professeur a lu {fr(bill['lus'])} jetons et en a écrit {fr(bill['ecrits'])}" + (f", dont {fr(teacher.thought)} de réflexion" if teacher.thought else "")
+              + (f" : environ {money(cost(bill['lus'], bill['ecrits']))}." if cost else "."))
+    if teacher.cut:
+        print(f"{teacher.cut} réponses ont été coupées avant la fin : le professeur a atteint sa limite d'écriture.")
     if got and bill["recues"]:
         print(f"Il garde {100 * got / bill['recues']:.0f} % de ce que le professeur écrit.")
+    gained = bill["jetons"] - bill["avant"]
+    if gained > 0 and bill["jetons"] < a.jetons:                 # ce qu'il faudrait pour finir, au rythme de ces envois
+        times = (a.jetons - bill["jetons"]) / gained
+        print(f"Pour finir le cahier ({fr(a.jetons)} jetons), il faudrait encore environ {fr(times * bill['envois'])} envois et {fr(times * bill['secondes'] / 3600, 1)} h"
+              + (f", soit environ {money(cost(times * bill['lus'], times * bill['ecrits']))}" if cost and bill["ecrits"] else "")
+              + ", si le professeur se répète aussi peu qu'ici.")
     return 0 if got else 1
 
 
