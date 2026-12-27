@@ -316,6 +316,7 @@ La façon « deporte » n'a encore jamais tourné sur une vraie carte graphique.
 | `jaris/bareme.py` | ce qu'est l'examen officiel : ses tests, ses poids, les modèles de comparaison |
 | `jaris/lecons.py` | le correcteur des leçons écrites par un modèle professeur (`python -m jaris.lecons cahier.jsonl`) |
 | `jaris/atelier.py` | l'atelier : fait écrire ces leçons par un modèle professeur, des milliers de fois |
+| `jaris/boucle.py` | un essai à part : un Jaris « en boucle » contre un Jaris ordinaire, à calcul égal |
 | `jaris/commun.py`, `jaris/centre.py`, `jaris/poste.py` | l'entraînement à plusieurs : la fusion vérifiée, le serveur commun, le PC qui aide |
 | `jaris/examen.py` | l'examen à 4 niveaux |
 | `jaris/mesure.py`, `jaris/deporte.py` | mesure le plus gros modèle que ta carte graphique peut entraîner ; l'optimiseur qui vit dans la RAM |
@@ -373,6 +374,26 @@ ratées, des réponses qui ne sont pas mot pour mot dans le texte, et 31 leçons
 question. Les 483 « impossible de répondre » ont été relus un par un : 56 étaient faux (la réponse était dans le
 texte) et 30 douteux. L'atelier, lui, n'a pas encore tourné avec un vrai professeur. L'effet des leçons sur la note
 de Jaris n'est pas encore mesuré.
+
+## Un essai : Jaris « en boucle »
+
+Dory 2.0 (NVIDIA, décembre 2026) relit plusieurs fois ses couches du milieu sur chaque jeton, avec les mêmes poids : il
+réfléchit plus longtemps sans avoir plus de paramètres, mais chaque tour coûte du calcul. Or ce qui limite
+l'entraînement de Jaris, c'est le calcul. `jaris/boucle.py` pose donc la question à petite échelle, sans toucher au
+grand modèle : à calcul égal, qui apprend le mieux ?
+
+```bash
+python -m jaris.boucle
+```
+
+Quatre petits modèles de même largeur lisent les mêmes textes dans le même ordre : un normal, son témoin (parti d'autres
+poids, pour savoir ce qui n'est que du hasard), un « en boucle » avec autant de paramètres (il calcule plus par jeton,
+donc il lit moins de jetons), et un « en boucle léger » avec autant de calcul et moins de couches. On compare leur
+erreur sur des textes jamais lus et leur note à l'examen du jour.
+
+Où ça en est : l'essai tourne de bout en bout (vérifié sur de tout petits modèles, trop petits pour conclure). Le vrai
+essai, sur une carte graphique, n'est pas encore fait. La boucle est une version simple de celle de Dory 2.0, et un
+petit modèle ne dit pas tout d'un modèle d'un milliard de paramètres : c'est un premier tri, pas une preuve.
 
 ## Les limites de la version 1
 
