@@ -280,7 +280,8 @@ def test_the_official_exam_compares_jaris_with_the_other_models(tmp_path, monkey
     assert quick["refs"] is None                                                    # les 2 modèles sont déjà mesurés à l'examen rapide : plus de bouton, plus jamais
     assert quick["say"].startswith("Durée estimée : environ 10 minutes pour Jaris. C’est un ordre de grandeur")
     assert quick["note"] == "Les 2 modèles de comparaison sont mesurés, une fois pour toutes, dans les mêmes conditions que Jaris."
-    assert quick["curve"]["points"] == 3 and quick["curve"]["end"] == "26" and quick["curve"]["ref"] == "LFM2-700M : 39"       # sa note au fil de l'entraînement, face au meilleur des autres
+    assert quick["curve"]["points"] == 3 and quick["curve"]["end"] == "26" and quick["curve"]["refs"] == ["LFM2-700M : 39", "Au hasard : 6,5"]       # sa note au fil de l'entraînement, face au meilleur
+    assert quick["curve"]["low"] == 1                                                         # … et à qui répondrait au hasard (Léo : « le hasard a combien de note ? »)
     assert quick["curve"]["table"] == ["Entraînement fait | Note sur 65", "2 % | 14,5", "5 % | 20,2", "8,54 % | 26"]
     assert ["-m", "jaris.official", "--grand", "--rapide", "--suivi", str(tmp_path / "examen.suivi.json")] in desk.launched      # le clic lance l'examen de Jaris
 

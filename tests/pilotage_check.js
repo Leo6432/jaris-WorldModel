@@ -56,7 +56,7 @@ const [url, question, pick = '24', act = ''] = process.argv.slice(2);
           width: r.querySelector('.meter i')?.style.width || '', chance: r.querySelector('.meter b')?.style.left || '', tip: r.title })) })),
         table: [...q('offtable').querySelectorAll('tr')].map(r => tidy([...r.cells].map(c => c.textContent).join(' | '))), note: tidy(q('offnote').textContent),
         curve: { points: q('offplot').querySelector('.ln') ? q('offplot').querySelector('.ln').getAttribute('d').split('L').length : 0, end: tidy(q('offplot').querySelector('text.end')?.textContent),
-          ref: [...q('offplot').querySelectorAll('text')].map(t => tidy(t.textContent)).find(t => t.includes(' : ')) || '', empty: tidy(q('offplot').querySelector('.empty')?.textContent),
+          refs: [...q('offplot').querySelectorAll('text')].map(t => tidy(t.textContent)).filter(t => t.includes(' : ')), low: q('offplot').querySelectorAll('.ref.low').length, empty: tidy(q('offplot').querySelector('.empty')?.textContent),
           table: [...q('offcurve').querySelectorAll('tr')].map(r => tidy([...r.cells].map(c => c.textContent).join(' | '))) } };
     }, mode);
     const official = async () => ({ shown: await page.locator('#official').isVisible(), intro: clean(await page.locator('#offintro').textContent()), rapide: await exam('rapide'), complet: await exam('complet'),
