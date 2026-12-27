@@ -368,7 +368,7 @@ Il a deux cases, une pour l'examen rapide et une pour l'examen complet. Dans cha
 mesurer les modèles de comparaison, voir le temps qu'il reste, arrêter, et comparer les résultats sur un graphique.
 L'entraînement doit être arrêté : la carte ne peut pas faire les deux.
 
-**Trois autres modèles pour comparer** : LFM2-700M, Qwen3.5-0.8B et Qwen3-0.6B passent le même examen, dans les
+**Deux autres modèles pour comparer** : LFM2-700M et Qwen3.5-0.8B passent le même examen, dans les
 mêmes conditions que Jaris (la question posée comme un message, 256 jetons au plus par réponse). Jaris ne s'en sert
 jamais. Chacun se mesure une seule fois à l'examen rapide et une seule fois à l'examen complet, puis son résultat
 est gardé dans `models/references/` : le bouton « Mesurer les modèles de comparaison » du tableau de bord, ou
@@ -420,6 +420,19 @@ carte graphique et relevé sur le tableau de bord (`models/grand.examens.json`) 
 | **Modèle seul** | **8,4 sur 65** | **6,9** | **6,8** |
 
 Il dépasse à peine le hasard : il lit le français, mais il ne sait pas encore répondre par écrit ni coder.
+
+Les deux modèles de comparaison, au même examen rapide, mesurés une fois sur une A100 (`models/references/`) :
+
+| Examen rapide | Jaris à 4,6 % | LFM2-700M | Qwen3.5-0.8B | Au hasard |
+|---|---|---|---|---|
+| Parler français, sur 15 | 4,3 | 5,7 | 5,5 | 3,1 |
+| Comprendre les consignes, sur 15 | 0,9 | 6,5 | 7,2 | – |
+| Coder, sur 20 | 0 | 2,0 | 1,1 | – |
+| Raisonner, sur 15 | 3,2 | 6,0 | 4,2 | 3,8 |
+| **Modèle seul, sur 65** | **8,4** | **20,2** | **18,0** | **6,8** |
+
+En grammaire, les trois font la même note (64 %). L'écart vient de ce que Jaris ne sait pas encore faire : suivre
+une consigne, répondre à une question sur un texte, écrire du code.
 
 Les premiers tests officiels, eux, avaient été passés sans carte graphique sur la même sauvegarde. Ces six tests
 sont passés en complet (`models/grand.officiel.json`) puis en rapide (`models/grand.rapide.json`), pour comparer :

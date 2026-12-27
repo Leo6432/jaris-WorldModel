@@ -295,14 +295,14 @@ def test_one_model_that_fails_to_load_does_not_stop_the_others(monkeypatch, caps
 
     def sit(a, lm_eval, who=None):
         seen.append(who)
-        if who == "Qwen3.5-0.8B":
+        if who == "LFM2-700M":
             raise OSError("ce modèle demande une version plus récente de transformers")
     monkeypatch.setattr(official, "sit", sit)
-    with pytest.raises(SystemExit, match="Pas mesuré : Qwen3.5-0.8B"):
+    with pytest.raises(SystemExit, match="Pas mesuré : LFM2-700M"):
         official.main(["--rapide", "--reference", "toutes"])
-    assert seen == ["LFM2-700M", "Qwen3.5-0.8B", "Qwen3-0.6B"] and "impossible de le mesurer (OSError" in capsys.readouterr().out
+    assert seen == ["LFM2-700M", "Qwen3.5-0.8B"] and "impossible de le mesurer (OSError" in capsys.readouterr().out      # le second est mesuré quand même
     with pytest.raises(OSError):                                                 # un seul modèle demandé : son erreur se voit en entier
-        official.main(["--rapide", "--reference", "Qwen3.5-0.8B"])
+        official.main(["--rapide", "--reference", "LFM2-700M"])
     official.main(["--rapide"])                                                  # et Jaris, comme avant
     assert seen[-1] is None
 
@@ -398,7 +398,7 @@ def test_jaris_retakes_the_exam_whenever_asked_but_another_model_is_measured_onl
     assert sit("LFM2-700M") == [] and "ne se mesure qu'une fois" in capsys.readouterr().out      # un modèle de comparaison : mesuré une fois, plus jamais
     assert sit("LFM2-700M", refaire=True) == []                                   # même en le demandant
     assert sit("LFM2-700M", rapide=False) == full                                # l'examen complet : une fois aussi, à part du rapide
-    assert sit("LFM2-700M", rapide=False) == [] and sit("Qwen3-0.6B") == every   # et chaque modèle a son propre compte
+    assert sit("LFM2-700M", rapide=False) == [] and sit("Qwen3.5-0.8B") == every   # et chaque modèle a son propre compte
     assert sit(rapide=False) == full and sit(rapide=False) == full               # Jaris, lui, repasse aussi le complet quand on veut
     assert official.merged([dict(mode="rapide", jetons=9, points=2, date="2026-12-27"), dict(mode="complet", jetons=5, points=1, date="2026-12-26")],
                            [dict(mode="rapide", jetons=9, points=3, date="2026-12-28"), dict(mode="rapide", jetons=5, points=4, date="2026-12-20")]) == [

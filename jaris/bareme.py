@@ -28,7 +28,7 @@ BONUS = ["cruxeval_output", "mgsm_direct_fr"]
 SLOW = ("cruxeval_output",)                       # … le premier demande 10 réponses par question : il ne passe qu'à l'examen complet
 CAP = 256                                         # jetons au plus par réponse écrite : la limite de Jaris, donnée aussi aux autres modèles
 # D'autres modèles, pour comparer : ils passent le même examen, dans les mêmes conditions. Jaris ne s'en sert jamais.
-REFERENCES = {"LFM2-700M": "LiquidAI/LFM2-700M", "Qwen3.5-0.8B": "Qwen/Qwen3.5-0.8B", "Qwen3-0.6B": "Qwen/Qwen3-0.6B"}
+REFERENCES = {"LFM2-700M": "LiquidAI/LFM2-700M", "Qwen3.5-0.8B": "Qwen/Qwen3.5-0.8B"}
 OTHERS = MODELS / "references"                    # leurs résultats restent dans le projet : on ne les mesure qu'une fois
 # Pour estimer le temps restant : le nombre de questions de chaque test, et ce que coûte une question par rapport
 # aux autres (mesuré sur le grand modèle, sur un processeur). Seules les proportions comptent.

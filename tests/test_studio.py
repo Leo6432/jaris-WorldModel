@@ -348,14 +348,15 @@ def test_the_official_exam_is_launched_followed_and_compared(desk, monkeypatch, 
     seen = desk.official()
     assert not seen["en_cours"] and seen["suivi"] is None and seen["lance"] is None and seen["erreur"] == ""
     assert seen["resultats"] == dict(rapide=dict(jaris=None, references=[], courbe=[]), complet=dict(jaris=None, references=[], courbe=[]))
-    assert seen["total"] == 65 and seen["questions"] == 100 and seen["modeles"] == ["LFM2-700M", "Qwen3.5-0.8B", "Qwen3-0.6B"]
+    assert seen["total"] == 65 and seen["questions"] == 100 and seen["modeles"] == ["LFM2-700M", "Qwen3.5-0.8B"]
     assert seen["minutes"] == dict(rapide=120, complet=720)                         # sans carte graphique : un ordre de grandeur
     desk._pc["carte"] = "NVIDIA GeForce RTX 3070"
     assert desk.official()["minutes"] == dict(rapide=10, complet=60) and "officiel" in desk.state()
 
     exam_file(studio.GRAND / "commun.rapide.json", 26, jetons=911_114_240, taille="milliard")
     exam_file(studio.OTHERS / "LFM2-700M.rapide.json", 39, nom="LFM2-700M", parametres=742_489_344)
-    exam_file(studio.OTHERS / "Qwen3-0.6B.officiel.json", 32.5, mode="complet", nom="Qwen3-0.6B", parametres=596_049_920)
+    exam_file(studio.OTHERS / "Qwen3.5-0.8B.officiel.json", 32.5, mode="complet", nom="Qwen3.5-0.8B", parametres=752_393_024)
+    exam_file(studio.OTHERS / "Qwen3-0.6B.rapide.json", 30, nom="Qwen3-0.6B", parametres=596_049_920)      # un modèle retiré de la liste : son fichier ne compte plus
     (studio.OTHERS / "Qwen3.5-0.8B.rapide.json").write_text("{pas du json", encoding="utf-8")       # un fichier abîmé ne casse pas la page
     seen = desk.official()["resultats"]
     mine = seen["rapide"]["jaris"]
@@ -364,7 +365,7 @@ def test_the_official_exam_is_launched_followed_and_compared(desk, monkeypatch, 
     assert [(c["nom"], c["poids"], c["points"]) for c in mine["capacites"]] == [("Parler français", 15, 6), ("Comprendre les consignes", 15, 6), ("Coder", 20, 8), ("Raisonner", 15, 6)]
     assert mine["tests"]["ifeval"] == dict(note=.4, hasard=.25, questions=100)
     assert [(r["nom"], r["points"], r["parametres"]) for r in seen["rapide"]["references"]] == [("LFM2-700M", 39, 742_489_344)]
-    assert [r["nom"] for r in seen["complet"]["references"]] == ["Qwen3-0.6B"] and seen["complet"]["jaris"] is None
+    assert [r["nom"] for r in seen["complet"]["references"]] == ["Qwen3.5-0.8B"] and seen["complet"]["jaris"] is None
     exam_file(studio.GRAND / "commun.officiel.json", 26, mode="complet", tests=["french_bench_grammar", "french_bench_arc_challenge", "global_mmlu_fr"], jetons=5)
     part = desk.official()["resultats"]["complet"]["jaris"]                          # un examen pas fini : seulement les capacités complètes
     assert part["passes"] == 3 and part["sur"] == 15 and [c["points"] for c in part["capacites"]] == [None, None, None, 6]

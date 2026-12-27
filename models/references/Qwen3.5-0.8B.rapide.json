@@ -1,0 +1,339 @@
+{
+ "tests": {
+  "french_bench_boolqa": {
+   "questions": 100,
+   "notes": {
+    "sample_len": 100.0,
+    "acc,none": 0.83,
+    "acc_norm,none": 0.83
+   },
+   "principale": "acc,none",
+   "hasard": 0.5,
+   "exemple": {
+    "question": " de projet pour le Macintosh, a déclaré que Jobs « aurait fait un excellent roi de France », faisant ainsi allusion à sa personnalité impérieuse et démesurée. Pour ce qui est de son style de management chez Pixar, l’animateur américain Floyd Norman déclare qu’il « était un individu adulte, qui n’a jamais interféré avec le travail des cinéastes ».\n\nQuestion: Jobs avait-il des sautes d'humeur inimaginables durant la période où il dirigeait NeXT ?<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n",
+    "reponse": ""
+   },
+   "secondes": 7
+  },
+  "french_bench_fquadv2": {
+   "questions": 100,
+   "notes": {
+    "sample_len": 100.0,
+    "exact,none": 0.13,
+    "f1,none": 0.3022
+   },
+   "principale": "exact,none",
+   "hasard": 0,
+   "exemple": {
+    "question": ") ou par l'aversion pour les vêtements inconfortables. Hans Asperger avait noté que les adolescents qu'il avait étudiés détestaient la sensation de l'eau sur leur visage. Cette particularité courante chez les Asperger entraîne des problèmes d'hygiène. Cependant, certaines sensations tactiles sont perçues comme plus agréables.\n\nQuestion: Qui avait noté que les adolescent Asperger n'apprécient pas la sensation de l'eau sur leur visage ?\n\nRéponse:<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n",
+    "reponse": "Hans Asperger."
+   },
+   "secondes": 27
+  },
+  "french_bench_fquadv2_bool": {
+   "questions": 100,
+   "notes": {
+    "sample_len": 100.0,
+    "acc,none": 0.51,
+    "acc_norm,none": 0.51
+   },
+   "principale": "acc,none",
+   "hasard": 0.5,
+   "exemple": {
+    "question": "époque moderne et dans la première moitié du XIXe siècle, des esclaves noirs travaillaient dans les plantations de coton de l'est et représentaient une part importante de la population (180 022 esclaves selon le recensement de 1860 ; 394 000 Afro-Américains en 1890).\n\nQuestion: Quel est le premier peuple à avoir colonisé le Texas ?\n\nD'après l'information présente dans le contexte, répondre à la question est:\nA. Possible \nB. Impossible\n\nRéponse:<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n",
+    "reponse": ""
+   },
+   "secondes": 7
+  },
+  "french_bench_fquadv2_genq": {
+   "questions": 100,
+   "notes": {
+    "sample_len": 100.0,
+    "rouge1,none": 0.1736,
+    "f1,none": 0.1336
+   },
+   "principale": "rouge1,none",
+   "hasard": 0,
+   "exemple": {
+    "question": "e simple boutade ? Il faut aussi noter que Sadi Carnot ne déposa jamais aucun brevet et qu’il ne brigua ni chaire ni poste d’examinateur à l’École centrale des arts et manufactures créée en 1829 et chargée de former des ingénieurs pour l’industrie privée. Le 17 août 1830 est créée l’Association polytechnique qui regroupe d’anciens élèves de l’École et à laquelle Sadi Carnot adhère immédiatement.\n\nRéponse: par un mauvais état de santé\n\nQuestion:<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n",
+    "reponse": "La question posée pour obtenir cette réponse était : **« Avez-vous l'intention d'embrasser cette profession, jouait-il un rôle d'ingénieur conseil, avait-il prêté de l'argent à un fabricant ou s'agit-il d'une simple boutade ? »**"
+   },
+   "secondes": 32
+  },
+  "french_bench_fquadv2_hasAns": {
+   "questions": 100,
+   "notes": {
+    "sample_len": 100.0,
+    "exact,none": 0.12,
+    "f1,none": 0.4211,
+    "rouge1,none": 0.4306
+   },
+   "principale": "exact,none",
+   "hasard": 0,
+   "exemple": {
+    "question": ". Lorsque les poètes disent que Pégase a fait apparaître la fontaine Castalie en frappant un rocher, ils ont voulu dire que les poètes et historiens, en illustrant les gestes des princes et des rois conquérants, forment comme de nombreux ruisseaux qui partent de la source Castalie, c’est-à-dire de la fontaine d’éloquence qui rafraîchit la mémoire des hommes ».\n\nQuestion: à quoi mène les combats si ils ne sont pas menés avec prudence ?\n\nRéponse:<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n",
+    "reponse": "Les batailles doivent être menées avec une grande prudence."
+   },
+   "secondes": 29
+  },
+  "french_bench_grammar": {
+   "questions": 100,
+   "notes": {
+    "sample_len": 100.0,
+    "acc,none": 0.64
+   },
+   "principale": "acc,none",
+   "hasard": 0.25,
+   "exemple": {
+    "question": "<|im_start|>system\nRépond au mieux en complétant la question avec une des réponses proposées.<|im_end|>\n<|im_start|>user\nLa phrase suivante est correcte grammaticalement:<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n",
+    "reponse": ""
+   },
+   "secondes": 8
+  },
+  "french_bench_hellaswag": {
+   "questions": 100,
+   "notes": {
+    "sample_len": 100.0,
+    "acc,none": 0.33,
+    "acc_norm,none": 0.35
+   },
+   "principale": "acc,none",
+   "hasard": 0.25,
+   "exemple": {
+    "question": "<|im_start|>user\nHome and Garden: Comment nettoyer l'asphalte. Enlever les résidus lâches de la surface de l'asphalte. Utilisez le balai à franges oblong pour balayer les feuilles, les coupures d'herbe, la saleté et autres résidus qui reposent légèrement sur la surface. Enlever toute la saleté et la crasse rendra la tâche de nettoyage de l'asphalte beaucoup plus facile.<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n",
+    "reponse": ""
+   },
+   "secondes": 12
+  },
+  "french_bench_multifquad": {
+   "questions": 100,
+   "notes": {
+    "sample_len": 100.0,
+    "exact,none": 0.0,
+    "f1,none": 0.2871,
+    "rouge1,none": 0.3086
+   },
+   "principale": "exact,none",
+   "hasard": 0,
+   "exemple": {
+    "question": "Hobbes, publiée en 1651. Cet ouvrage extrêmement célèbre est souvent considéré comme le seul chef-d'œuvre de philosophie politique écrit en anglais. Tirant son titre du monstre biblique, il traite de la formation de l'État et de la souveraineté, comme le montre l'allégorie souvent commentée du frontispice, qui représente le corps de l'État-Léviathan formé des individus qui le composent.\n\nQuestion:  quel est le nom du livre de hobbes ?\n\nRéponse:<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n",
+    "reponse": "Le nom du livre de Hobbes est **Léviathan** (ou *Léviathan*), qui signifie littéralement « le monstre » en anglais."
+   },
+   "secondes": 53
+  },
+  "french_bench_reading_comp": {
+   "questions": 71,
+   "notes": {
+    "sample_len": 71.0,
+    "acc,none": 0.5775
+   },
+   "principale": "acc,none",
+   "hasard": 0.25,
+   "exemple": {
+    "question": "ons vous accueillir à l’aéroport pour vous conduire à votre hôtel. Puis, du 8 au 17 juin, vous allez visiter la capitale de notre pays accompagnés de notre guide, Hervé, qui va vous faire découvrir les musées, les rues, les boutiques mais aussi les restaurants de Paris. N’oubliez pas votre appareil photo ! Les températures en ce moment à Paris sont comprises entre 20 et 24 degrés. Un climat délicieux. À très bientôt. L’équipe de voyagemalin.com<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n",
+    "reponse": ""
+   },
+   "secondes": 10
+  },
+  "french_bench_topic_based_nli": {
+   "questions": 100,
+   "notes": {
+    "sample_len": 100.0,
+    "acc,none": 0.5,
+    "acc_norm,none": 0.5
+   },
+   "principale": "acc,none",
+   "hasard": 0.3333,
+   "exemple": {
+    "question": " thème spécifié, l'avis client est il positif, négatif, ou neutre ?<|im_end|>\n<|im_start|>user\nAvis Client: De passage 24h sur Rennes\nArrive un soir et reparti le lendemain matin.\nTrès belle gare (personnellement j adore le sol en bois exotique, superbe et très chaleureux 😃). La gare est claire, moderne, propre. On se sent bien\nÇa donne envie de revenir… et de repartir … bref de voyager 🤩\n\nA propos du thème \"durée de passage\", l'avis client est<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n",
+    "reponse": ""
+   },
+   "secondes": 8
+  },
+  "french_bench_trivia": {
+   "questions": 100,
+   "notes": {
+    "sample_len": 100.0,
+    "exact,none": 0.0,
+    "f1,none": 0.0812,
+    "rouge1,none": 0.0842,
+    "is_included,none": 0.21
+   },
+   "principale": "exact,none",
+   "hasard": 0,
+   "exemple": {
+    "question": "<|im_start|>user\nProbably including lots of Roquefort, Comte, and Brie, what country eats more cheese per person than any other, according to a 2014 report from the International Dairy Federation?\nAnswer:<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n",
+    "reponse": "According to the 2014 report by the International Dairy Federation (IDF), **France** eats more cheese per person than any other country."
+   },
+   "secondes": 39
+  },
+  "french_bench_vocab": {
+   "questions": 100,
+   "notes": {
+    "sample_len": 100.0,
+    "acc,none": 0.58
+   },
+   "principale": "acc,none",
+   "hasard": 0.25,
+   "exemple": {
+    "question": "<|im_start|>user\nLa phrase suivante est logique sémantiquement:<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n",
+    "reponse": ""
+   },
+   "secondes": 8
+  },
+  "french_bench_xnli": {
+   "questions": 100,
+   "notes": {
+    "sample_len": 100.0,
+    "acc,none": 0.41
+   },
+   "principale": "acc,none",
+   "hasard": 0.3333,
+   "exemple": {
+    "question": "<|im_start|>system\nLa prémisse et l'hypothèse sont elles en accord, neutres en elles, ou en contradiction ?<|im_end|>\n<|im_start|>user\nPrémisse: Je veux dire qu'ils n'ont eu que cinq enfants, l'un d'eux est mort.\n\nHypothèse: Tous leurs enfants ont survécu.\n\nLa prémisse et l'hypothèse sont<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n",
+    "reponse": ""
+   },
+   "secondes": 7
+  },
+  "ifeval": {
+   "questions": 100,
+   "notes": {
+    "sample_len": 100.0,
+    "prompt_level_strict_acc,none": 0.48,
+    "inst_level_strict_acc,none": 0.5664,
+    "prompt_level_loose_acc,none": 0.52,
+    "inst_level_loose_acc,none": 0.5944
+   },
+   "principale": "prompt_level_strict_acc,none",
+   "hasard": 0,
+   "exemple": {
+    "question": "<|im_start|>user\nGiven the sentence \"Two young boys with toy guns and horns.\" can you ask a question? Please ensure that your response is in English, and in all lowercase letters. No capital letters are allowed.<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n",
+    "reponse": "what toy guns are these?\n"
+   },
+   "secondes": 97
+  },
+  "humaneval": {
+   "questions": 100,
+   "notes": {
+    "sample_len": 100.0,
+    "pass@1,create_test": 0.0
+   },
+   "principale": "pass@1,create_test",
+   "hasard": 0,
+   "exemple": {
+    "question": "<|im_start|>user\nfrom typing import List\n\n\ndef has_close_elements(numbers: List[float], threshold: float) -> bool:\n    \"\"\" Check if in given list of numbers, are any two numbers closer to each other than\n    given threshold.\n    >>> has_close_elements([1.0, 2.0, 3.0], 0.5)\n    False\n    >>> has_close_elements([1.0, 2.8, 3.0, 4.0, 5.0, 2.0], 0.3)\n    True\n    \"\"\"<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n",
+    "reponse": "Here is the corrected implementation of the function.\n\nThe original code had a logic error: it was checking if **any** pair of numbers was closer than the threshold, but it was also checking if **all** pairs were closer than the threshold. The correct logic is to check if **at least one** pair satis"
+   },
+   "secondes": 102
+  },
+  "mbpp": {
+   "questions": 100,
+   "notes": {
+    "sample_len": 100.0,
+    "pass_at_1,none": 0.11
+   },
+   "principale": "pass_at_1,none",
+   "hasard": 0,
+   "exemple": {
+    "question": "N]<|im_end|>\n<|im_start|>assistant\nimport heapq as hq\r\ndef heap_queue_largest(nums,n):\r\n  largest_nums = hq.nlargest(n, nums)\r\n  return largest_nums\n[DONE]<|im_end|>\n<|im_start|>user\nYou are an expert Python programmer, and here is your task: Write a python function to find the volume of a triangular prism. Your code should pass these tests:\n\nassert find_Volume(10,8,6) == 240\nassert find_Volume(3,2,2) == 6\nassert find_Volume(1,2,1) == 1\n[BEGIN]<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n",
+    "reponse": "import math\r\n\r\ndef find_Volume(base, height, length):\r\n    \"\"\"\r\n    Calculate the volume of a triangular prism.\r\n    Volume = (1/2) * base * height * length\r\n    \"\"\"\r\n    return (1 / 2) * base * height * length\r\n\r\n# Test cases\nassert find_Volume(10, 8, 6) == 240, f\"Test 1 failed: {find_Volume(10, 8,"
+   },
+   "secondes": 119
+  },
+  "french_bench_arc_challenge": {
+   "questions": 100,
+   "notes": {
+    "sample_len": 100.0,
+    "acc,none": 0.28,
+    "acc_norm,none": 0.24
+   },
+   "principale": "acc,none",
+   "hasard": 0.2508,
+   "exemple": {
+    "question": "<|im_start|>user\nQuestion: Les vents soufflant depuis les océans vers les terres ont généralement une plus grande humidité que les vents soufflant sur la terre. Comment la forte teneur en humidité affecte-t-elle le climat de la zone côtière?\nRéponse:<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n",
+    "reponse": ""
+   },
+   "secondes": 8
+  },
+  "global_mmlu_fr": {
+   "questions": 100,
+   "notes": {
+    "sample_len": 100.0,
+    "acc,none": 0.28
+   },
+   "principale": "acc,none",
+   "hasard": 0.25,
+   "exemple": {
+    "question": "<|im_start|>user\nLe _______ est le terme employé pour décrire l'autorisation et l'acceptation continues des activités d'une entreprise par la société, spécialement parmi les communautés locales et la société civile.\nA. Défense éclairée de ses propres intérêts\nB. Licence sociale d’exploitation\nC. Approbation de la communauté\nD. Responsabilité de la chaîne d'approvisionnement\nAnswer:<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n",
+    "reponse": ""
+   },
+   "secondes": 23
+  },
+  "mgsm_direct_fr": {
+   "questions": 100,
+   "notes": {
+    "sample_len": 100.0,
+    "exact_match,remove_whitespace": 0.0,
+    "exact_match,flexible-extract": 0.15
+   },
+   "principale": "exact_match,flexible-extract",
+   "hasard": 0,
+   "exemple": {
+    "question": "<|im_start|>user\nQuestion : Une robe nécessite 2 rouleaux de fibre bleue et la moitié de cette quantité en fibre blanche. Combien faut-il de rouleaux au total ?\nRéponse :<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n",
+    "reponse": "Pour calculer le nombre total de rouleaux, on commence par déterminer la quantité de fibre bleue nécessaire. Puis, on applique la proportion donnée pour la fibre blanche.\n\n1.  **Quantité de fibre bleue** : La robe nécessite 2 rouleaux de fibre bleue.\n2.  **Quantité de fibre blanche** : La moitié de "
+   },
+   "secondes": 93
+  }
+ },
+ "outil": "lm-evaluation-harness 0.4.13",
+ "protocole": 1,
+ "mode": "rapide",
+ "questions_par_test": 100,
+ "modele": {
+  "nom": "Qwen3.5-0.8B",
+  "depot": "Qwen/Qwen3.5-0.8B",
+  "parametres": 752393024
+ },
+ "machine": "sur la carte graphique (NVIDIA A100-SXM4-80GB)",
+ "capacites": [
+  {
+   "nom": "Parler français",
+   "poids": 15,
+   "points": 5.54,
+   "hasard": 3.08
+  },
+  {
+   "nom": "Comprendre les consignes",
+   "poids": 15,
+   "points": 7.2,
+   "hasard": 0.0
+  },
+  {
+   "nom": "Coder",
+   "poids": 20,
+   "points": 1.1,
+   "hasard": 0.0
+  },
+  {
+   "nom": "Raisonner",
+   "poids": 15,
+   "points": 4.2,
+   "hasard": 3.76
+  },
+  {
+   "nom": "Chercher sur Internet",
+   "poids": 15,
+   "plus_tard": "GAIA, niveau 1"
+  },
+  {
+   "nom": "Utiliser des outils",
+   "poids": 20,
+   "plus_tard": "BFCL V4"
+  }
+ ],
+ "modele_seul": {
+  "points": 18.04,
+  "sur": 65,
+  "hasard": 6.84
+ }
+}

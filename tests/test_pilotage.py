@@ -253,6 +253,7 @@ def test_the_official_exam_compares_jaris_with_the_other_models(tmp_path, monkey
         exam_file(tmp_path / "commun.rapide.json", 26, jetons=1_690_000_000, taille="milliard")
         exam_file(tmp_path / "references" / "LFM2-700M.rapide.json", 39, nom="LFM2-700M", parametres=742_489_344)
         exam_file(tmp_path / "references" / "Qwen3.5-0.8B.rapide.json", 32.5, nom="Qwen3.5-0.8B", parametres=800_000_000)
+        exam_file(tmp_path / "references" / "LFM2-700M.officiel.json", 36.4, mode="complet", nom="LFM2-700M", parametres=742_489_344)
         (tmp_path / "commun.examens.json").write_text(json.dumps([
             dict(mode="rapide", jetons=396_000_000, points=14.5, sur=65), dict(mode="rapide", jetons=990_000_000, points=20.2, sur=65),
             dict(mode="complet", jetons=396_000_000, points=13, sur=65, hasard=6.5, capacites={"Parler français": 3, "Comprendre les consignes": 3, "Coder": 4, "Raisonner": 3},
@@ -272,27 +273,29 @@ def test_the_official_exam_compares_jaris_with_the_other_models(tmp_path, monkey
     assert total["rows"][1]["tip"] == "LFM2-700M : 39 sur 65 (en répondant au hasard : 6,5)"
     assert quick["table"][0] == "Test | Jaris | LFM2-700M | Qwen3.5-0.8B | Au hasard" and len(quick["table"]) == 19 and quick["table"][1] == "Grammaire | 40 % | 60 % | 50 % | 25 %"
     assert quick["go"] == dict(text="Continuer l’examen rapide de Jaris", off=False)       # les 18 tests notés sont passés, il reste le test de maths hors note
-    assert quick["refs"] == dict(text="Mesurer le modèle qui manque", off=False)
-    assert quick["say"].startswith("Durée estimée : environ 10 minutes pour Jaris, environ 10 minutes pour le modèle.")
-    assert quick["note"] == "Pas encore mesuré : Qwen3-0.6B. Chaque modèle se mesure une seule fois à cet examen, puis son résultat est gardé."
+    assert quick["refs"] is None                                                    # les 2 modèles sont déjà mesurés à l'examen rapide : plus de bouton, plus jamais
+    assert quick["say"].startswith("Durée estimée : environ 10 minutes pour Jaris. C’est un ordre de grandeur")
+    assert quick["note"] == "Les 2 modèles de comparaison sont mesurés, une fois pour toutes, dans les mêmes conditions que Jaris."
     assert quick["curve"]["points"] == 3 and quick["curve"]["end"] == "26" and quick["curve"]["ref"] == "LFM2-700M : 39"       # sa note au fil de l'entraînement, face au meilleur des autres
     assert quick["curve"]["table"] == ["Entraînement fait | Note sur 65", "2 % | 14,5", "5 % | 20,2", "8,54 % | 26"]
     assert ["-m", "jaris.official", "--grand", "--rapide", "--suivi", str(tmp_path / "examen.suivi.json")] in desk.launched      # le clic lance l'examen de Jaris
 
-    # la case de l'examen complet, sur la même page : Jaris l'a passé une fois, plus tôt dans son entraînement ; aucun des trois modèles ne l'a passé
-    assert [r["text"] for r in full["blocks"][0]["rows"]] == ["Jaris entraîné à 2 % 13"] and [r["text"].split()[-1] for r in full["blocks"][3]["rows"]] == ["4"]
-    assert full["go"] == dict(text="Lancer l’examen complet de Jaris", off=False) and full["refs"] == dict(text="Mesurer les 3 modèles de comparaison", off=False)
-    assert full["say"].startswith("Durée estimée : environ 60 minutes pour Jaris, environ 3 heures pour les 3 modèles.")
+    # la case de l'examen complet, sur la même page : Jaris l'a passé une fois, plus tôt dans son entraînement ; un seul des deux modèles l'a passé
+    assert [r["text"] for r in full["blocks"][0]["rows"]] == ["Jaris entraîné à 2 % 13", "LFM2-700M 36,4"] and [r["text"].split()[-1] for r in full["blocks"][3]["rows"]] == ["4", "11,2"]
+    assert full["go"] == dict(text="Lancer l’examen complet de Jaris", off=False) and full["refs"] == dict(text="Mesurer le modèle qui manque", off=False)
+    assert full["say"].startswith("Durée estimée : environ 60 minutes pour Jaris, environ 60 minutes pour le modèle.")
     assert full["curve"]["points"] == 0 and full["curve"]["empty"] == "Un seul examen pour l’instant : la courbe se dessinera au prochain, quand il aura appris davantage."
-    assert full["note"] == ("Pour cet examen de Jaris, seules les notes ont été gardées, pas le détail test par test. Pas encore mesurés : LFM2-700M, Qwen3.5-0.8B, Qwen3-0.6B. "
-                            "Chaque modèle se mesure une seule fois à cet examen, puis son résultat est gardé.") and not full["table"]
+    assert full["note"] == ("Pour cet examen de Jaris, seules les notes ont été gardées, pas le détail test par test. Pas encore mesuré : Qwen3.5-0.8B. "
+                            "Chaque modèle se mesure une seule fois à cet examen, puis son résultat est gardé.")
+    assert full["table"][0] == "Test | Jaris | LFM2-700M | Au hasard" and full["table"][1] == "Grammaire | — | 56 % | 25 %"
 
-    seen, desk = look(tmp_path, monkeypatch, "pause", alive=False, official=results, act="refs-complet")      # les 3 modèles passent aussi l'examen complet, une fois
+    seen, desk = look(tmp_path, monkeypatch, "pause", alive=False, official=results, act="refs-complet")      # le modèle qui manque passe l'examen complet, une fois
     assert ["-m", "jaris.official", "--reference", "toutes", "--suivi", str(tmp_path / "examen.suivi.json")] in desk.launched
 
     seen, desk = look(tmp_path, monkeypatch, "en cours", official=results)                 # pendant l'entraînement : la carte est prise, les boutons sont éteints
     for card in (seen["official"]["rapide"], seen["official"]["complet"]):
-        assert card["go"]["off"] and card["refs"]["off"] and card["say"] == "Arrête d’abord l’entraînement : la carte ne peut pas faire les deux."
+        assert card["go"]["off"] and card["say"] == "Arrête d’abord l’entraînement : la carte ne peut pas faire les deux."
+    assert seen["official"]["complet"]["refs"]["off"] and seen["official"]["rapide"]["refs"] is None
     assert not [a for a in desk.launched if "jaris.official" in a]
 
 
