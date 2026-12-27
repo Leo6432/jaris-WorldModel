@@ -16,7 +16,15 @@ PAUSE="${JARIS_PAUSE:-300}"                       # secondes d'attente avant de 
 LOG="$WORK/journal.log"
 mkdir -p "$WORK" && cd "$WORK" || exit 1
 say() { echo "[jaris] $*" | tee -a "$LOG"; }
-PY="${JARIS_PYTHON:-$(command -v python3 || command -v python)}"
+# Le Python de la machine qui connaît PyTorch. Sur les images de Vast.ai, il vit dans /venv/main, et un script de démarrage ne le
+# trouve pas tout seul : on essaie donc plusieurs endroits, et on prend le premier où PyTorch s'importe.
+pick() {
+  for candidate in "${JARIS_PYTHON:-}" ${JARIS_PYTHONS:-/venv/main/bin/python python3 python /opt/conda/bin/python /usr/local/bin/python3}; do
+    [ -n "$candidate" ] && command -v "$candidate" > /dev/null 2>&1 && "$candidate" -c "import torch" 2> /dev/null && { command -v "$candidate"; return 0; }
+  done
+  return 1
+}
+PY="$(pick)" || { say "Je ne trouve pas de Python avec PyTorch sur cette machine : choisis un modèle de lancement « PyTorch »."; exit 3; }
 
 if [ "${1:-}" = "--tours" ]; then                 # la boucle qui tient l'entraînement en route (lancée plus bas, en arrière-plan)
   cd "$WORK/jaris-WorldModel" || exit 1
@@ -50,7 +58,7 @@ if pgrep -f "vast.sh --tours|jaris\.colab" > /dev/null; then
   exit 0
 fi
 if ! "$PY" -c "import torch, sys; sys.exit(0 if torch.cuda.is_available() else 1)" 2> /dev/null; then
-  say "PyTorch ne voit pas de carte graphique ici : choisis un modèle de lancement « PyTorch » et une offre avec une carte NVIDIA."
+  say "PyTorch ($PY) ne voit pas de carte graphique ici : choisis une offre avec une carte NVIDIA."
   exit 3
 fi
 if [ -d jaris-WorldModel/.git ]; then
@@ -63,6 +71,6 @@ cd jaris-WorldModel || exit 4
   || { say "Installation des outils impossible : lis $LOG."; exit 5; }
 export JARIS_MODELE="${JARIS_MODELE:-$WORK/JarisModele}" JARIS_MACHINE="${JARIS_MACHINE:-Vast.ai}" JARIS_PYTHON="$PY" HF_TOKEN
 say "Version du programme : $(git log -1 --format=%s)"
-say "Carte : $("$PY" -c 'import torch; print(torch.cuda.get_device_name(0))' 2> /dev/null)"
+say "Carte : $("$PY" -c 'import torch; print(torch.cuda.get_device_name(0))' 2> /dev/null) ; Python : $PY"
 nohup bash "$WORK/jaris-WorldModel/vast.sh" --tours >> "$LOG" 2>&1 &
 say "Entraînement lancé. Son journal est dans $LOG ; le tableau de bord du PC le montre quelques minutes plus tard."

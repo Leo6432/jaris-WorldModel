@@ -12,6 +12,7 @@ STUB = r'''#!/bin/bash
 # Un faux Python : il note ce qu'on lui demande, et répond comme le vrai le ferait.
 calls="$STUB_DIR/calls"
 case "$1 $2" in
+  "-c import torch") exit "${STUB_NO_TORCH:-0}" ;;
   "-c import torch, sys"*) exit "${STUB_NO_CARD:-0}" ;;
   "-c import torch; print"*) echo "NVIDIA A100-SXM4-40GB" ;;
   "-m pip") echo "pip $*" >> "$calls" ;;
@@ -44,7 +45,7 @@ def rented(tmp_path):
 
     def run(codes="0", **more):
         env = {**os.environ, "JARIS_TRAVAIL": str(work), "JARIS_DEPOT": str(source), "JARIS_BRANCHE": "main", "JARIS_PYTHON": str(stub), "JARIS_PAUSE": "0",
-               "STUB_DIR": str(tmp_path), "STUB_CODES": codes, "HF_TOKEN": "jeton-d-essai", **more}
+               "STUB_DIR": str(tmp_path), "STUB_CODES": codes, "HF_TOKEN": "jeton-d-essai", "JARIS_PYTHONS": "", **more}
         env.pop("JARIS_MODELE", None), env.pop("JARIS_MACHINE", None)
         return subprocess.run(["bash", str(ROOT / "vast.sh")], env={k: v for k, v in env.items() if v is not None}, capture_output=True, text=True, timeout=60)
 
@@ -67,7 +68,20 @@ def test_it_says_what_is_missing_before_anything_costs_money(rented):
     r = run(HF_TOKEN=None)
     assert r.returncode == 2 and "Il manque le jeton Hugging Face" in r.stdout and calls() == []
     r = run(STUB_NO_CARD="1")
-    assert r.returncode == 3 and "PyTorch ne voit pas de carte graphique" in r.stdout and calls() == []
+    assert r.returncode == 3 and "ne voit pas de carte graphique ici" in r.stdout and calls() == []
+    r = run(STUB_NO_TORCH="1")                                                    # aucun Python de la machine ne connaît PyTorch
+    assert r.returncode == 3 and "Je ne trouve pas de Python avec PyTorch" in r.stdout and calls() == []
+
+
+def test_it_finds_the_python_that_knows_pytorch(rented, tmp_path):
+    """Sur les images de Vast.ai, PyTorch vit dans /venv/main : le « python3 » que voit un script de démarrage ne le connaît pas."""
+    run, calls, wait, work = rented
+    system = tmp_path / "python-du-systeme"
+    system.write_text("#!/bin/bash\nexit 1\n", encoding="utf-8")                # un Python sans PyTorch : tout lui échoue
+    system.chmod(0o755)
+    r = run("0", JARIS_PYTHON=None, JARIS_PYTHONS=f"{tmp_path}/absent {system} {tmp_path}/python")
+    assert r.returncode == 0 and f"Python : {tmp_path}/python" in r.stdout and wait("arrêté proprement")
+    assert [c.split()[0] for c in calls()] == ["pip", "colab"]                    # … et c'est bien lui qui installe et qui entraîne
 
 
 def test_the_rented_machine_waits_for_its_turn_trains_and_resumes(rented):
