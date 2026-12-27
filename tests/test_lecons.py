@@ -81,7 +81,10 @@ def test_a_whole_notebook_is_sorted_without_repeats(tmp_path, capsys):
             lesson("salutation", "Bonjour !", "Bonjour, content de te retrouver !"),
             lesson("salutation", "Bonjour !", "Bonjour à toi !"),                                                          # deux fois dans le même cahier
             lesson("consigne", "En exactement six mots, indique la couleur du ciel.", "Par beau temps, le ciel est bleu.")]
-    second.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in rows) + "\npas du JSON\n", encoding="utf-8")
+    # collé à la main depuis une discussion, dans le Bloc-notes de Windows : une marque en tête, des fins de ligne « \r\n », du bavardage, une leçon coupée
+    second.write_text(",\r\n".join(json.dumps(r, ensure_ascii=False) for r in rows[:2]) + "\r\n```\r\nEncore des leçons :\r\n```json\r\n"
+                      + ",\r\n".join(json.dumps(r, ensure_ascii=False) for r in rows[2:])
+                      + '\r\n{"type": "savoir", "question": "coupée\r\n```\r\nBonne lecture !\r\n', encoding="utf-8-sig", newline="")
     done = lecons.sort(lecons.read(second), ["Qui a écrit Les Misérables ?"])
     assert [(verdict, why) for _, verdict, why in done] == [("jetée", "question déjà vue"), ("gardée", ""), ("gardée", ""), ("jetée", "question déjà vue"),
                                                            ("jetée", "consigne non respectée : 6 mots"), ("jetée", "sorte inconnue")]

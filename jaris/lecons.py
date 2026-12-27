@@ -164,10 +164,12 @@ def check(lesson, seen=()):
 
 
 def read(path):
-    """Les leçons d'un cahier ; une ligne illisible devient None."""
+    """Les leçons d'un cahier, même collé à la main depuis une discussion : seules les lignes qui commencent par une accolade
+    comptent (le reste est du bavardage autour), et une leçon illisible, coupée par exemple, devient None."""
     out = []
-    for line in Path(path).read_text(encoding="utf-8").split("\n"):
-        if line.strip():
+    for line in Path(path).read_text(encoding="utf-8-sig").split("\n"):       # « -sig » : le Bloc-notes de Windows marque parfois le début du fichier
+        line = line.strip().rstrip(",")
+        if line.startswith("{"):
             try:
                 out.append(json.loads(line))
             except ValueError:
