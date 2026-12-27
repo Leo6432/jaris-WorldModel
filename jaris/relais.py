@@ -19,13 +19,14 @@ import urllib.request
 from pathlib import Path
 
 from .annonce import FILE as NEWS, REPO as PUBLIC, machine
-from .versions import GRAND
+from .versions import ASIDE, BOOK, GRAND, NOTE
 
 REPO = "Jaris53/jaris-commun-modele"                        # le dépôt privé où vit la sauvegarde
 BATON = "relais.json"                                       # le témoin : ce que contient la sauvegarde en ligne, et qui l'a envoyée
 SAVE = ("commun.pt", "commun.suite.pt")                     # les deux fichiers sans lesquels on ne peut pas reprendre
 FILES = SAVE + ("commun.suivi.json", "flux/flux.npz", "flux/controle.npy")
 EXAMS = "examens"                                           # en ligne, le dossier des résultats de l'examen officiel (jaris/official.py)
+LESSONS = "lecons"                                          # en ligne, le dossier des leçons (jaris/lecons.py), que chaque machine recopie avant d'entraîner
 LIVE = ("textes", "en cours", "sauvegarde", "refroidit", "recul")      # ce que dit une machine qui entraîne
 ALIVE = 30 * 60                                             # secondes sans nouvelles : la machine a sans doute été coupée
 
@@ -143,6 +144,29 @@ class Relay:
             shutil.copyfile(got, folder / (name + ".part"))
             os.replace(folder / (name + ".part"), folder / name)
         return names
+
+    def teach(self, local, names=(BOOK, ASIDE, NOTE)):
+        """Garde en ligne les leçons de ce dossier, rangées à part de la sauvegarde (dossier « lecons »). Renvoie les noms envoyés."""
+        from huggingface_hub import CommitOperationAdd
+        api, found = self.hub(), [name for name in names if (Path(local) / name).is_file()]
+        if found:
+            api.create_repo(self.repo, repo_type="model", private=True, exist_ok=True)
+            api.create_commit(self.repo, repo_type="model", commit_message="leçons",
+                              operations=[CommitOperationAdd(f"{LESSONS}/{name}", (Path(local) / name).read_bytes()) for name in found])
+        return found
+
+    def lessons(self, local, names=(BOOK, ASIDE, NOTE)):
+        """Recopie dans ce dossier les leçons gardées en ligne, et renvoie leurs noms. Sans leçons en ligne, le dossier n'est pas touché."""
+        from huggingface_hub import hf_hub_download
+        api, local = self.hub(), Path(local)
+        online = set(api.list_repo_files(self.repo, repo_type="model"))
+        found = [name for name in names if f"{LESSONS}/{name}" in online]
+        for name in found:
+            got = hf_hub_download(self.repo, f"{LESSONS}/{name}", repo_type="model", token=getattr(api, "token", None))
+            local.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(got, local / (name + ".part"))
+            os.replace(local / (name + ".part"), local / name)
+        return found
 
     def fetch(self, local):
         """Télécharge la sauvegarde en ligne dans ce dossier. Chaque fichier prend sa place d'un coup, une fois tout arrivé."""

@@ -303,6 +303,100 @@ def test_someone_else_can_hand_out_the_pieces(words, tmp_path):
     assert given == ["wiki"] and f.pools["wiki"].size > 0 and f.cursor["wiki"] == 0
 
 
+def notebook(path, n, extra=()):
+    """Un cahier de leçons comme en écrit le correcteur (jaris/lecons.py) : une leçon par ligne."""
+    rows = [dict(type="savoir", question=f"Combien font {i} et {i + 1} ?", reponse=f"{2 * i + 1}.") for i in range(n)] + list(extra)
+    path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+    return path
+
+
+def test_lessons_are_written_the_way_jaris_reads_conversations(words, tmp_path, monkeypatch):
+    """Une leçon répond souvent en trois mots, exprès : elle ne passe pas par le tri des conversations, qui jette les réponses expédiées."""
+    book = notebook(tmp_path / "lecons.jsonl", 600, [dict(type="savoir", question="Que veut dire <fin> ?", reponse="C'est la marque de fin."),
+                                                     dict(type="savoir", question="Qui es-tu ?", reponse="Je suis ChatGPT."),       # une autre IA : pas lue
+                                                     dict(type="savoir", question="", reponse="rien"), "pas une leçon"])
+    texts = flux.lessons(book)
+    assert len(texts) == 601 and texts[6] == "<toi>Combien font 6 et 7 ?<jaris>13.<fin>" and texts[-1] == "<toi>Que veut dire < fin> ?<jaris>C'est la marque de fin.<fin>"
+    assert flux.lessons(tmp_path / "absent.jsonl") == [] and flux.lessons(None) == []
+    count, size = flux.weigh(book)
+    assert count == 601 and size == len(flux.tokens(texts)) and flux.weigh(book, words=tok.NOW) == (count, size)
+    assert abs(flux.weigh(book, sample=100)[1] - size) < .1 * size and flux.weigh(tmp_path / "absent.jsonl") == (0, 0)       # compté sur un échantillon : à peu près pareil
+
+    monkeypatch.setattr(flux, "LESSON_ROWS", 250)
+    first, second = ([t for k in ks for t in flux.piece("lecons", k, FakeNet(), book=book)] for ks in ((0, 1, 2), (3, 4, 5)))
+    assert sorted(first) == sorted(second) == sorted(texts) and first != second and first != texts      # tout le cahier à chaque passage, dans un autre ordre
+    ids = flux.tokens(flux.piece("lecons", 0, FakeNet(), book=book))
+    assert int((ids == tok.END).sum()) == 250 and "Combien font" in tok.decode(ids[:200])
+    assert flux.piece("lecons", -1, FakeNet(), book=book) == []                                         # le contrôle n'en contient pas : son erreur reste comparable
+    assert len(flux.lesson_piece(book, 0, leak=lambda text: "font 6 et 7" in text or "font 7 et 8" in text)) in (248, 249, 250)
+    assert not any("font 6 et 7" in t for k in range(3) for t in flux.lesson_piece(book, k, leak=lambda text: "font 6 et 7" in text))
+
+    # la part des leçons : de quoi relire chaque leçon 33 fois sur tout le plan, 5 % de la lecture au plus
+    assert flux.share(0) == 0 and flux.share(200_000) == pytest.approx(33 * 200_000 / flux.PLAN) and .0003 < flux.share(200_000) < .0004
+    assert .049 < flux.share(30_000_000) < .05 and flux.share(31_000_000) == .05 and flux.share(7000, 10 ** 6) == .05
+    assert not flux.enough(4000) and flux.enough(8200) and flux.enough(300, 32) and not flux.enough(200, 32)
+
+
+def test_flux_reads_lessons_for_a_small_share_taken_from_web_pages(words, tmp_path):
+    book = notebook(tmp_path / "lecons.jsonl", 600)
+    size, room = flux.weigh(book)[1], {**ROOM, "lecons": 3_000}
+    plain = flux.Flux(tmp_path / "sans", 32, room=ROOM, net=FakeNet())
+    assert plain.taught is None and plain.parts == flux.PARTS                                   # sans cahier : rien ne change
+    f = flux.Flux(tmp_path / "avec", 32, room=room, net=FakeNet(), book=book, planned=1000 * size)
+    assert f.taught == dict(lecons=600, jetons=size, part=pytest.approx(.033)) and f.parts["lecons"] == pytest.approx(.033)
+    assert f.parts["web"] == pytest.approx(.63 - .033) and sum(f.parts.values()) == pytest.approx(1)     # leur place est prise sur les pages web
+    assert all(f.parts[s] == flux.PARTS[s] for s in flux.PARTS if s != "web")
+    f.wait(lambda line: None, limit=60)
+    f.close()
+    f.thread.join(10)
+    pool, rng = f.pools["lecons"], np.random.default_rng(0)
+    before = pool.debt
+    x, _ = f.batch(6000, rng)
+    assert x.shape == (6000, 32) and 120 < (pool.debt - before) / 32 < 290                      # environ 198 textes sur 6 000 viennent des leçons
+    assert f.used["lecons"] == pool.debt - before and sum(f.used.values()) == 6000 * 32         # ce qu'il a vraiment lu de chaque source, leçons comprises
+    assert f.read["lecons"] > 0 and "Combien font" in tok.decode(pool.data[:300])
+    f.batch(4, rng, "val")
+    plain.checks()
+    assert np.array_equal(np.load(tmp_path / "avec" / "controle.npy"), np.load(tmp_path / "sans" / "controle.npy"))     # le contrôle ne change pas
+
+    f.save()                                                                                    # reprendre : la réserve de leçons revient telle quelle
+    again = flux.Flux(tmp_path / "avec", 32, room=room, net=FakeNet(), book=book, planned=1000 * size)
+    assert again.cursor == f.cursor and again.pools["lecons"].size == pool.size > 0 and np.array_equal(again.pools["lecons"].data, pool.data)
+    assert again.used == f.used and again.used["lecons"] > 0                                    # … et le compte de ce qu'il a lu aussi
+    notebook(book, 700)                                                                         # le cahier a grossi : sa réserve repart vide, pour lire les nouvelles tout de suite
+    grown = flux.Flux(tmp_path / "avec", 32, room=room, net=FakeNet(), book=book, planned=1000 * size)
+    assert grown.taught["lecons"] == 700 and grown.pools["lecons"].size == 0 and grown.cursor == f.cursor and grown.pools["web"].size == f.pools["web"].size
+    assert flux.Flux(tmp_path / "avec", 32, room=ROOM, net=FakeNet()).parts == flux.PARTS       # le cahier retiré : l'entraînement reprend sans lui
+
+    plain.wait(lambda line: None, limit=60)                                                     # un entraînement commencé sans leçons les prend en route
+    plain.close()
+    plain.thread.join(10)
+    plain.save()
+    later = flux.Flux(tmp_path / "sans", 32, room=room, net=FakeNet(), book=book, planned=1000 * size)
+    assert later.pools["lecons"].size == 0 and later.pools["web"].size == plain.pools["web"].size > 0 and later.cursor["web"] == plain.cursor["web"]
+    later.wait(lambda line: None, limit=60)
+    later.close()
+    assert later.ready() and later.pools["lecons"].size > 0
+
+    tiny = flux.Flux(tmp_path / "petit", 32, room=ROOM, net=FakeNet(), book=notebook(tmp_path / "petit.jsonl", 5))
+    assert tiny.parts == flux.PARTS and tiny.taught["lecons"] == 5 and tiny.taught["part"] == 0  # trop petit pour être lu : il le dit, sans le lire
+
+
+def test_the_training_reads_the_notebook_put_next_to_the_model(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(flux, "ROOM", {**ROOM, "lecons": 3_000})
+    notebook(tmp_path / "lecons.jsonl", 600)
+    grand.train(options(tmp_path, jetons=1200), net=FakeNet())
+    board, said = json.loads((tmp_path / "commun.suivi.json").read_text(encoding="utf-8")), capsys.readouterr().out
+    assert board["etat"] == "fini" and board["textes"]["lecons"]["lecons"] == 600 and board["textes"]["lecons"]["part"] == .05 and board["textes"]["lus"]["lecons"] > 0
+    assert board["textes"]["lecons"]["lus"] >= 0 and board["textes"]["lecons"]["lus"] % 32 == 0    # jetons de leçons vraiment lus : des textes entiers de 32 jetons
+    assert "Leçons : 600 leçons, environ " in said and "Elles font 5.000 % de la lecture ; chaque leçon sera relue au plus 33 fois." in said
+    (tmp_path / "ailleurs").mkdir()
+    notebook(tmp_path / "ailleurs" / "lecons.jsonl", 3)
+    grand.train(options(tmp_path / "ailleurs", jetons=600), net=FakeNet())
+    assert "Leçons : le cahier est encore trop petit pour être lu (3 leçons" in capsys.readouterr().out
+    tok.use(None)
+
+
 def options(folder, **more):
     a = dict(taille="mini", methode="deporte", heures=None, jetons=3000, sequences=2, groupe=2, libres=None, chevauche=None, contexte=32, lr=None, horizon=8, monde=.2,
              sauver=999, examen=9999, questions=5, controle=2, journal=2, seed=1, textes=str(folder / "flux"), puissance=1., chaleur=0,

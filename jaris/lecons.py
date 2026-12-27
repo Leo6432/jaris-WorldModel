@@ -3,6 +3,8 @@
     python -m jaris.lecons cahier.jsonl                        contrôle un cahier : ce qui est gardé, jeté, et pourquoi
     python -m jaris.lecons cahier.jsonl --garder bon.jsonl     … et écrit les leçons gardées
     python -m jaris.lecons lot2.jsonl --deja lot1.jsonl        les questions déjà présentes dans un autre cahier sont jetées
+    python -m jaris.lecons cahier.txt --envoyer                … et donne les leçons gardées à lire à Jaris : rangées à côté du grand
+                                                               modèle et gardées en ligne, son prochain entraînement les lira
 
 Un cahier est un fichier d'une leçon par ligne : {"type": "consigne", "question": "…", "reponse": "…"}.
 Quatre sortes de leçons : « salutation », « consigne » (une contrainte à respecter à la lettre), « texte » (répondre
@@ -23,6 +25,7 @@ from collections import Counter
 from pathlib import Path
 
 KINDS = ("salutation", "consigne", "texte", "savoir")
+SHOWN = 12                                        # leçons jetées montrées en exemple
 IMPOSSIBLE = "Impossible de répondre avec ce texte."
 SHORT = dict(salutation=40, savoir=40)            # mots au plus dans la réponse de ces leçons
 NUMBERS = {w: n for n, w in enumerate("zéro un deux trois quatre cinq six sept huit neuf dix onze douze treize quatorze quinze seize "
@@ -53,9 +56,29 @@ def sentences(text):
 
 
 def passage(question):
-    """Le passage d'une leçon « texte » (ce qui est entre guillemets), ou None s'il n'y en a pas."""
-    found = re.search(r"«\s*(.+?)\s*»", question, re.S)
-    return found.group(1) if found and len(sentences(found.group(1))) >= 2 else None
+    """Le passage d'une leçon « texte » : le plus long morceau entre guillemets, s'il fait au moins deux phrases. Sinon None.
+
+    Un passage cite parfois un mot entre guillemets, et la question aussi (« que signifie « Antiquité tardive » ? ») : on suit donc
+    les guillemets qui s'ouvrent et se ferment, et on garde le morceau le plus long.
+    """
+    spans, depth, start = [], 0, 0
+    for i, c in enumerate(question):
+        if c == "«":
+            start, depth = (i + 1 if depth == 0 else start), depth + 1
+        elif c == "»" and depth:
+            depth -= 1
+            if depth == 0:
+                spans.append(question[start:i].strip())
+    best = max(spans, key=len, default="")
+    return best if len(sentences(best)) >= 2 else None
+
+
+def asked(question):
+    """Vrai si une leçon « texte » pose bien une question sur son passage. Vu dans les premiers vrais cahiers : une leçon « texte » sur
+    trente s'arrêtait à « Lis cette notice : « … » », sans rien demander. Une question a un « ? », ou une consigne d'au moins six mots."""
+    first, last = question.find("«"), question.rfind("»")
+    around = question[:first] + " " + question[last + 1:] if 0 <= first < last else question
+    return "?" in around or len(re.findall(r"[^\W_]+", around)) >= 6
 
 
 def constraints(question):
@@ -143,24 +166,28 @@ def check(lesson, seen=()):
         return "jetée", "nomme une autre IA"
     if leaked(q + "\n" + a):
         return "jetée", "reprend une question de l'examen"
-    real = kind(lesson)
+    real, checked = kind(lesson), lesson.get("verifie") is True      # « verifie » : quelqu'un a relu cette leçon et la tient pour juste
     if real == "texte":
+        if not passage(q):
+            return "jetée", "le passage n'est pas entre guillemets « »"
+        if not asked(q):
+            return "jetée", "aucune question n'est posée sur le texte"
         if plain(a) == plain(IMPOSSIBLE):
-            return "à relire", "dit « impossible » : vérifier que la réponse manque bien dans le texte"
+            return ("gardée", "") if checked else ("à relire", "dit « impossible » : vérifier que la réponse manque bien dans le texte")
         if plain(a) not in plain(passage(q)):
             return "jetée", "la réponse n'est pas mot pour mot dans le texte"
         return ("jetée", "réponse trop longue pour une réponse tirée du texte") if words(a)[1] > 25 else ("gardée", "")
     if real == "consigne":
         rules = constraints(q)
         if not rules:                                           # une consigne qu'aucune règle ne sait vérifier
-            return "à relire", "consigne que le programme ne sait pas vérifier"
+            return ("gardée", "") if checked else ("à relire", "consigne que le programme ne sait pas vérifier")
         failed = [name for name, ok in rules if not ok(a)]
         return ("jetée", "consigne non respectée : " + ", ".join(failed)) if failed else ("gardée", "")
     if words(a)[1] > SHORT[real]:
         return "jetée", "réponse trop longue"
     if real == "salutation" and "jaris" in plain(a) and not ASKS_NAME.search(q) and "jaris" not in plain(q):
         return "jetée", "dit son nom sans qu'on le lui demande"
-    return ("à relire", "un fait : le programme ne sait pas s'il est juste") if real == "savoir" else ("gardée", "")
+    return ("à relire", "un fait : le programme ne sait pas s'il est juste") if real == "savoir" and not checked else ("gardée", "")
 
 
 def read(path):
@@ -189,12 +216,66 @@ def sort(lessons, before=()):
     return out
 
 
-def main(argv=None):
+def ready(lesson, verdict):
+    """Vrai si Jaris peut lire cette leçon : le programme l'a vérifiée, ou c'est un fait simple (les 22 des cahiers d'essai étaient tous justes).
+
+    Les autres « à relire » attendent : un « impossible de répondre » sur neuf était faux dans les cahiers d'essai, et une leçon fausse
+    apprend le contraire de ce qu'on veut.
+    """
+    return verdict == "gardée" or (verdict == "à relire" and kind(lesson) == "savoir")
+
+
+def merged(*books):
+    """Plusieurs cahiers en un seul, sans deux fois la même question : la première venue reste."""
+    seen, out = set(), []
+    for lesson in (x for book in books for x in book):
+        if isinstance(lesson, dict) and isinstance(lesson.get("question"), str) and isinstance(lesson.get("reponse"), str) and plain(lesson["question"]) not in seen:
+            seen.add(plain(lesson["question"]))
+            out.append({name: lesson[name] for name in ("type", "question", "reponse", "a_relire") if name in lesson})
+    return out
+
+
+def gather(done, home, relay=None, weigh=None):
+    """Donne à lire à Jaris les leçons d'un cahier contrôlé : elles rejoignent celles déjà rangées à côté du grand modèle (et celles
+    gardées en ligne, si `relay` est donné), puis le tout est renvoyé en ligne, avec un résumé pour le tableau de bord.
+
+    `weigh(cahier)` donne ses jetons. Renvoie (leçons prêtes, dont nouvelles, en attente, jetons des leçons prêtes).
+    """
+    import os
+    import tempfile
+    from .versions import ASIDE, BOOK, NOTE
+    home = Path(home)
+    home.mkdir(parents=True, exist_ok=True)
+    stored = lambda folder, name: read(Path(folder) / name) if (Path(folder) / name).is_file() else []
+    book, aside = stored(home, BOOK), stored(home, ASIDE)
+    if relay:                                                   # une autre machine a pu en envoyer d'autres : rien ne se perd
+        with tempfile.TemporaryDirectory() as far:
+            relay.lessons(far)
+            book, aside = book + stored(far, BOOK), aside + stored(far, ASIDE)
+    old = len(merged(book))
+    book = merged(book, [x for x, verdict, _ in done if ready(x, verdict)])
+    known = {plain(x["question"]) for x in book}
+    aside = [x for x in merged(aside, [dict(x, a_relire=why) for x, verdict, why in done if verdict == "à relire" and not ready(x, verdict)])
+             if plain(x["question"]) not in known]
+    for name, lessons in ((BOOK, book), (ASIDE, aside)):
+        (home / (name + ".part")).write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in lessons), encoding="utf-8")
+        os.replace(home / (name + ".part"), home / name)
+    size = weigh(home / BOOK) if weigh else 0
+    (home / NOTE).write_text(json.dumps(dict(lecons=len(book), jetons=size, attente=len(aside))), encoding="utf-8")
+    if relay:
+        relay.teach(home)
+    return len(book), len(book) - old, len(aside), size
+
+
+def main(argv=None, relay=None):
     ap = argparse.ArgumentParser(description="Contrôler un cahier de leçons écrit par un modèle professeur")
     ap.add_argument("cahier")
     ap.add_argument("--deja", nargs="*", default=[], help="des cahiers déjà contrôlés : leurs questions ne sont pas reprises")
     ap.add_argument("--garder", help="écrire ici les leçons gardées (et celles à relire, si --relire n'est pas donné)")
     ap.add_argument("--relire", help="écrire ici, à part, les leçons que le programme ne sait pas vérifier")
+    ap.add_argument("--envoyer", action="store_true", help="donner les leçons gardées à lire à Jaris : rangées à côté du grand modèle et gardées en ligne")
+    ap.add_argument("--local", help="avec --envoyer : le dossier du grand modèle sur cette machine (par défaut : JarisModele)")
+    ap.add_argument("--depot", help="avec --envoyer : le dépôt privé où les garder en ligne (par défaut : celui du relais, jaris/relais.py)")
     a = ap.parse_args(argv)
     before = [x["question"] for path in a.deja for x in read(path) if isinstance(x, dict) and isinstance(x.get("question"), str)]
     done = sort(read(a.cahier), before)
@@ -202,9 +283,11 @@ def main(argv=None):
     print(f"{a.cahier} : {len(done)} leçons — {count['gardée']} gardées, {count['à relire']} à relire, {count['jetée']} jetées")
     for why, n in Counter(why for _, verdict, why in done if verdict == "jetée").most_common():
         print(f"   jetées, {why} : {n}")
-    for lesson, verdict, why in done:
-        if verdict == "jetée" and isinstance(lesson, dict):
-            print(f"      ✗ {str(lesson.get('question'))[:70]!r} -> {str(lesson.get('reponse'))[:50]!r}")
+    thrown = [lesson for lesson, verdict, _ in done if verdict == "jetée" and isinstance(lesson, dict)]
+    for lesson in thrown[:SHOWN]:
+        print(f"      - {str(lesson.get('question'))[:70]!r} -> {str(lesson.get('reponse'))[:50]!r}")
+    if len(thrown) > SHOWN:
+        print(f"      … et {len(thrown) - SHOWN} autres")
     for why, n in Counter(why for _, verdict, why in done if verdict == "à relire").most_common():
         print(f"   à relire, {why} : {n}")
     write = lambda path, kept: Path(path).write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in kept), encoding="utf-8")
@@ -212,6 +295,36 @@ def main(argv=None):
         write(a.garder, [x for x, verdict, _ in done if verdict == "gardée" or (verdict == "à relire" and not a.relire)])
     if a.relire:
         write(a.relire, [dict(x, a_relire=why) for x, verdict, why in done if verdict == "à relire"])
+    if a.envoyer:
+        from . import flux, tokenizer as tok
+        from .grand import WORDS
+        from .relais import REPO, Relay
+        from .versions import GRAND
+        home, fr = Path(a.local or GRAND), lambda n: f"{n:,}".replace(",", " ")
+        relay = relay or Relay(a.depot or REPO, say=lambda line: None)
+        offline = relay.missing()
+        pieces = tok.Pieces(Path(WORDS).read_text(encoding="utf-8"))       # un tokenizer à part : celui du programme n'est pas changé
+        weigh = lambda book: flux.weigh(book, words=pieces)[1]
+        try:
+            total, new, waiting, size = gather(done, home, None if offline else relay, weigh)
+        except Exception as e:                                  # pas d'Internet à cet instant : les leçons sont au moins rangées sur cette machine
+            offline = f"L'envoi en ligne n'a pas marché ({type(e).__name__})."
+            total, new, waiting, size = gather(done, home, None, weigh)
+        try:
+            planned = int(json.loads((home / "commun.suivi.json").read_text(encoding="utf-8"))["prevu_jetons"])
+        except (OSError, ValueError, KeyError, TypeError):
+            planned = flux.PLAN
+        print(f"Leçons prêtes pour Jaris : {fr(total)} (environ {fr(size)} jetons), dont {fr(new)} nouvelles.")
+        if waiting:
+            print(f"En attente d'une vérification, pas encore lues : {fr(waiting)}.")
+        where = "Elles sont gardées en ligne" if not offline else f"{offline} Les leçons sont rangées sur cette machine seulement"
+        if flux.enough(size):
+            print(where + (" : le prochain entraînement, sur le PC ou sur une carte prêtée, les lira tout seul." if not offline else
+                           " : l'entraînement d'ici les lira, pas celui d'une autre machine."))
+            print(f"Elles feront {100 * flux.share(size, planned):.3f} % de sa lecture ; chaque leçon sera relue au plus {flux.REREADS} fois.")
+        else:
+            print(where + ".")
+            print(f"Le cahier est encore trop petit pour être lu ({fr(size)} jetons) : il en faut au moins 8 200, soit à peu près 250 leçons.")
     return 0
 
 

@@ -34,7 +34,7 @@ from jaris.bareme import EXAM, GUESS, OTHERS, QUICK, REFERENCES, gather, merged,
 from jaris.colab import DRIVE
 from jaris.machine import Watch
 from jaris.prevision import forecast, soon
-from jaris.versions import GRAND, following, latest
+from jaris.versions import GRAND, NOTE, following, latest
 
 ROOT = Path(__file__).parent
 WEB, MODELS, CORPUS = ROOT / "web", ROOT / "models", ROOT / "data" / "corpus"
@@ -184,6 +184,7 @@ class Studio:
             if not self.alive("examen") and time.time() - self.gathered >= 300:
                 self.gathered = time.time()
                 gather(relay, self.home(), OTHERS)
+                relay.lessons(GRAND)                          # … et les leçons envoyées d'une autre machine (jaris/lecons.py)
         except Exception:
             pass
 
@@ -193,6 +194,14 @@ class Studio:
                 self.hear()
                 time.sleep(every)
         threading.Thread(target=loop, daemon=True).start()
+
+    def lessons(self):
+        """Le résumé du cahier de leçons rangé à côté du grand modèle (jaris/lecons.py) : leçons, jetons, en attente. None sans cahier."""
+        try:
+            seen = json.loads((GRAND / NOTE).read_text(encoding="utf-8"))
+            return dict(lecons=int(seen["lecons"]), jetons=int(seen["jetons"]), attente=int(seen.get("attente") or 0)) if seen.get("lecons") else None
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
 
     def references(self):
         """Les modèles connus qui ont passé le même examen que Jaris (jaris/reference.py), du meilleur au moins bon."""
@@ -292,7 +301,7 @@ class Studio:
             seen.update(machine=self.watch.now, mesures=list(self.watch.past), journal=tail(GRAND / "journal.log", 14),
                         tourne=self.alive("train"), prevision=forecast(run.get("examens"), run.get("prevu_jetons")), pret=self.away,
                         relais=dict(en_ligne=self.far["baton"]) if self.relay else None, references=self.references(), bientot=soon(run),
-                        officiel=self.official(),
+                        officiel=self.official(), lecons=self.lessons(),
                         arret=(GRAND / "commun.stop").exists())      # l'arrêt est demandé, pas encore fait : la page le dit tout de suite
         return seen
 

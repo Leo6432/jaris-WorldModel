@@ -50,21 +50,22 @@ def exam_file(path, total, mode="rapide", tests=None, **model):
     path.write_text(json.dumps(data), encoding="utf-8")
 
 
-def board(home, etat, now, free=False, exams=10, tours=None):
+def board(home, etat, now, free=False, exams=10, tours=None, lessons=None):
     minutes = 600.0
     data = dict(sortie=str(home / "commun.pt"), taille="milliard", parametres=990_723_072, methode="deporte", appareil="carte", sequences=2,
                 prevu=None if free else minutes + 90, prevu_jetons=19_800_000_000, historique=[[m, round(9 - m / 150, 3)] for m in range(10, 601, 10)],
                 controles=[dict(minutes=m, jetons=round(1_690_000_000 * m / 600), erreur=round(9.2 - m / 150, 3), essai="Bonjour ! Je vais bien.") for m in (100, 300, 500)],
                 examens=[dict(minutes=m, jetons=round(1_690_000_000 * m / 600), note=round(m / 60, 1), niveaux=LEVELS, secondes=24) for m in range(60, 601, 60)][:exams], reculs=[],
                 etat=etat, minutes=minutes, seance=30.0, etape=4321, jetons=1_690_000_000, avancement=.0854, maj=now, erreur=5.004, vitesse=2974,
-                reste=100_000, textes=dict(lus=dict(web=600, wiki=150, code=100, conversations=80, monde=70), souci=""), temperature=71, puissance=1.,
+                reste=100_000, textes=dict(lus=dict(web=600, wiki=150, code=100, conversations=80, monde=70), souci="", lecons=lessons), temperature=71, puissance=1.,
                 **(dict(tours=tours) if tours else {}), repos=0, prochain_examen=round(now + 300), prochaine_sauvegarde=round(now + 900), chaleur=83, annonce=dict(envoi=now - 120, panne=False))
     (home / "commun.suivi.json").write_text(json.dumps(data), encoding="utf-8")
     (home / "commun.suite.pt").touch()
     (home / "journal.log").write_text("étape 4321  erreur 5.004\n<b>pas du HTML</b>\n", encoding="utf-8")
 
 
-def look(tmp_path, monkeypatch, etat, alive=True, question="", pick="24", free=False, exams=10, colab=None, relay=None, news=None, tours=None, official=None, act=""):
+def look(tmp_path, monkeypatch, etat, alive=True, question="", pick="24", free=False, exams=10, colab=None, relay=None, news=None, tours=None, official=None, act="",
+         lessons=None, book=None):
     """Sert le tableau de bord sur un faux entraînement et renvoie ce que le navigateur y lit."""
     monkeypatch.setattr(studio, "GRAND", tmp_path)
     monkeypatch.setattr(studio, "OTHERS", tmp_path / "references")              # les modèles de comparaison : seulement ceux de l'essai
@@ -79,7 +80,10 @@ def look(tmp_path, monkeypatch, etat, alive=True, question="", pick="24", free=F
     desk.launched = []
     monkeypatch.setattr(desk, "launch", lambda name, args, log: desk.launched.append(args))
     if etat:
-        board(tmp_path, etat, now, free, exams, tours(now) if tours else None)
+        board(tmp_path, etat, now, free, exams, tours(now) if tours else None, lessons)
+    (tmp_path / "lecons.json").unlink(missing_ok=True)
+    if book:                                                                     # le résumé du cahier de leçons, écrit par jaris/lecons.py à côté du modèle
+        (tmp_path / "lecons.json").write_text(json.dumps(book), encoding="utf-8")
     if alive:
         desk.jobs["train"] = Job(None)
     if official:
@@ -359,3 +363,17 @@ def test_the_page_shows_the_online_save_when_it_is_ahead_of_this_pc(tmp_path, mo
     assert seen["main"] == "Reprendre l’entraînement" and seen["official"]["rapide"]["say"].endswith("La dernière sauvegarde, gardée en ligne, sera d’abord téléchargée (environ 12 Go).")
     assert desk.launched and desk.launched[-1][:4] == ["-m", "jaris.colab", "--depot", "moi/modele"]      # reprendre : le relais la télécharge, puis entraîne
 
+
+def test_the_dashboard_says_how_many_lesson_tokens_there_are_and_how_many_were_read(tmp_path, monkeypatch):
+    """Léo : « ajoute combien de jetons de leçons, et combien il en a lu »."""
+    seen, _ = look(tmp_path, monkeypatch, "en cours")
+    assert seen["lessons"] == "" and not seen["errors"]                                       # sans cahier : rien de plus sur la page
+    book = dict(lecons=4262, jetons=188_568, attente=565)
+    seen, _ = look(tmp_path, monkeypatch, "arrêté", alive=False, book=book)                      # un cahier prêt, pas encore lu
+    assert seen["lessons"] == ("Leçons : 188 568 jetons dans le cahier (4 262 leçons, et 565 qui attendent une vérification). "
+                               "Jaris n’en a encore rien lu : il les lira à son prochain entraînement.")
+    seen, _ = look(tmp_path, monkeypatch, "en cours", book=book, lessons=dict(lecons=4262, jetons=188_568, part=.000314, lus=1_206_000))
+    assert seen["lessons"] == ("Leçons : 188 568 jetons dans le cahier (4 262 leçons, et 565 qui attendent une vérification). "
+                               "Jaris en a déjà lu 1,2 million de jetons, soit 6,4 fois le cahier.") and not seen["errors"]
+    seen, _ = look(tmp_path, monkeypatch, "en cours", lessons=dict(lecons=31, jetons=1165, part=0, lus=0))      # un cahier trop petit, connu seulement de l'entraînement
+    assert seen["lessons"] == "Leçons : 1 165 jetons dans le cahier (31 leçons). Le cahier est encore trop petit pour être lu."

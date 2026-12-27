@@ -10,11 +10,14 @@ Les sources, et la part de chacune dans ce que le modèle lit :
   code            10 %  des fichiers Python de GitHub sous licence permissive (codeparrot/github-code-clean)
   conversations   10 %  cinq jeux de conversations en français (SETS), aux réponses écrites pour la plupart par des chatbots
   monde            2 %  le mini-Python de Jaris, fabriqué sur place
+  lecons           0 à 5 %  les leçons écrites par un professeur (jaris/lecons.py), quand un cahier existe à côté du modèle ;
+                            leur place est prise sur les pages web, et grandit avec le cahier
 
     python -m jaris.flux          montre un morceau de chaque source et ce qui en est gardé
 """
 import ast
 import functools
+import json
 import random
 import re
 import threading
@@ -31,7 +34,15 @@ from . import data, tokenizer as tok
 # le modèle répondait 4 fois sur 10 « Voici un programme qui… ». Il avait lu 22 bonjours et 110 000 de ces réponses du
 # mini-Python, et il allait relire 25 fois le seul fichier de conversations (64 millions de jetons).
 PARTS = {"web": .63, "wiki": .15, "code": .10, "conversations": .10, "monde": .02}
-ROOM = {"web": 16_000_000, "wiki": 8_000_000, "code": 4_000_000, "conversations": 6_000_000, "monde": 2_000_000}   # jetons gardés en mémoire
+ROOM = {"web": 16_000_000, "wiki": 8_000_000, "code": 4_000_000, "conversations": 6_000_000, "monde": 2_000_000,   # jetons gardés en mémoire
+        "lecons": 1_000_000}
+# Les leçons (jaris/lecons.py) : des questions suivies de leur réponse, écrites par un modèle professeur et contrôlées par programme.
+# Leur part dépend de la taille du cahier : chaque leçon est relue au plus REREADS fois sur tout le plan (au-delà, il la réciterait
+# par cœur), et les leçons ne font jamais plus de MOST de la lecture. Un cahier de 0,2 million de jetons : 0,03 % ; de 30 millions : 5 %.
+# Ces deux nombres sont un choix prudent, pas une mesure : à ajuster avec l'examen officiel, avant et après.
+REREADS, MOST = 33, .05
+PLAN = 19_810_219_520            # jetons du plan du grand modèle, quand celui qui appelle ne le dit pas
+LESSON_ROWS = 2000               # leçons par morceau
 # Les pages web : jusqu'au 26 décembre 2026, tout FineWeb-2 (HuggingFaceFW/fineweb-2, data/fra_Latn/train). Depuis, FineWeb2-HQ : les 10 % de
 # ces mêmes pages qu'un classifieur juge les plus riches en connaissances. Ses auteurs (EPFL, arXiv 2502.10361) ont entraîné des modèles d'un
 # milliard de paramètres, la taille de Jaris : même note à MMLU, français compris, avec environ 6 fois moins de jetons. Mêmes colonnes, mêmes
@@ -241,6 +252,70 @@ def tour(human=False):
     return [spot for _, spot in sorted(spots)]
 
 
+@functools.lru_cache(maxsize=2)
+def _lessons(path, stamp):
+    out = []
+    for line in Path(path).read_text(encoding="utf-8-sig").split("\n"):
+        line = line.strip().rstrip(",")
+        if not line.startswith("{"):
+            continue
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        ask, answer = row.get("question"), row.get("reponse")
+        if isinstance(ask, str) and isinstance(answer, str) and ask.strip() and answer.strip() and not OTHERS.search(ask + "\n" + answer):
+            out.append(f"<toi>{tok.plain(ask.strip())}<jaris>{tok.plain(answer.strip())}<fin>")
+    return out
+
+
+def lessons(path):
+    """Les leçons d'un cahier, écrites comme Jaris les lira : « <toi>question<jaris>réponse<fin> ». Rien si le cahier manque.
+
+    Pas de tri sur la longueur des réponses, comme pour les conversations : une leçon répond souvent en trois mots, exprès.
+    """
+    try:
+        seen = Path(path).stat()
+        return _lessons(str(path), (seen.st_mtime_ns, seen.st_size))
+    except (OSError, TypeError, ValueError):
+        return []
+
+
+def lesson_piece(path, k, leak=None):
+    """Le morceau k des leçons : LESSON_ROWS leçons d'un passage sur tout le cahier. Chaque passage les lit dans un autre ordre,
+    pour que Jaris n'apprenne pas quelle leçon suit quelle autre. Le contrôle (k = -1) n'en contient pas : son erreur reste comparable."""
+    texts = lessons(path)
+    if k < 0 or not texts:
+        return []
+    pieces = -(-len(texts) // LESSON_ROWS)
+    order = list(range(len(texts)))
+    random.Random(f"lecons {k // pieces}").shuffle(order)
+    return [t for t in (texts[i] for i in order[(k % pieces) * LESSON_ROWS:(k % pieces + 1) * LESSON_ROWS]) if not (leak and leak(t))]
+
+
+def weigh(path, sample=5000, words=None):
+    """La taille d'un cahier : (nombre de leçons, jetons). Les jetons sont comptés sur un échantillon, puis ramenés au tout.
+
+    `words` : un tokenizer à utiliser à la place de celui en service (pour compter sans rien changer au programme).
+    """
+    texts = lessons(path)
+    if not texts:
+        return 0, 0
+    some = texts if len(texts) <= sample else random.Random("lecons poids").sample(texts, sample)
+    size = sum(len(ids) for ids in words.marked(some)) if words else len(tokens(some))
+    return len(texts), round(size * len(texts) / len(some))
+
+
+def share(size, planned=PLAN):
+    """La part des leçons dans la lecture, pour un cahier de `size` jetons : assez pour relire chaque leçon REREADS fois, MOST au plus."""
+    return min(MOST, REREADS * size / max(1, planned))
+
+
+def enough(size, context=1024):
+    """Vrai si un cahier de `size` jetons est assez gros pour être lu : de quoi remplir quelques textes de la longueur que lit le modèle."""
+    return size >= 8 * (context + 1)
+
+
 MAKE = {"web": web, "wiki": wiki, "code": code, "conversations": talk}
 COLUMNS = {"web": ["text", "language_score", "quality_score"], "wiki": ["title", "text"], "code": ["code", "repo_name", "path", "language", "license"]}
 CHECK_COLUMNS = {"web": ["text", "language_score"]}          # les pages du contrôle viennent de FineWeb-2, qui n'a pas de note de qualité
@@ -321,8 +396,10 @@ def world(k):
     return out
 
 
-def piece(source, k, net, human=False):
-    """Les textes du morceau numéro k d'une source. k = -1 : le morceau mis de côté pour le contrôle."""
+def piece(source, k, net, human=False, book=None):
+    """Les textes du morceau numéro k d'une source. k = -1 : le morceau mis de côté pour le contrôle. `book` : le cahier de leçons."""
+    if source == "lecons":
+        return lesson_piece(book, k, net.exam() if hasattr(net, "exam") else None)
     if source == "monde":
         return [data.to_text(s) for s in data.held_out()] if k < 0 else world(k)
     if source == "conversations":
@@ -358,12 +435,12 @@ def tokens(texts):
 _NET = None
 
 
-def remote(source, k, spec, human):
+def remote(source, k, spec, human, book=None):
     """Dans un processus à part : va chercher un morceau et le transforme en jetons, sans ralentir l'entraînement."""
     global _NET
     tok.use(spec)
     _NET = _NET or Net()
-    return tokens(piece(source, k, _NET, human))
+    return tokens(piece(source, k, _NET, human, book))
 
 
 # ---- la réserve de jetons de chaque source
@@ -402,13 +479,25 @@ class Flux:
     c'est le centre qui les distribue, pour que deux PC ne lisent pas les mêmes textes.
     """
 
-    def __init__(self, folder, context, device="cpu", parts=PARTS, room=None, lease=None, net=None, human=False):
+    def __init__(self, folder, context, device="cpu", parts=PARTS, room=None, lease=None, net=None, human=False, book=None, planned=None):
         self.folder, self.context, self.device, self.human = Path(folder), context, device, human
         self.folder.mkdir(parents=True, exist_ok=True)
         self.parts, self.net, self.helper = dict(parts), net or Net(), None
+        self.base = dict(parts)                         # le mélange sans les leçons : celui du contrôle, qui ne doit pas changer avec le cahier
         self.apart = net is None                        # avec le vrai Internet, le travail se fait dans un processus à part
-        self.pools = {s: Pool((room or ROOM)[s]) for s in parts}
+        # Le cahier de leçons, s'il y en a un d'assez gros pour remplir quelques textes : sa part est prise sur la plus grosse source (les pages web).
+        self.book, self.taught = (str(book) if book else None), None
+        count, size = weigh(self.book) if self.book else (0, 0)
+        if enough(size, context):
+            most, part = max(self.parts, key=self.parts.get), share(size, planned or PLAN)
+            self.parts = {**self.parts, most: self.parts[most] - part, "lecons": part}
+            self.taught = dict(lecons=count, jetons=size, part=part)
+        elif count:
+            self.taught = dict(lecons=count, jetons=size, part=0)       # un cahier trop petit pour être lu : on le dit, on ne le lit pas
+        parts = self.parts
+        self.pools = {s: Pool((room or ROOM).get(s) or ROOM[s]) for s in parts}
         self.cursor, self.read, self.trouble = {s: 0 for s in parts}, {s: 0 for s in parts}, ""
+        self.used = {s: 0 for s in parts}               # jetons de chaque source donnés à l'entraînement (« read » compte ceux téléchargés)
         self.lease, self.lock, self.thread, self.stop = lease or self.count, threading.Lock(), None, False
         self.unseen = None
         state = self.folder / "flux.npz"
@@ -426,9 +515,9 @@ class Flux:
             if self.helper is None:
                 import multiprocessing
                 self.helper = multiprocessing.get_context("spawn").Pool(1)
-            ids = self.helper.apply_async(remote, (source, k, tok.NOW.spec, self.human)).get(timeout=900)
+            ids = self.helper.apply_async(remote, (source, k, tok.NOW.spec, self.human, self.book)).get(timeout=900)
         else:
-            ids = tokens(piece(source, k, self.net, self.human))
+            ids = tokens(piece(source, k, self.net, self.human, self.book))
         with self.lock:
             if len(ids):
                 self.pools[source].add(ids)
@@ -492,6 +581,8 @@ class Flux:
                 names = [s for s, p in self.pools.items() if p.size > self.context + 1]
                 weights = np.array([self.parts[s] for s in names])
                 which = rng.choice(len(names), n, p=weights / weights.sum())
+                for z, name in enumerate(names):
+                    self.used[name] += int((which == z).sum()) * self.context
                 rows = np.concatenate([self.pools[names[z]].draw(int((which == z).sum()), self.context, rng)
                                        for z in range(len(names)) if (which == z).any()])
         x = torch.from_numpy(rows.astype(np.int64))
@@ -502,8 +593,8 @@ class Flux:
         if self.unseen is None:
             path = self.folder / "controle.npy"
             if not path.exists():
-                parts = [tokens(piece(s, -1, self.net, self.human))[:int(each * share / max(self.parts.values()))]
-                         for s, share in self.parts.items()]
+                parts = [tokens(piece(s, -1, self.net, self.human))[:int(each * share / max(self.base.values()))]
+                         for s, share in self.base.items()]
                 np.save(path, np.concatenate(parts))
             self.unseen = np.load(path)
         return self.unseen
@@ -513,6 +604,9 @@ class Flux:
         with self.lock:
             state = {f"{s}.data": p.data[:p.size] if p.size < len(p.data) else p.data for s, p in self.pools.items()}
             state.update({f"{s}.at": np.array([p.at, p.debt, self.cursor[s], self.read[s]]) for s, p in self.pools.items()})
+            state.update({f"{s}.servi": np.array([self.used[s]]) for s in self.pools})
+            if "lecons" in self.pools:
+                state["lecons.cahier"] = np.array([self.taught["lecons"], self.taught["jetons"]])
             tmp = self.folder / "flux.tmp.npz"
             np.savez(tmp, **state)
         tmp.replace(self.folder / "flux.npz")
@@ -521,10 +615,14 @@ class Flux:
         with np.load(path) as state:
             for s, p in self.pools.items():
                 if f"{s}.data" in state:
+                    at, debt, cursor, read = (int(v) for v in state[f"{s}.at"])
+                    self.cursor[s], self.read[s] = cursor, read
+                    self.used[s] = int(state[f"{s}.servi"][0]) if f"{s}.servi" in state else 0
+                    if s == "lecons" and ("lecons.cahier" not in state or list(state["lecons.cahier"]) != [self.taught["lecons"], self.taught["jetons"]]):
+                        continue                        # le cahier a changé depuis : sa réserve repart vide, pour lire tout de suite les nouvelles leçons
                     kept = state[f"{s}.data"][-len(p.data):]
                     p.data[:len(kept)], p.size = kept, len(kept)
-                    at, debt, cursor, read = (int(v) for v in state[f"{s}.at"])
-                    p.at, p.debt, self.cursor[s], self.read[s] = at % len(p.data), debt, cursor, read
+                    p.at, p.debt = at % len(p.data), debt
 
 
 def main():

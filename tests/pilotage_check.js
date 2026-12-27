@@ -25,7 +25,7 @@ const [url, question, pick = '24', act = ''] = process.argv.slice(2);
     out.rank = (await page.locator('#scale tr.here').allInnerTexts()).map(clean); out.scale = await page.locator('#scale tr').count();
     out.here = (await page.locator('#guide tr.here').allInnerTexts()).map(clean); out.guide = await page.locator('#guide tr').count();
     out.future = (await page.locator('#future tr').allInnerTexts()).map(clean); out.futureShown = await page.locator('#future').isVisible(); out.futurenote = clean(await text('#futurenote'));
-    out.facts = clean(await text('#facts')); out.reads = clean(await text('#reads')); out.said = clean(await text('#said')); out.log = await text('#log');
+    out.facts = clean(await text('#facts')); out.reads = clean(await text('#reads')); out.lessons = (await page.locator('#lessonnote').isVisible()) ? clean(await text('#lessonnote')) : ''; out.said = clean(await text('#said')); out.log = await text('#log');
     out.charts = {};
     for (const id of ['errplot', 'examplot', 'tempplot']) out.charts[id] = await page.locator(`#${id}`).evaluate(e => ({ line: (e.querySelector('.ln')?.getAttribute('d') || '').split('L').length, dots: e.querySelectorAll('.d2').length, ref: !!e.querySelector('.ref'), end: e.querySelector('text.end')?.textContent }));
     // le survol : la bulle dit la valeur à cet endroit, et les flèches du clavier font pareil

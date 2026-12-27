@@ -245,6 +245,7 @@ pre{margin:0;font:12.5px/1.5 ui-monospace,Consolas,Menlo,monospace;white-space:p
       <h2>Ce qu'il lit</h2>
       <div class="levels" id="reads"></div>
       <p class="sub" id="readnote"></p>
+      <p class="sub" id="lessonnote" hidden></p>
     </div>
     <div class="card">
       <h2>Il répond</h2>
@@ -276,7 +277,7 @@ const shortday = t => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', 
 const ago = s => s < 10 ? 'à l’instant' : s < 90 ? `il y a ${Math.round(s)} s` : s < 5400 ? `il y a ${Math.round(s / 60)} min` : s < 172800 ? `il y a ${Math.round(s / 3600)} h` : `il y a ${Math.round(s / 86400)} jours`;
 const soon = s => s <= 20 ? 'dans un instant' : s < 90 ? `dans ${Math.round(s)} s` : `dans ${Math.round(s / 60)} min`;
 const METHODS = { classique: 'tout sur la carte graphique', econome: 'tout sur la carte, économe en mémoire', leger: 'optimiseur léger', deporte: 'optimiseur dans la mémoire du PC' };
-const SOURCES = { web: 'Pages web', wiki: 'Wikipédia', code: 'Code Python', conversations: 'Conversations', monde: 'Programmes à suivre' };
+const SOURCES = { web: 'Pages web', wiki: 'Wikipédia', code: 'Code Python', conversations: 'Conversations', monde: 'Programmes à suivre', lecons: 'Leçons' };
 const LEVELS = ['Français', 'Compréhension', 'Savoir et raisonner', 'Code'];
 const POWERS = { 1: 'Maximale', 0.75: 'Moyenne', 0.5: 'Douce' };
 const LIVE = ['en cours', 'sauvegarde', 'refroidit', 'recul'];
@@ -704,6 +705,17 @@ function draw() {
   const read = (R.textes || {}).lus || {}, total = Object.values(read).reduce((a, b) => a + b, 0);
   $('reads').innerHTML = total ? Object.keys(SOURCES).filter(k => read[k]).map(k => `<div><span>${esc(SOURCES[k])}</span><span class="bar thin"><i style="width:${100 * read[k] / total}%"></i></span><span class="num">${esc(num(100 * read[k] / total))} %</span></div>`).join('') : '';
   $('readnote').textContent = (R.textes || {}).souci ? `Souci avec les textes : ${R.textes.souci}` : total ? 'Des textes en français vérifiés, téléchargés au fur et à mesure.' : 'Rien de lu pendant cette séance pour l’instant.';
+
+  // les leçons : ce que contient le cahier, et ce que Jaris en a déjà lu (R.textes.lecons vient de l'entraînement, S.lecons du cahier rangé ici)
+  const taught = (R.textes || {}).lecons, book = S.lecons || taught;
+  $('lessonnote').hidden = !book;
+  if (book) {
+    const seen = taught && ok(taught.lus) ? taught.lus : 0;
+    const tokens = x => `${big(x)} ${x >= 1e6 ? 'de jetons' : 'jetons'}`;
+    $('lessonnote').innerHTML = `<b>Leçons</b> : ${esc(tokens(book.jetons))} dans le cahier (${esc(num(book.lecons))} leçons${book.attente ? `, et ${esc(num(book.attente))} qui attendent une vérification` : ''}). `
+      + (seen ? `Jaris en a déjà lu <b>${esc(tokens(seen))}</b>, soit ${esc(num(seen / Math.max(1, book.jetons), 1))} fois le cahier.`
+        : taught && !taught.part ? 'Le cahier est encore trop petit pour être lu.' : 'Jaris n’en a encore rien lu : il les lira à son prochain entraînement.');
+  }
 
   // où il en est
   const A = R.annonce, saves = ctl.length, facts = [];

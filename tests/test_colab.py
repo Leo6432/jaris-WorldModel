@@ -70,6 +70,32 @@ def test_training_goes_round_by_round_and_each_save_reaches_the_safe_folder(tmp_
     assert not list(lent.safe.rglob("*.partiel"))                                                  # jamais un fichier à moitié copié à la bonne place
 
 
+def test_each_round_first_takes_the_latest_lessons_kept_online(tmp_path):
+    """Les leçons (jaris/lecons.py) s'envoient pendant que l'entraînement tourne ailleurs : chaque tour repart avec les dernières."""
+    lent = Lent(tmp_path, ["bien", "bien", "bien", "bien"])
+
+    class Store(colab.Folder):
+        def __init__(self, path, broken=False):
+            super().__init__(path)
+            self.asked, self.broken = [], broken
+
+        def lessons(self, local):
+            self.asked.append(len(lent.commands))
+            if self.broken:
+                raise ConnectionError("plus d'Internet")
+            (local / "lecons.jsonl").write_text(f"leçons du tour {len(self.asked)}", encoding="utf-8")
+
+    run = lambda store: colab.main(["--local", str(lent.local), "--heures", "4", "--sans-mesure"], launch=lent.launch, card=lambda: "NVIDIA L4",
+                                   clock=lambda: lent.now, say=lent.said.append, store=store)
+    store = Store(lent.safe)
+    assert run(store) == 0 and store.asked == [0, 1]                                              # avant chacun des deux tours, pas après
+    assert (lent.local / "lecons.jsonl").read_text(encoding="utf-8") == "leçons du tour 2"
+    broken = Store(lent.safe, broken=True)
+    lent.now = 0.
+    assert run(broken) == 0 and len(lent.commands) == 4 and len(broken.asked) == 2                # sans Internet pour les leçons : l'entraînement continue
+    assert "Je n'ai pas pu aller chercher les leçons en ligne (ConnectionError)" in lent.text()
+
+
 def test_a_new_machine_resumes_from_the_safe_folder(tmp_path):
     first = Lent(tmp_path, ["bien"])
     assert first.run("--heures", "2") == 0

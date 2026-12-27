@@ -174,6 +174,13 @@ def test_the_large_model_has_its_dashboard(desk, monkeypatch):
     desk.watch.read_ram = lambda: dict(prise=12.4, total=63.9)
     (studio.GRAND / "journal.log").write_text("ligne 1\nligne 2\n", encoding="utf-8")
     assert desk.pace() is None                                                    # rien ne tourne : pas de vitesse à noter
+    (studio.GRAND / "lecons.json").unlink(missing_ok=True)
+    assert desk.state()["lecons"] is None                                         # pas de cahier de leçons : rien à en dire
+    (studio.GRAND / "lecons.json").write_text(json.dumps(dict(lecons=4262, jetons=188_568, attente=565)), encoding="utf-8")
+    assert desk.state()["lecons"] == dict(lecons=4262, jetons=188_568, attente=565)
+    (studio.GRAND / "lecons.json").write_text("abîmé", encoding="utf-8")
+    assert desk.state()["lecons"] is None
+    (studio.GRAND / "lecons.json").unlink()
     board("en cours", "commun", vitesse=2974, jetons=5, prevu_jetons=10)
     desk.jobs["train"] = Job(None)
     assert desk.pace() == 2974

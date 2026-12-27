@@ -327,7 +327,7 @@ La façon « deporte » n'a encore jamais tourné sur une vraie carte graphique.
 | `studio.py`, `web/studio.html` | le poste de pilotage de l'entraînement |
 | `tests/` | `python -m pytest -q` |
 
-## Les leçons d'un professeur (en préparation)
+## Les leçons d'un professeur
 
 Jaris part de zéro, mais un autre modèle peut l'aider en lui écrivant des leçons : des questions suivies de leur
 réponse, visées sur ce qu'il rate à l'examen officiel (dire bonjour, suivre une consigne à la lettre, répondre avec
@@ -350,14 +350,25 @@ python -m jaris.atelier --adresse http://localhost:8000/v1 --modele NOM --essai 
 ```
 
 ```bash
-python -m jaris.lecons cahier.jsonl --garder bon.jsonl --relire relire.jsonl
+python -m jaris.lecons cahier.txt --envoyer
 ```
 
-Où ça en est : sur 94 leçons d'essai écrites par un professeur, le correcteur en garde 49, en signale 25 à relire
-et en jette 20 (consignes de nombre de mots ratées, doublons, un tic de langage). L'atelier n'a pas encore tourné
-avec un vrai professeur : il n'est essayé qu'avec de faux services, qui rejouent ces leçons et les refus habituels.
-Les leçons « à relire » (un fait, un « impossible de répondre ») restent à faire vérifier avant d'être utilisées,
-et rien n'est encore donné à lire à Jaris.
+- **Donner les leçons à lire à Jaris** : `--envoyer` range les leçons gardées dans `lecons.jsonl`, à côté du grand
+  modèle, et les garde en ligne dans le dépôt privé du relais. L'entraînement, sur le PC ou sur une carte prêtée, va
+  chercher les dernières avant chaque tour et les lit comme une sixième source (`jaris/flux.py`).
+- **Leur part dans la lecture** dépend de la taille du cahier : chaque leçon est relue au plus 33 fois sur tout le
+  plan, et les leçons ne font jamais plus de 5 % de la lecture. Un cahier de 0,2 million de jetons fait 0,03 % ; il en
+  faut 30 millions pour atteindre 5 %. Leur place est prise sur les pages web. Ces deux nombres sont un choix prudent,
+  pas une mesure. Le contrôle sur des textes jamais lus ne contient pas de leçons : son erreur reste comparable.
+- **Ce qui attend** : un « impossible de répondre » n'est lu qu'une fois relu par quelqu'un (champ `verifie`), parce
+  qu'un sur dix environ est faux. Les faits simples sont lus tels quels.
+- **Le tableau de bord** dit combien de jetons de leçons contient le cahier, et combien Jaris en a déjà lu.
+
+Où ça en est : sur les 5 339 premières leçons écrites à la main avec un professeur, le correcteur en donne 4 262 à
+lire à Jaris (189 000 jetons), en met 565 en attente et en jette 512 : des doublons, des consignes de nombre de mots
+ratées, des réponses qui ne sont pas mot pour mot dans le texte, et 31 leçons « texte » qui ne posaient aucune
+question. L'atelier, lui, n'a pas encore tourné avec un vrai professeur. L'effet des leçons sur la note de Jaris
+n'est pas encore mesuré.
 
 ## Les limites de la version 1
 

@@ -207,6 +207,25 @@ def test_one_command_puts_the_save_online_or_brings_it_back(tmp_path, hub):
     assert run() == 2 and "n'est pas connectée" in said[-1]
 
 
+def test_lessons_are_kept_online_and_reach_the_other_machine(tmp_path, hub):
+    """Les leçons se préparent sur le PC et se lisent là où l'entraînement tourne : elles voyagent par le dépôt privé, à part de la sauvegarde."""
+    relay = relais.Relay("moi/modele", hub, say=lambda line: None)
+    pc, colab = tmp_path / "pc", tmp_path / "colab"
+    assert relay.lessons(colab) == [] and not colab.exists()                                  # rien en ligne : le dossier n'est pas touché
+    assert relay.teach(tmp_path / "vide") == [] and hub.commits == 0                           # rien à envoyer : rien n'est envoyé
+    pc.mkdir()
+    (pc / "lecons.jsonl").write_text('{"type": "savoir", "question": "Q ?", "reponse": "R."}\n', encoding="utf-8")
+    assert relay.teach(pc) == ["lecons.jsonl"]
+    relay.send(save(pc, 911, "du PC"), "PC")                                                  # une sauvegarde envoyée ensuite ne les efface pas
+    assert relay.lessons(colab) == ["lecons.jsonl"] and (colab / "lecons.jsonl").read_text(encoding="utf-8") == (pc / "lecons.jsonl").read_text(encoding="utf-8")
+    (pc / "lecons.jsonl").write_text('{"type": "savoir", "question": "Q ?", "reponse": "R."}\n{"type": "savoir", "question": "Q2 ?", "reponse": "R2."}\n', encoding="utf-8")
+    (pc / "lecons.a_relire.jsonl").write_text('{"type": "texte", "question": "T ?", "reponse": "Impossible de répondre avec ce texte."}\n', encoding="utf-8")
+    (pc / "lecons.json").write_text('{"lecons": 2, "jetons": 20, "attente": 1}', encoding="utf-8")                # le résumé pour le tableau de bord voyage avec
+    assert relay.teach(pc) == ["lecons.jsonl", "lecons.a_relire.jsonl", "lecons.json"]
+    assert relay.lessons(colab) == ["lecons.jsonl", "lecons.a_relire.jsonl", "lecons.json"] and (colab / "lecons.jsonl").read_text(encoding="utf-8").count("\n") == 2
+    assert not list(colab.glob("*.part")) and relay.state()["jetons"] == 911                  # et la sauvegarde est toujours là
+
+
 def test_exam_results_are_kept_online_beside_the_save_and_found_on_another_machine(tmp_path, hub):
     """Léo : « pour les 3 modèles on fait juste une fois ». Mesuré sur une carte prêtée, le résultat doit se retrouver sur le PC."""
     from jaris import bareme

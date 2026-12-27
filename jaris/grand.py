@@ -28,12 +28,12 @@ import torch
 from . import examen, tokenizer as tok
 from .annonce import Announcer, machine
 from .deporte import RAM_PER_PARAMETER, Deported, half
-from .flux import Flux
+from .flux import REREADS, Flux
 from .mesure import GB, METHODS, ram
 from .model import SIZES, Jaris
 from .parle import LIMIT, inbox
 from .train import duration, speak
-from .versions import GRAND
+from .versions import BOOK, GRAND
 
 WORDS = Path(__file__).with_name("vocabulaire.json")      # le tokenizer du grand modèle, le même pour tout le monde
 PER_PARAMETER = 20                                         # jetons à lire par paramètre pour un entraînement correct
@@ -403,7 +403,12 @@ def session(a, net, streak, until):
     public = Announcer(say=lambda line: print(line, flush=True)) if getattr(a, "annonce", False) else None
     report("textes")
     print("Je vais chercher les premiers textes…", flush=True)
-    flux = Flux(a.textes, config["context"], device, net=net)
+    flux = Flux(a.textes, config["context"], device, net=net, book=out.parent / BOOK, planned=planned)
+    if flux.taught:                                     # un cahier de leçons (jaris/lecons.py) est posé à côté du modèle
+        fr = lambda number: f"{number:,}".replace(",", " ")
+        some = f"{fr(flux.taught['lecons'])} leçons, environ {fr(flux.taught['jetons'])} jetons"
+        print(f"Leçons : {some}. Elles font {100 * flux.taught['part']:.3f} % de la lecture ; chaque leçon sera relue au plus {REREADS} fois." if flux.taught["part"]
+              else f"Leçons : le cahier est encore trop petit pour être lu ({some}).", flush=True)
     flux.wait(lambda line: print(line, flush=True))
     rng = np.random.default_rng(a.seed + step + 7919 * streak)         # après un retour en arrière : d'autres textes
     saves = 0                                                          # sauvegardes réussies pendant cette séance
@@ -542,7 +547,8 @@ def session(a, net, streak, until):
                 if len(history) > 2400:                     # sur des mois : on garde toute la courbe, en moins fin
                     history[:] = [[round((a[0] + b[0]) / 2, 2), round((a[1] + b[1]) / 2, 4)] for a, b in zip(history[::2], history[1::2])]
                 report(erreur=round(error, 4), monde=round(sum(l[1] for l in log) / len(log), 4), vitesse=round(speed),
-                       reste=round(left), textes=dict(lus=dict(flux.read), souci=flux.trouble), temperature=calm.last,
+                       reste=round(left), textes=dict(lus=dict(flux.read), souci=flux.trouble, lecons=dict(flux.taught, lus=flux.used.get("lecons", 0)) if flux.taught else None),
+                       temperature=calm.last,
                        puissance=calm.power, repos=round(calm.paused), prochain_examen=round(examined + pause),
                        prochaine_sauvegarde=round(saved + a.sauver * 60))
                 print(f"{minutes():8.1f} min  étape {step:7d}  erreur {error:.3f}  {speed:,.0f} jetons/s  "

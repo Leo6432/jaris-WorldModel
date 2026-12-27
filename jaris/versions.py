@@ -13,6 +13,9 @@ ROOT = Path(__file__).parent.parent
 MODELS, PAGE = ROOT / "models", ROOT / "versions"
 # Le grand modèle vit hors du dossier du programme : télécharger une nouvelle version du programme ne le perd pas.
 GRAND = Path(os.environ.get("JARIS_MODELE") or Path.home() / "JarisModele")
+# À côté du grand modèle : le cahier de leçons qu'il lit pendant l'entraînement (jaris/lecons.py), et les leçons qui attendent une vérification.
+BOOK, ASIDE = "lecons.jsonl", "lecons.a_relire.jsonl"
+NOTE = "lecons.json"             # le résumé du cahier, pour le tableau de bord : combien de leçons, de jetons, et combien attendent
 
 
 def number(path):

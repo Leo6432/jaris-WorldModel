@@ -145,6 +145,11 @@ def main(argv=None, launch=subprocess.Popen, card=card, clock=time.time, say=pri
             (local / "commun.stop").unlink()
             say("Arrêt demandé : je m'arrête là.")
             break
+        if hasattr(store, "lessons"):                       # les leçons gardées en ligne (jaris/lecons.py) : l'entraînement lira les dernières envoyées
+            try:
+                store.lessons(local)
+            except Exception as e:                          # sans elles, il lit celles de cette machine, ou s'en passe
+                say(f"Je n'ai pas pu aller chercher les leçons en ligne ({type(e).__name__}) : l'entraînement continue sans les nouvelles.")
         say(f"\n— Tour {tour} : {hours:g} h d'entraînement, puis copie dans {store.name} —")
         whole = f"{start:.0f},{start + a.heures * 3600 if a.heures else 0:.0f}"       # la séance entière : la page montre son temps, pas celui du tour
         job = launch([sys.executable, "-m", "jaris.grand", "--methode", "auto", "--heures", f"{hours:g}", "--out", str(local / "commun.pt"),
