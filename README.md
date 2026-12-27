@@ -375,6 +375,26 @@ question. Les 483 « impossible de répondre » ont été relus un par un : 56 �
 texte) et 30 douteux. L'atelier, lui, n'a pas encore tourné avec un vrai professeur. L'effet des leçons sur la note
 de Jaris n'est pas encore mesuré.
 
+## Sur une carte louée (Vast.ai)
+
+Une carte louée à l'heure peut coûter bien moins cher qu'une carte prêtée par Colab. `vast.sh` y lance l'entraînement
+comme le fait la case Colab : il reprend la sauvegarde gardée en ligne, entraîne par tours de 2 heures, renvoie la
+sauvegarde après chaque tour, et attend son tour si une autre machine entraîne déjà.
+
+Dans le modèle de lancement de Vast.ai (une image avec PyTorch), la case « On-start Script » tient en une ligne :
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Leo6432/jaris-WorldModel/claude/quirky-noether-c8h8af/vast.sh | bash
+```
+
+Le jeton Hugging Face se range dans les variables d'environnement du compte Vast.ai, sous le nom `HF_TOKEN`. Il faut
+une carte de 32 Go ou plus pour la façon d'entraîner la plus rapide, et 60 Go de disque. Le tableau de bord du PC
+(`python studio.py --grand --relais`) montre l'avancement de la machine louée. Quand l'entraînement s'arrête, la machine
+continue de coûter tant qu'elle n'est pas mise en pause sur Vast.ai.
+
+Où ça en est : le script est vérifié avec un faux Python (attendre son tour, reprendre, ne rien lancer deux fois), pas
+encore sur une vraie machine louée.
+
 ## Un essai : Jaris « en boucle »
 
 Dory 2.0 (NVIDIA, décembre 2026) relit plusieurs fois ses couches du milieu sur chaque jeton, avec les mêmes poids : il
