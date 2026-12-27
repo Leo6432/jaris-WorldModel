@@ -95,10 +95,65 @@ def test_counting_tokens_like_jaris_leaves_the_program_tokenizer_alone():
     assert tok.encode("Bonjour, ça va ?") == before and tok.NOW.spec is None
 
 
+def test_the_professor_rereads_the_lessons_the_program_cannot_judge(tmp_path, capsys):
+    """« Impossible de répondre avec ce texte. » : une fois sur neuf, la réponse y était. Le professeur les relit ; seules celles qu'il confirme seront lues."""
+    text = "« Le train part à neuf heures. Il arrive à midi. Le quai est le numéro deux. »"
+    rows = [dict(type="texte", question=f"{text} Combien coûte le billet numéro {i} ?", reponse=lecons.IMPOSSIBLE, a_relire="dit « impossible » : vérifier") for i in range(45)]
+    rows[3]["question"] = f"{text} À quelle heure part le train ?"                  # la réponse est dans le texte : leçon fausse
+    rows[7]["question"] = f"{text} Est-ce loin ?"                                    # question floue : dans le doute, pas lue
+    rows += [dict(type="savoir", question="Qui a écrit Les Misérables ?", reponse="Victor Hugo.", a_relire="un fait : le programme ne sait pas s'il est juste"),
+             dict(type="consigne", question="Réponds en exactement trois mots : que fait le train ?", reponse="Il part tôt.")]
+    book = tmp_path / "cahier.jsonl"
+    book.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+    asked = []
+
+    def judge(prompt):
+        asked.append(prompt)
+        out = []
+        for line in prompt.split("\n"):
+            if line.startswith("Exercice "):
+                n = int(line.split()[1])
+                if "numéro 11 ?" in line:
+                    continue                                                         # un exercice oublié dans la réponse : il attendra
+                out.append(json.dumps(dict(n=n, verdict="oui" if "À quelle heure" in line else "doute" if "Est-ce loin" in line else "non", preuve=""), ensure_ascii=False))
+        return "Voici mes verdicts :\n" + "\n".join(out) + '\n{"n": 99, "verdict": "non"}\n{"n": 1, "verdict": "peut-être"}', 900, 300
+
+    bill = atelier.review(judge, book, workers=2, say=lambda line: None)
+    assert bill == dict(relues=44, justes=42, fausses=1, douteuses=1, sans_verdict=1, lus=2700, ecrits=900, arret=None) and len(asked) == 3      # 45 leçons, 20 par envoi
+    assert "Exercice 1 : « Le train part" in asked[0] and '"verdict": "non"' in asked[0] and "Qui a écrit" not in "".join(asked)                  # seules les « impossible » sont relues
+    after = lecons.read(book)
+    assert len(after) == 47 and [x.get("verifie") for x in after[:12]] == [True, True, True, False, True, True, True, False, True, True, True, None]
+    assert "verifie" not in after[45] and "verifie" not in after[46] and not list(tmp_path.glob("*.part"))
+    done = lecons.sort(after)                                                        # ce qu'en fait ensuite le correcteur
+    assert [v for _, v, _ in done[:12]] == ["gardée"] * 3 + ["jetée"] + ["gardée"] * 3 + ["jetée"] + ["gardée"] * 3 + ["à relire"]
+    again = atelier.review(judge, book, workers=2, say=lambda line: None)            # une seconde relecture ne reprend que la leçon restée sans verdict
+    assert again["relues"] == 0 and again["sans_verdict"] == 1 and len(asked) == 4 and asked[-1].count("Exercice ") == 1
+
+    def refusing(prompt):
+        raise atelier.Refused("le compte du professeur n'a plus de crédit")
+    said = []
+    assert atelier.review(refusing, book, say=said.append)["arret"] == "le compte du professeur n'a plus de crédit" and said == ["J'arrête : le compte du professeur n'a plus de crédit."]
+    assert atelier.review(judge, tmp_path / "absent.jsonl")["relues"] == 0
+    # les consignes demandées au professeur emploient les tournures que le correcteur sait vérifier
+    assert "« Réponds en exactement N mots. »" in atelier.RULES["consigne"] and "« Présente la réponse dans un tableau. »" in atelier.RULES["consigne"]
+    for asked_for, answer in [("Réponds en exactement 3 mots : que fait le train ?", "Il part tôt."), ("Réponds en moins de 5 mots : où va-t-il ?", "Vers la mer."),
+                              ("Réponds en exactement 2 phrases : pourquoi ?", "Il est tard. Il doit partir."), ("Réponds en une seule phrase : pourquoi ?", "Il est tard."),
+                              ("Réponds tout en majuscules : où ?", "À LA GARE"), ("Commence ta réponse par « Demain ». Quand part-il ?", "Demain matin."),
+                              ("Réponds sous forme d'une liste de 2 points : que voit-on ?", "- un quai\n- un train"),
+                              ("Donne exactement 3 éléments séparés par des virgules : que voit-on ?", "un quai, un train, une horloge"),
+                              ("Présente la réponse dans un tableau : deux trains.", "| Train | Heure |\n|---|---|\n| A | 9 h |")]:
+        assert lecons.check(dict(type="consigne", question=asked_for, reponse=answer)) == ("gardée", ""), asked_for
+
+
 def test_a_trial_sends_a_few_requests_and_a_broken_professor_does_not_run_forever(tmp_path):
     words = lambda text: len(text.split())
     bill = atelier.run(professor, tmp_path / "essai.jsonl", target=10 ** 9, trial=5, workers=2, count=words, say=lambda line: None)
     assert bill["envois"] == 5 and bill["gardees"] > 0
+    ticks = iter(range(0, 10 ** 6, 20))                                           # une horloge qui avance de 20 secondes à chaque regard
+    timed = atelier.run(professor, tmp_path / "minute.jsonl", target=10 ** 9, workers=1, count=words, say=lambda line: None, clock=lambda: next(ticks), minutes=2)
+    assert 1 <= timed["envois"] <= 6 and timed["arret"] is None                   # « --minutes » : il s'arrête de lui-même, sans se dire en panne
+    more = atelier.run(professor, tmp_path / "minute.jsonl", target=10 ** 9, trial=2, workers=1, count=words, say=lambda line: None)
+    assert more["avant"] == timed["jetons"] and more["envois"] == 2               # … et reprend où il en était
 
     calls = []
 

@@ -3,6 +3,7 @@
     python -m jaris.atelier --adresse http://localhost:8000/v1 --modele NOM --jetons 30000000
     python -m jaris.atelier --adresse … --modele NOM --essai 5          cinq envois seulement, pour voir ce que ça donne
     python -m jaris.atelier --adresse … --modele NOM --essai 5 --reglage service_tier=flex --prix 0.05,0.25
+    python -m jaris.atelier --adresse … --modele NOM --relire           fait relire par le professeur les « impossible de répondre » du cahier
 
 Le professeur est n'importe quel modèle qui répond à l'adresse donnée dans le format « chat completions » (celui que
 parlent vLLM, Ollama, llama.cpp et la plupart des services) : un modèle libre servi par vLLM sur une carte prêtée, ou
@@ -67,9 +68,12 @@ RULES = dict(
     salutation="Ce sont des salutations et des débuts de discussion : bonjour, ça va, merci, au revoir, qui es-tu, que sais-tu faire. "
                "Jaris répond en une ou deux phrases, comme une personne aimable, avec des tournures variées. "
                "Il donne son nom seulement dans les leçons où on lui demande qui il est.",
-    consigne="La question impose une contrainte précise, à choisir parmi : un nombre exact de phrases, un nombre exact de mots, un nombre maximal "
-             "de mots, une liste à puces d'un nombre exact de points, des éléments séparés par des virgules, un tableau, une réponse tout en "
-             "majuscules, un premier mot imposé entre guillemets « ». Pour une contrainte de nombre de mots, écris la réponse avec des mots simples "
+    # Les tournures que le correcteur sait vérifier (lecons.constraints) : dans les premiers vrais cahiers, une consigne dite autrement restait en attente.
+    consigne="La question impose une contrainte précise, écrite avec l'une de ces tournures, où N est un nombre : « Réponds en exactement N mots. », "
+             "« Réponds en moins de N mots. », « Réponds en exactement N phrases. », « Réponds en une seule phrase. », « Réponds tout en majuscules. », "
+             "« Commence ta réponse par « Demain ». » (ou un autre mot entre guillemets), « Réponds sous forme d'une liste de N points. » (chaque point "
+             "sur sa ligne, précédé d'un tiret), « Donne exactement N éléments séparés par des virgules. », « Présente la réponse dans un tableau. » "
+             "(un tableau Markdown avec une ligne d'en-tête). Pour une contrainte de nombre de mots, écris la réponse avec des mots simples "
              "séparés par des espaces, comme « Le chat dort sur le canapé », puis compte les mots un par un et corrige jusqu'à obtenir le compte exact.",
     texte="La question contient un passage de quatre à dix phrases entre guillemets « », puis une question sur ce passage. "
           "La réponse est un morceau du passage copié lettre pour lettre, long de un à huit mots. "
@@ -234,10 +238,11 @@ def counter():
         return lambda text: max(1, round(len(text) / 4.7))
 
 
-def run(ask, out, target, start=0, trial=None, workers=8, count=None, say=print, clock=time.time, state=None, window=200, floor=.25):
+def run(ask, out, target, start=0, trial=None, workers=8, count=None, say=print, clock=time.time, state=None, window=200, floor=.25, minutes=None):
     """Remplit le cahier `out` jusqu'à `target` jetons, en appelant `ask(texte)` -> (réponse, lus, écrits) autant de fois qu'il faut.
 
     Reprend un cahier déjà commencé : ses questions ne sont pas reprises, et les envois repartent du numéro noté dans `state`.
+    `minutes` : ne plus rien envoyer passé ce temps (le cahier se reprend au prochain lancement).
     S'arrête de lui-même, en disant pourquoi (`arret`), quand le professeur refuse, tombe en panne, ou quand moins de `floor`
     des leçons des `window` derniers envois sont gardées : il se répète, et chaque envoi de plus coûterait pour presque rien.
     Renvoie le bilan : envois, leçons reçues, gardées, à relire, jetées (et pourquoi), jetons du cahier, jetons lus et écrits par le professeur.
@@ -254,7 +259,7 @@ def run(ask, out, target, start=0, trial=None, workers=8, count=None, say=print,
                 secondes=0.0, arret=None)
     bill["avant"] = bill["jetons"]
     number, began, told, recent = max(start, int(memo.get("suivant", 0))), clock(), clock(), deque(maxlen=window)
-    limit = None if trial is None else number + trial
+    limit, late = (None if trial is None else number + trial), (None if minutes is None else began + 60 * minutes)
     out.parent.mkdir(parents=True, exist_ok=True)
 
     def work(n):
@@ -263,7 +268,7 @@ def run(ask, out, target, start=0, trial=None, workers=8, count=None, say=print,
     with ThreadPoolExecutor(workers) as pool, open(out, "a", encoding="utf-8") as book:
         waiting = set()
         while True:
-            while len(waiting) < workers and bill["jetons"] < target and (limit is None or number < limit):
+            while len(waiting) < workers and bill["jetons"] < target and (limit is None or number < limit) and (late is None or clock() < late):
                 waiting.add(pool.submit(work, number))
                 number += 1
             if not waiting:
@@ -319,6 +324,75 @@ def run(ask, out, target, start=0, trial=None, workers=8, count=None, say=print,
     return bill
 
 
+DOUBT = "dit « impossible »"                      # le début de la raison que donne le correcteur à ces leçons-là
+JUDGED = 20                                       # leçons relues par envoi
+
+
+def review_prompt(lessons):
+    """Le texte envoyé au professeur pour relire des leçons « impossible de répondre » : pour chacune, le passage donne-t-il la réponse ?"""
+    lines = ["Voici des exercices de lecture numérotés. Chacun contient un passage entre guillemets « » et une question sur ce passage.",
+             "Pour chaque exercice, cherche dans le passage la réponse à la question, puis donne ton verdict :",
+             '- "oui" : le passage donne la réponse, mot pour mot ou de façon évidente ;',
+             '- "non" : cette information est absente du passage ;',
+             '- "doute" : la question est ambiguë ou incomplète, ou le passage y répond à moitié.',
+             "Format de sortie : une ligne JSON par exercice, dans l'ordre, avec exactement ces champs :",
+             '{"n": 1, "verdict": "non", "preuve": "les mots du passage qui répondent, ou rien"}', ""]
+    return "\n".join(lines + [f"Exercice {i} : {x['question']}" for i, x in enumerate(lessons, 1)])
+
+
+def verdicts(text, count):
+    """Les verdicts d'une relecture : {numéro: "oui" | "non" | "doute"}, pour les numéros de 1 à `count` seulement."""
+    found = {}
+    for row in harvest(text):
+        if isinstance(row, dict) and isinstance(row.get("n"), int) and 1 <= row["n"] <= count and row.get("verdict") in ("oui", "non", "doute"):
+            found[row["n"]] = row["verdict"]
+    return found
+
+
+def review(ask, out, workers=8, batch=JUDGED, say=print):
+    """Fait relire par le professeur les leçons « impossible de répondre » du cahier `out` que personne n'a encore relues.
+
+    Le correcteur ne sait pas les juger, et le professeur se trompe en les écrivant : dans les premiers vrais cahiers, la réponse était
+    dans le texte une fois sur neuf. Relue, la leçon porte « verifie » : vrai si le passage ne donne pas la réponse (elle sera lue par
+    Jaris), faux s'il la donne ou en cas de doute (elle sera jetée). Sans verdict, elle attend la prochaine relecture.
+    Renvoie le bilan : relues, justes, fausses, douteuses, sans verdict, jetons lus et écrits par le professeur.
+    """
+    out = Path(out)
+    rows = lecons.read(out) if out.exists() else []
+    todo = [i for i, x in enumerate(rows) if isinstance(x, dict) and str(x.get("a_relire", "")).startswith(DOUBT) and "verifie" not in x]
+    bill = dict(relues=0, justes=0, fausses=0, douteuses=0, sans_verdict=0, lus=0, ecrits=0, arret=None)
+    groups = [todo[i:i + batch] for i in range(0, len(todo), batch)]
+
+    def work(group):
+        return group, ask(review_prompt([rows[i] for i in group]))
+
+    with ThreadPoolExecutor(workers) as pool:
+        for done in as_completed([pool.submit(work, group) for group in groups]):
+            try:
+                group, (text, read, written) = done.result()
+            except Refused as e:
+                bill["arret"] = str(e)
+                continue
+            except Exception as e:                           # une panne : ces leçons-là attendront la prochaine relecture
+                say(f"   relecture ratée ({type(e).__name__}: {str(e)[:120]})")
+                continue
+            bill["lus"], bill["ecrits"] = bill["lus"] + read, bill["ecrits"] + written
+            said = verdicts(text, len(group))
+            for n, i in enumerate(group, 1):
+                if n not in said:
+                    bill["sans_verdict"] += 1
+                    continue
+                rows[i] = dict(rows[i], verifie=said[n] == "non")
+                bill["relues"] += 1
+                bill[{"non": "justes", "oui": "fausses", "doute": "douteuses"}[said[n]]] += 1
+    if bill["relues"]:
+        out.with_name(out.name + ".part").write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in rows if isinstance(x, dict)), encoding="utf-8")
+        os.replace(out.with_name(out.name + ".part"), out)
+    if bill["arret"]:
+        say(f"J'arrête : {bill['arret']}.")
+    return bill
+
+
 def fr(number, decimals=0):
     """Un nombre écrit à la française : 1 234 567, ou 34,7 avec une décimale."""
     return f"{number:,.{decimals}f}".replace(",", " ").replace(".", ",")
@@ -362,18 +436,27 @@ def main(argv=None):
     ap.add_argument("--jetons", type=int, default=30_000_000, help="s'arrêter quand le cahier atteint ce nombre de jetons de Jaris")
     ap.add_argument("--essai", type=int, help="seulement ce nombre d'envois, pour voir ce que ça donne")
     ap.add_argument("--ensemble", type=int, default=8, help="envois faits en même temps")
+    ap.add_argument("--minutes", type=float, help="s'arrêter après ce temps ; relancé, l'atelier reprend où il en était")
     ap.add_argument("--reglage", type=setting, action="append", default=[], metavar="NOM=VALEUR",
                     help="un réglage propre au service du professeur, par exemple service_tier=flex ; peut se répéter")
     ap.add_argument("--prix", type=prices, metavar="LU,ÉCRIT", help="le tarif du professeur en dollars par million de jetons, pour chiffrer le coût")
+    ap.add_argument("--relire", action="store_true", help="au lieu d'écrire des leçons : faire relire par le professeur les « impossible de répondre » du cahier")
     a = ap.parse_args(argv)
     key = os.environ.get(KEY)
     if not key and not local(a.adresse) and sys.stdin.isatty():
         key = getpass.getpass("Colle la clé du professeur, puis appuie sur Entrée (rien ne s'affiche, c'est normal) : ").strip() or None
     teacher = Teacher(a.adresse, a.modele, key, dict(a.reglage))
     print(f"Professeur : {a.modele}" + "".join(f", {name}={value}" for name, value in a.reglage) + f". Cahier : {a.sortie}.", flush=True)
-    bill = run(teacher.ask, a.sortie, a.jetons, trial=a.essai, workers=a.ensemble)
-    got = bill["gardees"] + bill["a_relire"]
     cost = (lambda read, written: (read * a.prix[0] + written * a.prix[1]) / 1e6) if a.prix else None
+    if a.relire:
+        bill = review(teacher.ask, a.sortie, workers=a.ensemble)
+        print(f"{a.sortie} : {bill['relues']} leçons « impossible de répondre » relues — {bill['justes']} justes, {bill['fausses']} fausses, {bill['douteuses']} douteuses"
+              + (f" ; {bill['sans_verdict']} sans verdict, à relire plus tard" if bill["sans_verdict"] else "") + ".")
+        if bill["ecrits"]:
+            print(f"Le professeur a lu {fr(bill['lus'])} jetons et en a écrit {fr(bill['ecrits'])}" + (f" : environ {money(cost(bill['lus'], bill['ecrits']))}." if cost else "."))
+        return 0 if bill["relues"] or not bill["arret"] else 1
+    bill = run(teacher.ask, a.sortie, a.jetons, trial=a.essai, workers=a.ensemble, minutes=a.minutes)
+    got = bill["gardees"] + bill["a_relire"]
     print(f"{a.sortie} : {bill['envois']} envois, {bill['recues']} leçons reçues — {bill['gardees']} gardées, {bill['a_relire']} à relire, {bill['jetees']} jetées")
     for why, n in sorted(bill["pourquoi"].items(), key=lambda x: -x[1]):
         print(f"   jetées, {why} : {n}")
