@@ -315,6 +315,7 @@ La façon « deporte » n'a encore jamais tourné sur une vraie carte graphique.
 | `jaris/official.py` | l'examen officiel (lm-evaluation-harness) |
 | `jaris/bareme.py` | ce qu'est l'examen officiel : ses tests, ses poids, les modèles de comparaison |
 | `jaris/lecons.py` | le correcteur des leçons écrites par un modèle professeur (`python -m jaris.lecons cahier.jsonl`) |
+| `jaris/atelier.py` | l'atelier : fait écrire ces leçons par un modèle professeur, des milliers de fois |
 | `jaris/commun.py`, `jaris/centre.py`, `jaris/poste.py` | l'entraînement à plusieurs : la fusion vérifiée, le serveur commun, le PC qui aide |
 | `jaris/examen.py` | l'examen à 4 niveaux |
 | `jaris/mesure.py`, `jaris/deporte.py` | mesure le plus gros modèle que ta carte graphique peut entraîner ; l'optimiseur qui vit dans la RAM |
@@ -325,6 +326,32 @@ La façon « deporte » n'a encore jamais tourné sur une vraie carte graphique.
 | `chat.py`, `web/` | la page de discussion |
 | `studio.py`, `web/studio.html` | le poste de pilotage de l'entraînement |
 | `tests/` | `python -m pytest -q` |
+
+## Les leçons d'un professeur (en préparation)
+
+Jaris part de zéro, mais un autre modèle peut l'aider en lui écrivant des leçons : des questions suivies de leur
+réponse, visées sur ce qu'il rate à l'examen officiel (dire bonjour, suivre une consigne à la lettre, répondre avec
+les mots exacts d'un texte, dire quand il ne peut pas répondre).
+
+- **L'atelier** (`jaris/atelier.py`) demande ces leçons à un modèle « professeur », des milliers de fois, en changeant
+  à chaque envoi de sorte de leçon, de thème, d'angle et de style. Le professeur est n'importe quel modèle qui répond
+  à une adresse au format « chat completions » : par exemple un modèle libre servi par vLLM sur une carte prêtée.
+  S'il faut une clé, elle se lit dans la variable d'environnement `JARIS_CLE_PROFESSEUR`.
+- **Le correcteur** (`jaris/lecons.py`) contrôle chaque leçon : il compte les mots et les phrases d'une consigne,
+  vérifie qu'une réponse tirée d'un texte y figure mot pour mot, et jette les doublons, les questions de l'examen et
+  les leçons qui nomment une autre IA. Ce qu'un programme ne sait pas juger est noté « à relire ».
+
+```bash
+python -m jaris.atelier --adresse http://localhost:8000/v1 --modele NOM --essai 5
+```
+
+```bash
+python -m jaris.lecons cahier.jsonl --garder bon.jsonl --relire relire.jsonl
+```
+
+Où ça en est : sur 94 leçons d'essai écrites par un professeur, le correcteur en garde 49, en signale 25 à relire
+et en jette 20 (consignes de nombre de mots ratées, doublons, un tic de langage). L'atelier n'a pas encore tourné
+avec un vrai professeur, et les leçons ne sont pas encore données à lire à Jaris.
 
 ## Les limites de la version 1
 
