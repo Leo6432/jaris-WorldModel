@@ -140,6 +140,22 @@ def test_one_command_hands_the_checked_lessons_to_jaris(tmp_path, capsys):
     assert lecons.main([str(book), "--envoyer", "--local", str(home)], relay=far) == 0                                        # renvoyé deux fois : rien en double
     assert len(lecons.read(home / "lecons.jsonl")) == 503 and "dont 0 nouvelles." in capsys.readouterr().out
 
+    # quelqu'un relit la leçon en attente : jugée juste (« verifie »), elle rejoint les autres ; jugée fausse, elle n'attend plus
+    waiting = lecons.read(home / "lecons.a_relire.jsonl")[0]
+    other = lesson("texte", text + "Quelle est la couleur du train ?", "Impossible de répondre avec ce texte.")
+    reread = tmp_path / "relu.jsonl"
+    reread.write_text(json.dumps(dict(other, verifie=False), ensure_ascii=False) + "\n", encoding="utf-8")
+    book.write_text(book.read_text(encoding="utf-8") + "\n" + json.dumps(other, ensure_ascii=False), encoding="utf-8")
+    assert lecons.main([str(book), "--envoyer", "--local", str(home)], relay=far) == 0 and len(lecons.read(home / "lecons.a_relire.jsonl")) == 2
+    assert lecons.main([str(reread), "--envoyer", "--local", str(home)], relay=far) == 0                                      # la seconde est jugée fausse
+    assert [x["question"] for x in lecons.read(home / "lecons.a_relire.jsonl")] == [waiting["question"]] and len(lecons.read(home / "lecons.jsonl")) == 503
+    reread.write_text(json.dumps(dict(type="texte", question=waiting["question"], reponse=waiting["reponse"], verifie=True), ensure_ascii=False) + "\n", encoding="utf-8")
+    assert lecons.main([str(reread), "--envoyer", "--local", str(home)], relay=far) == 0                                      # la première est jugée juste
+    kept = lecons.read(home / "lecons.jsonl")
+    assert len(kept) == 504 and kept[-1]["reponse"] == "Impossible de répondre avec ce texte." and lecons.read(home / "lecons.a_relire.jsonl") == []
+    assert json.loads(far.files["lecons.json"])["attente"] == 0 and "relue : fausse ou douteuse" in lecons.check(dict(other, verifie=False))
+    capsys.readouterr()
+
     alone, off = tmp_path / "seul", Online(down="Cette machine n'est pas connectée à Hugging Face.")                          # sans Internet : rangées ici, et il le dit
     assert lecons.main([str(book), "--envoyer", "--local", str(alone)], relay=off) == 0 and off.sent == 0 and len(lecons.read(alone / "lecons.jsonl")) == 502
     said = capsys.readouterr().out

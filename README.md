@@ -360,15 +360,17 @@ python -m jaris.lecons cahier.txt --envoyer
   plan, et les leçons ne font jamais plus de 5 % de la lecture. Un cahier de 0,2 million de jetons fait 0,03 % ; il en
   faut 30 millions pour atteindre 5 %. Leur place est prise sur les pages web. Ces deux nombres sont un choix prudent,
   pas une mesure. Le contrôle sur des textes jamais lus ne contient pas de leçons : son erreur reste comparable.
-- **Ce qui attend** : un « impossible de répondre » n'est lu qu'une fois relu par quelqu'un (champ `verifie`), parce
-  qu'un sur dix environ est faux. Les faits simples sont lus tels quels.
+- **Ce qui attend** : un « impossible de répondre » n'est lu qu'une fois relu par quelqu'un, parce qu'un sur dix
+  environ est faux. Relue, la leçon porte le champ `verifie` : vrai, elle rejoint les autres ; faux, elle est jetée.
+  Les faits simples sont lus tels quels.
 - **Le tableau de bord** dit combien de jetons de leçons contient le cahier, et combien Jaris en a déjà lu.
 
-Où ça en est : sur les 5 339 premières leçons écrites à la main avec un professeur, le correcteur en donne 4 262 à
-lire à Jaris (189 000 jetons), en met 565 en attente et en jette 512 : des doublons, des consignes de nombre de mots
+Où ça en est : sur les 5 339 premières leçons écrites à la main avec un professeur, 4 728 sont données à lire à
+Jaris (222 000 jetons, soit 0,04 % de sa lecture) et 611 sont jetées : des doublons, des consignes de nombre de mots
 ratées, des réponses qui ne sont pas mot pour mot dans le texte, et 31 leçons « texte » qui ne posaient aucune
-question. L'atelier, lui, n'a pas encore tourné avec un vrai professeur. L'effet des leçons sur la note de Jaris
-n'est pas encore mesuré.
+question. Les 483 « impossible de répondre » ont été relus un par un : 56 étaient faux (la réponse était dans le
+texte) et 30 douteux. L'atelier, lui, n'a pas encore tourné avec un vrai professeur. L'effet des leçons sur la note
+de Jaris n'est pas encore mesuré.
 
 ## Les limites de la version 1
 

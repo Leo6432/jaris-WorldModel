@@ -26,6 +26,7 @@ from pathlib import Path
 
 KINDS = ("salutation", "consigne", "texte", "savoir")
 SHOWN = 12                                        # leçons jetées montrées en exemple
+RETHROWN = "relue : fausse ou douteuse"
 IMPOSSIBLE = "Impossible de répondre avec ce texte."
 SHORT = dict(salutation=40, savoir=40)            # mots au plus dans la réponse de ces leçons
 NUMBERS = {w: n for n, w in enumerate("zéro un deux trois quatre cinq six sept huit neuf dix onze douze treize quatorze quinze seize "
@@ -159,6 +160,8 @@ def check(lesson, seen=()):
     q, a = lesson.get("question"), lesson.get("reponse")
     if not (isinstance(q, str) and isinstance(a, str) and q.strip() and a.strip()):
         return "jetée", "question ou réponse vide"
+    if lesson.get("verifie") is False:                          # quelqu'un l'a relue : fausse, ou trop douteuse pour être apprise
+        return "jetée", RETHROWN
     if plain(q) in seen:
         return "jetée", "question déjà vue"
     from .flux import OTHERS
@@ -255,8 +258,9 @@ def gather(done, home, relay=None, weigh=None):
     old = len(merged(book))
     book = merged(book, [x for x, verdict, _ in done if ready(x, verdict)])
     known = {plain(x["question"]) for x in book}
+    gone = {plain(x["question"]) for x, verdict, why in done if verdict == "jetée" and why == RETHROWN}       # relues et jugées fausses : elles n'attendent plus
     aside = [x for x in merged(aside, [dict(x, a_relire=why) for x, verdict, why in done if verdict == "à relire" and not ready(x, verdict)])
-             if plain(x["question"]) not in known]
+             if plain(x["question"]) not in known | gone]
     for name, lessons in ((BOOK, book), (ASIDE, aside)):
         (home / (name + ".part")).write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in lessons), encoding="utf-8")
         os.replace(home / (name + ".part"), home / name)
