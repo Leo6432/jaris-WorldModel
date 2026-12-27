@@ -356,17 +356,19 @@ python -m jaris.lecons cahier.txt --envoyer
 - **Donner les leçons à lire à Jaris** : `--envoyer` range les leçons gardées dans `lecons.jsonl`, à côté du grand
   modèle, et les garde en ligne dans le dépôt privé du relais. L'entraînement, sur le PC ou sur une carte prêtée, va
   chercher les dernières avant chaque tour et les lit comme une sixième source (`jaris/flux.py`).
-- **Leur part dans la lecture** dépend de la taille du cahier : chaque leçon est relue au plus 33 fois sur tout le
-  plan, et les leçons ne font jamais plus de 5 % de la lecture. Un cahier de 0,2 million de jetons fait 0,03 % ; il en
-  faut 30 millions pour atteindre 5 %. Leur place est prise sur les pages web. Ces deux nombres sont un choix prudent,
-  pas une mesure. Le contrôle sur des textes jamais lus ne contient pas de leçons : son erreur reste comparable.
+- **Leur part dans la lecture** dépend de la taille du cahier, relu 33 fois en tout sur le plan, sans jamais dépasser
+  5 % de la lecture. Jaris lit d'abord le cahier dix fois de suite, en 2,5 % du plan (0,45 % de sa lecture pour un
+  cahier de 0,2 million de jetons), puis le reste des relectures s'étale jusqu'à la fin. Étalées dès le début, ces
+  leçons n'auraient fait que 0,04 % de la lecture, sans effet visible avant des semaines. Leur place est prise sur
+  les pages web. Ces nombres sont un choix prudent, pas une mesure. Le contrôle sur des textes jamais lus ne
+  contient pas de leçons : son erreur reste comparable.
 - **Ce qui attend** : un « impossible de répondre » n'est lu qu'une fois relu par quelqu'un, parce qu'un sur dix
   environ est faux. Relue, la leçon porte le champ `verifie` : vrai, elle rejoint les autres ; faux, elle est jetée.
   Les faits simples sont lus tels quels.
 - **Le tableau de bord** dit combien de jetons de leçons contient le cahier, et combien Jaris en a déjà lu.
 
 Où ça en est : sur les 5 339 premières leçons écrites à la main avec un professeur, 4 728 sont données à lire à
-Jaris (222 000 jetons, soit 0,04 % de sa lecture) et 611 sont jetées : des doublons, des consignes de nombre de mots
+Jaris (222 000 jetons) et 611 sont jetées : des doublons, des consignes de nombre de mots
 ratées, des réponses qui ne sont pas mot pour mot dans le texte, et 31 leçons « texte » qui ne posaient aucune
 question. Les 483 « impossible de répondre » ont été relus un par un : 56 étaient faux (la réponse était dans le
 texte) et 30 douteux. L'atelier, lui, n'a pas encore tourné avec un vrai professeur. L'effet des leçons sur la note

@@ -331,9 +331,14 @@ def test_lessons_are_written_the_way_jaris_reads_conversations(words, tmp_path, 
     assert len(flux.lesson_piece(book, 0, leak=lambda text: "font 6 et 7" in text or "font 7 et 8" in text)) in (248, 249, 250)
     assert not any("font 6 et 7" in t for k in range(3) for t in flux.lesson_piece(book, k, leak=lambda text: "font 6 et 7" in text))
 
-    # la part des leçons : de quoi relire chaque leçon 33 fois sur tout le plan, 5 % de la lecture au plus
-    assert flux.share(0) == 0 and flux.share(200_000) == pytest.approx(33 * 200_000 / flux.PLAN) and .0003 < flux.share(200_000) < .0004
-    assert .049 < flux.share(30_000_000) < .05 and flux.share(31_000_000) == .05 and flux.share(7000, 10 ** 6) == .05
+    # la part des leçons. D'abord vite : le cahier lu 10 fois de suite, en 2,5 % du plan (Léo, après 50 minutes sans effet : « je veux le meilleur modèle »)
+    small, plan = 200_000, flux.PLAN
+    assert flux.share(0) == 0 and flux.share(small) == pytest.approx(10 * small / (.025 * plan)) and .004 < flux.share(small) < .0041
+    assert flux.share(small, used=9.9 * small) == flux.share(small)                              # jusqu'à la dixième lecture
+    # … puis lentement : ce qui reste des 33 relectures, étalé sur ce qui reste du plan
+    assert flux.share(small, used=10 * small) == pytest.approx(23 * small / plan) and flux.share(small, used=10 * small, done=plan / 2) == pytest.approx(46 * small / plan)
+    assert flux.share(small, used=33 * small) == 0 and flux.share(small, used=40 * small) == 0   # tout relu : plus rien
+    assert flux.share(30_000_000) == .05 and flux.share(7000, 10 ** 6) == .05 and flux.share(small, used=10 * small, done=plan) == .05      # jamais plus de 5 % de la lecture
     assert not flux.enough(4000) and flux.enough(8200) and flux.enough(300, 32) and not flux.enough(200, 32)
 
 
@@ -342,9 +347,9 @@ def test_flux_reads_lessons_for_a_small_share_taken_from_web_pages(words, tmp_pa
     size, room = flux.weigh(book)[1], {**ROOM, "lecons": 3_000}
     plain = flux.Flux(tmp_path / "sans", 32, room=ROOM, net=FakeNet())
     assert plain.taught is None and plain.parts == flux.PARTS                                   # sans cahier : rien ne change
-    f = flux.Flux(tmp_path / "avec", 32, room=room, net=FakeNet(), book=book, planned=1000 * size)
-    assert f.taught == dict(lecons=600, jetons=size, part=pytest.approx(.033)) and f.parts["lecons"] == pytest.approx(.033)
-    assert f.parts["web"] == pytest.approx(.63 - .033) and sum(f.parts.values()) == pytest.approx(1)     # leur place est prise sur les pages web
+    f = flux.Flux(tmp_path / "avec", 32, room=room, net=FakeNet(), book=book, planned=10_000 * size)
+    assert f.taught == dict(lecons=600, jetons=size, part=pytest.approx(.04), petit=False) and f.parts["lecons"] == pytest.approx(.04)       # dix lectures en 2,5 % du plan
+    assert f.parts["web"] == pytest.approx(.63 - .04) and sum(f.parts.values()) == pytest.approx(1)      # leur place est prise sur les pages web
     assert all(f.parts[s] == flux.PARTS[s] for s in flux.PARTS if s != "web")
     f.wait(lambda line: None, limit=60)
     f.close()
@@ -352,19 +357,26 @@ def test_flux_reads_lessons_for_a_small_share_taken_from_web_pages(words, tmp_pa
     pool, rng = f.pools["lecons"], np.random.default_rng(0)
     before = pool.debt
     x, _ = f.batch(6000, rng)
-    assert x.shape == (6000, 32) and 120 < (pool.debt - before) / 32 < 290                      # environ 198 textes sur 6 000 viennent des leçons
-    assert f.used["lecons"] == pool.debt - before and sum(f.used.values()) == 6000 * 32         # ce qu'il a vraiment lu de chaque source, leçons comprises
+    assert x.shape == (6000, 32) and 165 < (pool.debt - before) / 32 < 315                      # environ 240 textes sur 6 000 viennent des leçons
+    assert f.used["lecons"] == pool.debt - before and sum(f.used.values()) == 6000 * 32 == f.given      # ce qu'il a vraiment lu de chaque source, leçons comprises
     assert f.read["lecons"] > 0 and "Combien font" in tok.decode(pool.data[:300])
     f.batch(4, rng, "val")
     plain.checks()
     assert np.array_equal(np.load(tmp_path / "avec" / "controle.npy"), np.load(tmp_path / "sans" / "controle.npy"))     # le contrôle ne change pas
 
     f.save()                                                                                    # reprendre : la réserve de leçons revient telle quelle
-    again = flux.Flux(tmp_path / "avec", 32, room=room, net=FakeNet(), book=book, planned=1000 * size)
+    again = flux.Flux(tmp_path / "avec", 32, room=room, net=FakeNet(), book=book, planned=10_000 * size, done=6000 * 32)
     assert again.cursor == f.cursor and again.pools["lecons"].size == pool.size > 0 and np.array_equal(again.pools["lecons"].data, pool.data)
     assert again.used == f.used and again.used["lecons"] > 0                                    # … et le compte de ce qu'il a lu aussi
+    assert again.parts["lecons"] == pytest.approx(.04)                                          # toujours la lecture rapide : il n'a pas encore lu dix fois le cahier
+    again.used["lecons"] = 10 * size                                                            # la dixième lecture finie : le reste s'étale jusqu'à la fin du plan
+    again.batch(100, rng)
+    assert again.parts["lecons"] == pytest.approx(23 * size / (10_000 * size - 6000 * 32), rel=.01) and again.parts["web"] == pytest.approx(.63 - again.parts["lecons"])
+    again.used["lecons"], spent = 33 * size, again.pools["lecons"].debt                         # tout relu 33 fois : les leçons s'arrêtent, les pages web reprennent leur place
+    again.batch(3000, rng)
+    assert again.parts["lecons"] == 0 and again.parts["web"] == .63 and again.pools["lecons"].debt == spent and again.taught["petit"] is False
     notebook(book, 700)                                                                         # le cahier a grossi : sa réserve repart vide, pour lire les nouvelles tout de suite
-    grown = flux.Flux(tmp_path / "avec", 32, room=room, net=FakeNet(), book=book, planned=1000 * size)
+    grown = flux.Flux(tmp_path / "avec", 32, room=room, net=FakeNet(), book=book, planned=10_000 * size)
     assert grown.taught["lecons"] == 700 and grown.pools["lecons"].size == 0 and grown.cursor == f.cursor and grown.pools["web"].size == f.pools["web"].size
     assert flux.Flux(tmp_path / "avec", 32, room=ROOM, net=FakeNet()).parts == flux.PARTS       # le cahier retiré : l'entraînement reprend sans lui
 
@@ -372,14 +384,14 @@ def test_flux_reads_lessons_for_a_small_share_taken_from_web_pages(words, tmp_pa
     plain.close()
     plain.thread.join(10)
     plain.save()
-    later = flux.Flux(tmp_path / "sans", 32, room=room, net=FakeNet(), book=book, planned=1000 * size)
+    later = flux.Flux(tmp_path / "sans", 32, room=room, net=FakeNet(), book=book, planned=10_000 * size)
     assert later.pools["lecons"].size == 0 and later.pools["web"].size == plain.pools["web"].size > 0 and later.cursor["web"] == plain.cursor["web"]
     later.wait(lambda line: None, limit=60)
     later.close()
     assert later.ready() and later.pools["lecons"].size > 0
 
     tiny = flux.Flux(tmp_path / "petit", 32, room=ROOM, net=FakeNet(), book=notebook(tmp_path / "petit.jsonl", 5))
-    assert tiny.parts == flux.PARTS and tiny.taught["lecons"] == 5 and tiny.taught["part"] == 0  # trop petit pour être lu : il le dit, sans le lire
+    assert tiny.parts == flux.PARTS and tiny.taught["lecons"] == 5 and tiny.taught["part"] == 0 and tiny.taught["petit"]      # trop petit pour être lu : il le dit, sans le lire
 
 
 def test_the_training_reads_the_notebook_put_next_to_the_model(tmp_path, monkeypatch, capsys):
@@ -389,7 +401,8 @@ def test_the_training_reads_the_notebook_put_next_to_the_model(tmp_path, monkeyp
     board, said = json.loads((tmp_path / "commun.suivi.json").read_text(encoding="utf-8")), capsys.readouterr().out
     assert board["etat"] == "fini" and board["textes"]["lecons"]["lecons"] == 600 and board["textes"]["lecons"]["part"] == .05 and board["textes"]["lus"]["lecons"] > 0
     assert board["textes"]["lecons"]["lus"] >= 0 and board["textes"]["lecons"]["lus"] % 32 == 0    # jetons de leçons vraiment lus : des textes entiers de 32 jetons
-    assert "Leçons : 600 leçons, environ " in said and "Elles font 5.000 % de la lecture ; chaque leçon sera relue au plus 33 fois." in said
+    assert "Leçons : 600 leçons, environ " in said and "Jaris lit d'abord le cahier 10 fois de suite (il en est à 0.0) : 5.00 % de sa lecture pendant ce temps." in said
+    assert "Ensuite il le relira de loin en loin, jusqu'à 33 fois en tout." in said
     (tmp_path / "ailleurs").mkdir()
     notebook(tmp_path / "ailleurs" / "lecons.jsonl", 3)
     grand.train(options(tmp_path / "ailleurs", jetons=600), net=FakeNet())

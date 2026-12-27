@@ -325,7 +325,8 @@ def main(argv=None, relay=None):
         if flux.enough(size):
             print(where + (" : le prochain entraînement, sur le PC ou sur une carte prêtée, les lira tout seul." if not offline else
                            " : l'entraînement d'ici les lira, pas celui d'une autre machine."))
-            print(f"Elles feront {100 * flux.share(size, planned):.3f} % de sa lecture ; chaque leçon sera relue au plus {flux.REREADS} fois.")
+            print(f"Jaris lira d'abord le cahier {flux.FAST} fois de suite ({100 * flux.share(size, planned):.2f} % de sa lecture pendant ce temps), "
+                  f"puis le relira de loin en loin, jusqu'à {flux.REREADS} fois en tout.")
         else:
             print(where + ".")
             print(f"Le cahier est encore trop petit pour être lu ({fr(size)} jetons) : il en faut au moins 8 200, soit à peu près 250 leçons.")

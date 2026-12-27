@@ -716,7 +716,7 @@ function draw() {
     const tokens = x => `${big(x)} ${x >= 1e6 ? 'de jetons' : 'jetons'}`;
     $('lessonnote').innerHTML = `<b>Leçons</b> : ${esc(tokens(book.jetons))} dans le cahier (${esc(num(book.lecons))} leçons${book.attente ? `, et ${esc(num(book.attente))} qui attendent une vérification` : ''}). `
       + (seen ? `Jaris en a déjà lu <b>${esc(tokens(seen))}</b>, soit ${esc(num(seen / Math.max(1, book.jetons), 1))} fois le cahier.`
-        : taught && !taught.part ? 'Le cahier est encore trop petit pour être lu.' : 'Jaris n’en a encore rien lu : il les lira à son prochain entraînement.');
+        : taught && taught.petit ? 'Le cahier est encore trop petit pour être lu.' : 'Jaris n’en a encore rien lu : il les lira à son prochain entraînement.');
   }
 
   // où il en est

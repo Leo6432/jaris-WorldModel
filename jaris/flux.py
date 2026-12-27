@@ -11,7 +11,7 @@ Les sources, et la part de chacune dans ce que le modèle lit :
   conversations   10 %  cinq jeux de conversations en français (SETS), aux réponses écrites pour la plupart par des chatbots
   monde            2 %  le mini-Python de Jaris, fabriqué sur place
   lecons           0 à 5 %  les leçons écrites par un professeur (jaris/lecons.py), quand un cahier existe à côté du modèle ;
-                            leur place est prise sur les pages web, et grandit avec le cahier
+                            leur place est prise sur les pages web : d'abord dix lectures du cahier de suite, puis de loin en loin
 
     python -m jaris.flux          montre un morceau de chaque source et ce qui en est gardé
 """
@@ -37,10 +37,13 @@ PARTS = {"web": .63, "wiki": .15, "code": .10, "conversations": .10, "monde": .0
 ROOM = {"web": 16_000_000, "wiki": 8_000_000, "code": 4_000_000, "conversations": 6_000_000, "monde": 2_000_000,   # jetons gardés en mémoire
         "lecons": 1_000_000}
 # Les leçons (jaris/lecons.py) : des questions suivies de leur réponse, écrites par un modèle professeur et contrôlées par programme.
-# Leur part dépend de la taille du cahier : chaque leçon est relue au plus REREADS fois sur tout le plan (au-delà, il la réciterait
-# par cœur), et les leçons ne font jamais plus de MOST de la lecture. Un cahier de 0,2 million de jetons : 0,03 % ; de 30 millions : 5 %.
-# Ces deux nombres sont un choix prudent, pas une mesure : à ajuster avec l'examen officiel, avant et après.
+# Leur part dépend de la taille du cahier : il est relu REREADS fois en tout sur le plan (au-delà, Jaris le réciterait par cœur), et les
+# leçons ne font jamais plus de MOST de la lecture. Le cahier est d'abord lu FAST fois de suite, en WARM du plan, puis le reste des
+# relectures s'étale jusqu'à la fin. Étalées dès le début, 0,2 million de jetons de leçons n'auraient fait que 0,04 % de la lecture :
+# une lecture du cahier toutes les douze heures sur une grosse carte, et aucun effet visible avant des semaines.
+# Ces nombres sont un choix prudent, pas une mesure : à ajuster avec l'examen officiel, avant et après.
 REREADS, MOST = 33, .05
+FAST, WARM = 10, .025
 PLAN = 19_810_219_520            # jetons du plan du grand modèle, quand celui qui appelle ne le dit pas
 LESSON_ROWS = 2000               # leçons par morceau
 # Les pages web : jusqu'au 26 décembre 2026, tout FineWeb-2 (HuggingFaceFW/fineweb-2, data/fra_Latn/train). Depuis, FineWeb2-HQ : les 10 % de
@@ -306,9 +309,16 @@ def weigh(path, sample=5000, words=None):
     return len(texts), round(size * len(texts) / len(some))
 
 
-def share(size, planned=PLAN):
-    """La part des leçons dans la lecture, pour un cahier de `size` jetons : assez pour relire chaque leçon REREADS fois, MOST au plus."""
-    return min(MOST, REREADS * size / max(1, planned))
+def share(size, planned=PLAN, used=0, done=0):
+    """La part des leçons dans la lecture, à cet instant : pour un cahier de `size` jetons dont Jaris a déjà lu `used` jetons, quand il
+    a lu `done` jetons de son plan.
+
+    D'abord vite : le cahier est lu FAST fois de suite, en WARM du plan (plus lentement s'il est gros : MOST de la lecture au plus).
+    Ensuite lentement : ce qui reste des REREADS relectures s'étale sur ce qui reste du plan. Tout relu : plus rien.
+    """
+    if used < FAST * size:
+        return min(MOST, FAST * size / max(1., WARM * planned))
+    return min(MOST, max(0, REREADS * size - used) / max(1, planned - done))
 
 
 def enough(size, context=1024):
@@ -479,7 +489,7 @@ class Flux:
     c'est le centre qui les distribue, pour que deux PC ne lisent pas les mêmes textes.
     """
 
-    def __init__(self, folder, context, device="cpu", parts=PARTS, room=None, lease=None, net=None, human=False, book=None, planned=None):
+    def __init__(self, folder, context, device="cpu", parts=PARTS, room=None, lease=None, net=None, human=False, book=None, planned=None, done=0):
         self.folder, self.context, self.device, self.human = Path(folder), context, device, human
         self.folder.mkdir(parents=True, exist_ok=True)
         self.parts, self.net, self.helper = dict(parts), net or Net(), None
@@ -488,12 +498,13 @@ class Flux:
         # Le cahier de leçons, s'il y en a un d'assez gros pour remplir quelques textes : sa part est prise sur la plus grosse source (les pages web).
         self.book, self.taught = (str(book) if book else None), None
         count, size = weigh(self.book) if self.book else (0, 0)
+        self.planned, self.before, self.given = planned or PLAN, done, 0      # le plan, ce que le modèle en avait lu avant, et depuis
+        self.most = max(self.parts, key=self.parts.get)
         if enough(size, context):
-            most, part = max(self.parts, key=self.parts.get), share(size, planned or PLAN)
-            self.parts = {**self.parts, most: self.parts[most] - part, "lecons": part}
-            self.taught = dict(lecons=count, jetons=size, part=part)
+            self.parts = {**self.parts, "lecons": 0.}       # sa part se règle plus bas (pace), une fois connu ce qu'il en a déjà lu
+            self.taught = dict(lecons=count, jetons=size, part=0., petit=False)
         elif count:
-            self.taught = dict(lecons=count, jetons=size, part=0)       # un cahier trop petit pour être lu : on le dit, on ne le lit pas
+            self.taught = dict(lecons=count, jetons=size, part=0., petit=True)      # un cahier trop petit pour être lu : on le dit, on ne le lit pas
         parts = self.parts
         self.pools = {s: Pool((room or ROOM).get(s) or ROOM[s]) for s in parts}
         self.cursor, self.read, self.trouble = {s: 0 for s in parts}, {s: 0 for s in parts}, ""
@@ -503,6 +514,13 @@ class Flux:
         state = self.folder / "flux.npz"
         if state.exists():
             self.restore(state)
+        self.pace()
+
+    def pace(self):
+        """Règle la part des leçons : elle dépend de ce que Jaris en a déjà lu (voir share). Leur place est prise sur la plus grosse source."""
+        if "lecons" in self.pools:
+            part = share(self.taught["jetons"], self.planned, self.used["lecons"], self.before + self.given)
+            self.parts[self.most], self.parts["lecons"], self.taught["part"] = self.base[self.most] - part, part, part
 
     def count(self, source):
         self.cursor[source] += 1
@@ -578,6 +596,8 @@ class Flux:
             rows = np.stack([d[i:i + self.context + 1] for i in rng.integers(0, len(d) - self.context - 1, n)])
         else:
             with self.lock:
+                self.pace()
+                self.given += n * self.context
                 names = [s for s, p in self.pools.items() if p.size > self.context + 1]
                 weights = np.array([self.parts[s] for s in names])
                 which = rng.choice(len(names), n, p=weights / weights.sum())

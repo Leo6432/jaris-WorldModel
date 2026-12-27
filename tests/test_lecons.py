@@ -135,7 +135,7 @@ def test_one_command_hands_the_checked_lessons_to_jaris(tmp_path, capsys):
     assert note["lecons"] == 503 and note["attente"] == 1 and 8_200 < note["jetons"] < 20_000
     said = capsys.readouterr().out
     assert "Leçons prêtes pour Jaris : 503 (environ " in said and "dont 502 nouvelles." in said and "En attente d'une vérification, pas encore lues : 1." in said
-    assert "Elles sont gardées en ligne" in said and "% de sa lecture ; chaque leçon sera relue au plus 33 fois." in said and "… et " not in said
+    assert "Elles sont gardées en ligne" in said and "Jaris lira d'abord le cahier 10 fois de suite (" in said and "jusqu'à 33 fois en tout." in said and "… et " not in said
 
     assert lecons.main([str(book), "--envoyer", "--local", str(home)], relay=far) == 0                                        # renvoyé deux fois : rien en double
     assert len(lecons.read(home / "lecons.jsonl")) == 503 and "dont 0 nouvelles." in capsys.readouterr().out

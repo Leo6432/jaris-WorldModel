@@ -28,7 +28,7 @@ import torch
 from . import examen, tokenizer as tok
 from .annonce import Announcer, machine
 from .deporte import RAM_PER_PARAMETER, Deported, half
-from .flux import REREADS, Flux
+from .flux import FAST, REREADS, Flux
 from .mesure import GB, METHODS, ram
 from .model import SIZES, Jaris
 from .parle import LIMIT, inbox
@@ -403,12 +403,15 @@ def session(a, net, streak, until):
     public = Announcer(say=lambda line: print(line, flush=True)) if getattr(a, "annonce", False) else None
     report("textes")
     print("Je vais chercher les premiers textes…", flush=True)
-    flux = Flux(a.textes, config["context"], device, net=net, book=out.parent / BOOK, planned=planned)
+    flux = Flux(a.textes, config["context"], device, net=net, book=out.parent / BOOK, planned=planned, done=done["jetons"])
     if flux.taught:                                     # un cahier de leçons (jaris/lecons.py) est posé à côté du modèle
         fr = lambda number: f"{number:,}".replace(",", " ")
         some = f"{fr(flux.taught['lecons'])} leçons, environ {fr(flux.taught['jetons'])} jetons"
-        print(f"Leçons : {some}. Elles font {100 * flux.taught['part']:.3f} % de la lecture ; chaque leçon sera relue au plus {REREADS} fois." if flux.taught["part"]
-              else f"Leçons : le cahier est encore trop petit pour être lu ({some}).", flush=True)
+        times, part = flux.used.get("lecons", 0) / max(1, flux.taught["jetons"]), 100 * flux.taught["part"]
+        print(f"Leçons : le cahier est encore trop petit pour être lu ({some})." if flux.taught["petit"] else
+              f"Leçons : {some}. Jaris lit d'abord le cahier {FAST} fois de suite (il en est à {times:.1f}) : {part:.2f} % de sa lecture pendant ce temps. "
+              f"Ensuite il le relira de loin en loin, jusqu'à {REREADS} fois en tout." if times < FAST else
+              f"Leçons : {some}, déjà lus {times:.1f} fois. Elles font {part:.3f} % de la lecture, pour arriver à {REREADS} fois en tout à la fin.", flush=True)
     flux.wait(lambda line: print(line, flush=True))
     rng = np.random.default_rng(a.seed + step + 7919 * streak)         # après un retour en arrière : d'autres textes
     saves = 0                                                          # sauvegardes réussies pendant cette séance

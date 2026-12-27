@@ -373,8 +373,8 @@ def test_the_dashboard_says_how_many_lesson_tokens_there_are_and_how_many_were_r
     seen, _ = look(tmp_path, monkeypatch, "arrêté", alive=False, book=book)                      # un cahier prêt, pas encore lu
     assert seen["lessons"] == ("Leçons : 188 568 jetons dans le cahier (4 262 leçons, et 565 qui attendent une vérification). "
                                "Jaris n’en a encore rien lu : il les lira à son prochain entraînement.")
-    seen, _ = look(tmp_path, monkeypatch, "en cours", book=book, lessons=dict(lecons=4262, jetons=188_568, part=.000314, lus=1_206_000))
+    seen, _ = look(tmp_path, monkeypatch, "en cours", book=book, lessons=dict(lecons=4262, jetons=188_568, part=.0038, petit=False, lus=1_206_000))
     assert seen["lessons"] == ("Leçons : 188 568 jetons dans le cahier (4 262 leçons, et 565 qui attendent une vérification). "
                                "Jaris en a déjà lu 1,2 million de jetons, soit 6,4 fois le cahier.") and not seen["errors"]
-    seen, _ = look(tmp_path, monkeypatch, "en cours", lessons=dict(lecons=31, jetons=1165, part=0, lus=0))      # un cahier trop petit, connu seulement de l'entraînement
+    seen, _ = look(tmp_path, monkeypatch, "en cours", lessons=dict(lecons=31, jetons=1165, part=0, petit=True, lus=0))      # un cahier trop petit, connu seulement de l'entraînement
     assert seen["lessons"] == "Leçons : 1 165 jetons dans le cahier (31 leçons). Le cahier est encore trop petit pour être lu."
