@@ -489,8 +489,10 @@ python -m jaris.official --rapide --reference toutes
 - S'il y a une carte graphique, l'examen s'en sert, et le modèle répond à plusieurs questions à la fois. Il écrit
   alors exactement les mêmes réponses qu'une par une : les tests le vérifient, et c'est vérifié aussi sur le grand
   modèle. Cette partie n'a pas encore tourné sur une vraie carte.
-- Les tests de code lancent ce que le modèle écrit, avec un mécanisme de Linux. Sous Windows, ils risquent
-  d'échouer (pas encore essayé) : l'examen note alors le reste et dit ce qui manque.
+- Les tests de code lancent ce que le modèle écrit. Sous Linux, c'est la vérification de Hugging Face qui le fait. Sous
+  Windows, elle refuse de tourner : `jaris/official.py` la remplace par la sienne (un processus à part, un temps limité,
+  les fonctions qui effacent ou lancent des programmes neutralisées). Sur huit programmes d'essai, les deux donnent les
+  mêmes résultats ; la version Windows n'a pas encore tourné sur un vrai PC Windows.
 
 **Le contrôle maison** (`python -m jaris.evaluate`) mesure ce que la version a appris dans son
 mini-Python.

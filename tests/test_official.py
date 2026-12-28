@@ -404,3 +404,35 @@ def test_jaris_retakes_the_exam_whenever_asked_but_another_model_is_measured_onl
                            [dict(mode="rapide", jetons=9, points=3, date="2026-12-28"), dict(mode="rapide", jetons=5, points=4, date="2026-12-20")]) == [
         dict(mode="complet", jetons=5, points=1, date="2026-12-26"), dict(mode="rapide", jetons=5, points=4, date="2026-12-20"), dict(mode="rapide", jetons=9, points=3, date="2026-12-28")]
 
+
+def test_on_windows_the_code_tests_check_the_programs_themselves(tmp_path, monkeypatch):
+    """Vu sur le PC de Léo : « humaneval ERREUR NotImplementedError: This metric is currently not supported on Windows ». La vérification de
+    Hugging Face refuse d'y tourner, donc la note « Coder » manquait. Programs fait le même travail, et donne les mêmes résultats sous Linux."""
+    kept = tmp_path / "a_garder.txt"
+    kept.write_text("x", encoding="utf-8")
+    add = "assert add(2, 3) == 5"
+    cases = [("def add(a, b):\n    return a + b", add, True), ("def add(a, b):\n    return a * b", add, False),                 # juste, faux
+             ("def add(a, b)\n    return a + b", add, False), ("def add(a, b):\n    while True:\n        pass", add, False),      # mal écrit, sans fin
+             (f"import os\ndef f():\n    os.remove({str(kept)!r})\n    return 1", "assert f() == 1", False),                      # veut effacer un fichier
+             ("import subprocess\ndef f():\n    subprocess.run(['echo', 'x'])\n    return 1", "assert f() == 1", False),         # veut lancer un programme
+             ("from typing import List\nimport math\ndef g(xs: List[int]) -> List[int]:\n    return sorted(xs)", "assert g([3, 1, 2]) == [1, 2, 3]", True)]
+    marks, results = official.Programs().compute(references=[c[1] for c in cases], predictions=[[c[0]] for c in cases], k=[1], timeout=4.)
+    assert [results[i][0][1]["passed"] for i in range(len(cases))] == [c[2] for c in cases] and marks == {"pass@1": pytest.approx(2 / 7)}
+    assert kept.exists() and results[3][0][1]["result"] == "timed out" and "SyntaxError" in results[2][0][1]["result"]
+    assert results[0][0] == (0, dict(task_id=0, passed=True, result="passed", completion_id=0))               # la même forme de réponse que « code_eval »
+    two = official.Programs().compute(references=[add], predictions=[[cases[0][0], cases[1][0]]], k=[1, 2, 5], timeout=4.)[0]
+    assert two == {"pass@1": .5, "pass@2": 1.}                                                               # deux réponses dont une juste ; pas de « pass@5 » avec deux réponses
+    assert official.Programs().compute(references=[add], predictions=[[cases[0][0]]], k=1, timeout=4.)[0] == {"pass@1": 1.}
+
+    import evaluate
+    monkeypatch.setattr(evaluate, "load", lambda path, *args, **more: ("la vraie mesure", path))
+    monkeypatch.delenv("JARIS_PROGRAMMES", raising=False)
+    assert official.checker(force=False) is False and evaluate.load("code_eval") == ("la vraie mesure", "code_eval")     # ailleurs que sous Windows : rien ne change
+    assert official.checker() is (official.os.name == "nt")
+    monkeypatch.setattr(evaluate, "load", lambda path, *args, **more: ("la vraie mesure", path))
+    assert official.checker(force=True) and isinstance(evaluate.load("code_eval"), official.Programs) and evaluate.load("rouge") == ("la vraie mesure", "rouge")
+    assert official.checker(force=True) and isinstance(evaluate.load("code_eval"), official.Programs)            # demandé deux fois : pas deux couches
+    monkeypatch.setattr(evaluate, "load", lambda path, *args, **more: ("la vraie mesure", path))
+    monkeypatch.setenv("JARIS_PROGRAMMES", "1")
+    assert official.checker() and isinstance(evaluate.load("code_eval"), official.Programs)
+

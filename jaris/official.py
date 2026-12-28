@@ -28,7 +28,9 @@ Jaris doit devenir un assistant. L'examen note six capacités, sur 100 points :
 Les questions, les réglages et la notation de chaque test sont ceux de lm-evaluation-harness, sans
 changement. Les points d'une capacité = la moyenne de ses tests × son poids. Ce protocole est figé :
 il doit rester le même d'une version à l'autre, sinon les notes ne se comparent plus.
-Attention : les tests de code exécutent ce que le modèle écrit.
+Attention : les tests de code exécutent ce que le modèle écrit. Sous Windows, la vérification de Hugging Face refuse de
+tourner : Programs la remplace, avec les mêmes précautions (un processus à part, un temps limité, les fonctions qui
+effacent ou lancent des programmes neutralisées).
 """
 import argparse
 import json
@@ -55,6 +57,76 @@ MAIN = ["acc,none", "exact,none", "rouge1,none", "pass@1,create_test", "pass_at_
 MODEL, DEVICE = None, "cpu"
 REPORT = None                                     # pendant un test : appelé avec la part déjà faite (entre 0 et 1)
 CPU_BUDGET = 4_096                                # sur un processeur : jetons lus à la fois pour un QCM
+
+
+# Les précautions de Hugging Face (code_eval, « reliability_guard »), recopiées : avant d'exécuter ce que le modèle a écrit,
+# on retire au programme de quoi effacer, déplacer ou lancer quoi que ce soit.
+GUARD = """import builtins, os, shutil, subprocess, sys
+builtins.exit = builtins.quit = None
+os.environ["OMP_NUM_THREADS"] = "1"
+for _name in ("kill", "system", "putenv", "remove", "removedirs", "rmdir", "fchdir", "setuid", "fork", "forkpty", "killpg", "rename", "renames",
+              "truncate", "replace", "unlink", "fchmod", "fchown", "chmod", "chown", "chroot", "lchflags", "lchmod", "lchown", "getcwd", "chdir",
+              "startfile", "popen", "spawnl", "spawnv", "execv", "execl"):
+    setattr(os, _name, None)
+shutil.rmtree = shutil.move = shutil.chown = None
+subprocess.Popen = subprocess.run = subprocess.call = None
+builtins.help = None
+for _name in ("ipdb", "joblib", "resource", "psutil", "tkinter"):
+    sys.modules[_name] = None
+del _name
+"""
+
+
+class Programs:
+    """Le test « ce programme marche-t-il ? » des épreuves de code, pour Windows.
+
+    Même appel et même réponse que la mesure « code_eval » de Hugging Face, qui refuse de tourner sous Windows : chaque programme
+    écrit par le modèle est suivi de ses vérifications et lancé dans un processus à part, dans un dossier vide, pour un temps
+    limité. Il est juste s'il se termine sans erreur.
+    """
+
+    def run(self, program, timeout):
+        import subprocess
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "programme.py"
+            path.write_text(GUARD + program, encoding="utf-8", errors="replace")
+            try:
+                done = subprocess.run([sys.executable, "-I", str(path)], cwd=folder, capture_output=True, timeout=timeout, stdin=subprocess.DEVNULL)
+            except subprocess.TimeoutExpired:
+                return "timed out"
+            return "passed" if done.returncode == 0 else "failed: " + done.stderr.decode("utf-8", "replace").strip().split("\n")[-1][:200]
+
+    def compute(self, references, predictions, k=(1, 10, 100), num_workers=4, timeout=10.0):
+        from concurrent.futures import ThreadPoolExecutor
+        jobs = [(task, n, candidate + "\n" + tests) for task, (candidates, tests) in enumerate(zip(predictions, references)) for n, candidate in enumerate(candidates)]
+        with ThreadPoolExecutor(num_workers) as pool:
+            said = list(pool.map(lambda job: self.run(job[2], timeout), jobs))
+        results = {}
+        for (task, n, _), result in zip(jobs, said):
+            results.setdefault(task, []).append((n, dict(task_id=task, passed=result == "passed", result=result, completion_id=n)))
+        total, correct = [len(r) for r in results.values()], [sum(x[1]["passed"] for x in r) for r in results.values()]
+
+        def chance(n, c, k):                                 # la part des tirages de k réponses, parmi n, qui en contiennent une juste
+            missed = 1.
+            for i in range(n - c + 1, n + 1):
+                missed *= 1. - k / i
+            return 1. if n - c < k else 1. - missed
+        ks = [k] if isinstance(k, int) else list(k)
+        return {f"pass@{k}": sum(chance(n, c, k) for n, c in zip(total, correct)) / max(1, len(total)) for k in ks if total and min(total) >= k}, results
+
+
+def checker(force=None):
+    """Sous Windows, donne aux épreuves de code notre vérification (Programs) à la place de celle de Hugging Face. Renvoie vrai si c'est fait."""
+    if not (os.name == "nt" or os.environ.get("JARIS_PROGRAMMES")) if force is None else not force:
+        return False
+    import evaluate
+    real = evaluate.load
+    if getattr(real, "jaris", False):
+        return True                                          # déjà fait
+    evaluate.load = lambda path, *args, **more: Programs() if path == "code_eval" else real(path, *args, **more)
+    evaluate.load.jaris = True
+    return True
 
 
 def start(path, threads=1, device="cpu"):
@@ -663,6 +735,7 @@ def main(argv=None):
     ap.add_argument("--processeur", action="store_true", help="ne pas se servir de la carte graphique (par exemple pendant un entraînement)")
     a = ap.parse_args(argv)
     os.environ.setdefault("HF_ALLOW_CODE_EVAL", "1")
+    checker()
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))       # arrêté depuis le tableau de bord : le temps de dire « arrêté » et de fermer proprement
     import lm_eval
     import lm_eval.tasks                                 # noqa: F401  (pour lm_eval.tasks.TaskManager)
