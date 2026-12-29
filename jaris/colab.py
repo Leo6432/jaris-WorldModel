@@ -20,7 +20,7 @@ import time
 from pathlib import Path
 
 from .annonce import machine
-from .relais import REPO, Relay, busy, kept, news
+from .relais import RECIPE, REPO, Relay, busy, kept, news, recipe
 from .versions import GRAND
 
 SAVE = ("commun.pt", "commun.suite.pt")                     # les deux fichiers sans lesquels on ne peut pas reprendre
@@ -150,10 +150,18 @@ def main(argv=None, launch=subprocess.Popen, card=card, clock=time.time, say=pri
                 store.lessons(local)
             except Exception as e:                          # sans elles, il lit celles de cette machine, ou s'en passe
                 say(f"Je n'ai pas pu aller chercher les leçons en ligne ({type(e).__name__}) : l'entraînement continue sans les nouvelles.")
+        tuned = []
+        if hasattr(store, "note"):                          # le réglage gardé en ligne (jaris/reglage.py) : relu à chaque tour, sans relancer la machine
+            try:
+                tuned, told = recipe(store.note(RECIPE))
+                if told:
+                    say(f"Réglage gardé en ligne : {told}.")
+            except Exception as e:                          # sans lui, l'entraînement garde le réglage de sa sauvegarde
+                say(f"Je n'ai pas pu lire le réglage en ligne ({type(e).__name__}) : l'entraînement garde le sien.")
         say(f"\n— Tour {tour} : {hours:g} h d'entraînement, puis copie dans {store.name} —")
         whole = f"{start:.0f},{start + a.heures * 3600 if a.heures else 0:.0f}"       # la séance entière : la page montre son temps, pas celui du tour
         job = launch([sys.executable, "-m", "jaris.grand", "--methode", "auto", "--heures", f"{hours:g}", "--out", str(local / "commun.pt"),
-                      "--seance", whole, *extra])
+                      "--seance", whole, *tuned, *extra])
         try:
             code = job.wait()
         except KeyboardInterrupt:                           # la case a été arrêtée : on laisse l'entraînement se sauvegarder

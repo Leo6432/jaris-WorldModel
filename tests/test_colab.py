@@ -96,6 +96,40 @@ def test_each_round_first_takes_the_latest_lessons_kept_online(tmp_path):
     assert "Je n'ai pas pu aller chercher les leçons en ligne (ConnectionError)" in lent.text()
 
 
+def test_each_round_follows_the_recipe_kept_online(tmp_path):
+    """Le réglage choisi après l'essai (jaris/reglage.py) se range en ligne : la machine louée le prend au tour suivant, sans être relancée."""
+    lent = Lent(tmp_path, ["bien"] * 6)
+
+    class Store(colab.Folder):
+        def __init__(self, path, notes):
+            super().__init__(path)
+            self.notes, self.asked = list(notes), []
+
+        def note(self, name):
+            self.asked.append(name)
+            found = self.notes.pop(0)
+            if isinstance(found, Exception):
+                raise found
+            return found
+
+    run = lambda store: colab.main(["--local", str(lent.local), "--heures", "4", "--sans-mesure", "--journal", "9"], launch=lent.launch, card=lambda: "NVIDIA L4",
+                                   clock=lambda: lent.now, say=lent.said.append, store=store)
+    store = Store(lent.safe, [None, dict(grossir=8)])                                             # rien au premier tour ; au second, des corrections 8 fois plus grosses
+    assert run(store) == 0 and store.asked == [colab.RECIPE] * 2 == ["reglage.json"] * 2
+    first, second = lent.commands
+    assert "--grossir" not in first and "--lr" not in first and first[-2:] == ["--journal", "9"]
+    assert second[second.index("--grossir") + 1] == "8" and second[-2:] == ["--journal", "9"] and "--lr" not in second
+    assert "Réglage gardé en ligne : des corrections 8 fois plus grosses." in lent.text()
+    lent.now = 0.
+    store = Store(lent.safe, [dict(grossir=4, lr=1e-4), ConnectionError("plus d'Internet")])
+    assert run(store) == 0 and len(lent.commands) == 4                                            # sans Internet pour le réglage : l'entraînement garde le sien
+    third, fourth = lent.commands[2:]
+    assert third[third.index("--grossir") + 1] == "4" and third[third.index("--lr") + 1] == "0.0001" and "--grossir" not in fourth
+    assert "Je n'ai pas pu lire le réglage en ligne (ConnectionError)" in lent.text()
+    lent.now = 0.
+    assert run(colab.Folder(lent.safe)) == 0 and "--grossir" not in lent.commands[-1]             # un dossier sûr (Google Drive) n'a pas de réglage : rien ne change
+
+
 def test_a_new_machine_resumes_from_the_safe_folder(tmp_path):
     first = Lent(tmp_path, ["bien"])
     assert first.run("--heures", "2") == 0

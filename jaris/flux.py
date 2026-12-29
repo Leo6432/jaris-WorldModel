@@ -43,6 +43,8 @@ ROOM = {"web": 16_000_000, "wiki": 8_000_000, "code": 4_000_000, "conversations"
 # une lecture du cahier toutes les douze heures sur une grosse carte, et aucun effet visible avant des semaines.
 # Ces nombres sont un choix prudent, pas une mesure : à ajuster avec l'examen officiel, avant et après.
 REREADS, MOST = 33, .05
+START = 64                       # fenêtres de chaque source à avoir en réserve avant de commencer (ou un quart de la réserve, si elle est petite)
+CONTROLS = 128                   # fenêtres du contrôle : toujours les mêmes, prises à intervalles réguliers dans les textes jamais lus
 FAST, WARM = 10, .025
 PLAN = 19_810_219_520            # jetons du plan du grand modèle, quand celui qui appelle ne le dit pas
 LESSON_ROWS = 2000               # leçons par morceau
@@ -456,30 +458,43 @@ def remote(source, k, spec, human, book=None):
 # ---- la réserve de jetons de chaque source
 
 class Pool:
-    """Des jetons en mémoire. Quand elle est pleine, un nouveau morceau remplace les plus anciens."""
+    """Des textes en réserve, découpés en fenêtres de la longueur que lit le modèle. Chaque fenêtre est donnée une seule fois, au hasard
+    parmi celles en réserve.
 
-    def __init__(self, room):
-        self.data, self.size, self.at, self.debt = np.zeros(room, np.uint16), 0, 0, 0
+    Jusqu'à 9,6 % de l'entraînement de Léo, les fenêtres étaient tirées au hasard dans une réserve de jetons, avec remise : environ un
+    tiers de ce que le modèle lisait, il l'avait déjà lu quelques minutes plus tôt, et un tiers des textes téléchargés n'était jamais lu.
+    """
+
+    def __init__(self, room, context=1024):
+        self.width = context + 1
+        self.data = np.zeros((max(8, room // self.width), self.width), np.uint16)
+        self.size, self.rest = 0, np.zeros(0, np.uint16)   # fenêtres pas encore lues ; fin du dernier morceau, trop courte pour faire une fenêtre
 
     def add(self, ids):
-        ids = ids[-len(self.data):]
-        end = self.at + len(ids)
-        if end <= len(self.data):
-            self.data[self.at:end] = ids
-        else:
-            cut = len(self.data) - self.at
-            self.data[self.at:], self.data[:end - len(self.data)] = ids[:cut], ids[cut:]
-        self.at, self.size = end % len(self.data), min(len(self.data), self.size + len(ids))
-        self.debt = max(-len(self.data), self.debt - len(ids))
+        """Range un morceau, découpé en fenêtres qui se suivent sans se chevaucher. Ce qui dépasse la place libre n'est pas gardé."""
+        ids = np.concatenate([self.rest, np.asarray(ids, np.uint16)])
+        whole = len(ids) // self.width * self.width
+        rows = ids[:whole].reshape(-1, self.width)[:len(self.data) - self.size]
+        self.data[self.size:self.size + len(rows)] = rows
+        self.size, self.rest = self.size + len(rows), ids[whole:].copy()
 
     def hungry(self):
-        """Faut-il un nouveau morceau ? Oui tant qu'elle n'est pas pleine, puis à mesure qu'on y puise."""
-        return self.size < len(self.data) or self.debt > 0
+        """Faut-il un nouveau morceau ? Oui dès qu'elle est à moitié vide."""
+        return self.size <= len(self.data) // 2
 
-    def draw(self, n, context, rng):
-        starts = rng.integers(0, self.size - context - 1, n)
-        self.debt += n * context
-        return np.stack([self.data[i:i + context + 1] for i in starts])
+    def tokens(self):
+        return self.size * self.width
+
+    def draw(self, n, rng):
+        """n fenêtres pas encore lues (moins s'il n'en reste pas assez), retirées de la réserve."""
+        n = min(int(n), self.size)
+        picked = rng.choice(self.size, n, replace=False) if n else np.zeros(0, np.int64)
+        rows, last = self.data[picked].copy(), self.size - n
+        stay = np.ones(self.size, bool)
+        stay[picked] = False
+        self.data[picked[picked < last]] = self.data[last:self.size][stay[last:]]      # les dernières fenêtres bouchent les trous
+        self.size = last
+        return rows
 
 
 class Flux:
@@ -506,7 +521,7 @@ class Flux:
         elif count:
             self.taught = dict(lecons=count, jetons=size, part=0., petit=True)      # un cahier trop petit pour être lu : on le dit, on ne le lit pas
         parts = self.parts
-        self.pools = {s: Pool((room or ROOM).get(s) or ROOM[s]) for s in parts}
+        self.pools = {s: Pool((room or ROOM).get(s) or ROOM[s], context) for s in parts}
         self.cursor, self.read, self.trouble = {s: 0 for s in parts}, {s: 0 for s in parts}, ""
         self.used = {s: 0 for s in parts}               # jetons de chaque source donnés à l'entraînement (« read » compte ceux téléchargés)
         self.lease, self.lock, self.thread, self.stop = lease or self.count, threading.Lock(), None, False
@@ -543,7 +558,7 @@ class Flux:
         return len(ids)
 
     def hungriest(self):
-        need = [(p.size / len(p.data) - (p.debt > 0), s) for s, p in self.pools.items() if p.hungry()]
+        need = [(p.size / len(p.data), s) for s, p in self.pools.items() if p.hungry()]
         return min(need)[1] if need else None
 
     def work(self):
@@ -574,7 +589,9 @@ class Flux:
             self.helper = None
 
     def ready(self):
-        return all(p.size > 4 * (self.context + 1) for p in self.pools.values())
+        """Assez de textes pour commencer : quelques fenêtres de chaque source, et un quart de chaque réserve (une réserve presque vide
+        donnerait, dans le même lot, des fenêtres du même texte)."""
+        return all(p.size >= min(START, max(4, len(p.data) // 4)) for p in self.pools.values())
 
     def wait(self, say=print, limit=1800):
         """Attend d'avoir un peu de chaque source avant de commencer."""
@@ -585,7 +602,7 @@ class Flux:
                 raise RuntimeError("Je n'arrive pas à télécharger les textes. " + (self.trouble or "Vérifie la connexion à Internet."))
             if time.time() - told > 10:
                 told = time.time()
-                say("   textes : " + ", ".join(f"{s} {p.size / 1e6:.1f} M" for s, p in self.pools.items()) + " jetons"
+                say("   textes : " + ", ".join(f"{s} {p.tokens() / 1e6:.1f} M" for s, p in self.pools.items()) + " jetons"
                     + (f"  (souci : {self.trouble})" if self.trouble else ""))
             time.sleep(.5)
 
@@ -595,18 +612,53 @@ class Flux:
             d = self.checks()
             rows = np.stack([d[i:i + self.context + 1] for i in rng.integers(0, len(d) - self.context - 1, n)])
         else:
-            with self.lock:
-                self.pace()
-                self.given += n * self.context
-                names = [s for s, p in self.pools.items() if p.size > self.context + 1]
-                weights = np.array([self.parts[s] for s in names])
-                which = rng.choice(len(names), n, p=weights / weights.sum())
-                for z, name in enumerate(names):
-                    self.used[name] += int((which == z).sum()) * self.context
-                rows = np.concatenate([self.pools[names[z]].draw(int((which == z).sum()), self.context, rng)
-                                       for z in range(len(names)) if (which == z).any()])
+            rows = self.fresh(n, rng)
         x = torch.from_numpy(rows.astype(np.int64))
         return x[:, :-1].to(self.device, non_blocking=True), x[:, 1:].to(self.device, non_blocking=True)
+
+    def fresh(self, n, rng, limit=1800, patience=20):
+        """n fenêtres jamais lues, réparties entre les sources selon leurs parts.
+
+        Une source en retard est attendue `patience` secondes ; à sec plus longtemps, elle laisse sa place à la mieux fournie. Si toutes
+        le sont (Internet coupé depuis longtemps), on attend le téléchargement plutôt que de relire les mêmes textes ; au bout de `limit`
+        secondes, on le dit.
+        """
+        start, want = time.time(), None
+        while True:
+            with self.lock:
+                if want is None:
+                    self.pace()
+                    names = [s for s in self.pools if self.parts.get(s, 0) > 0]
+                    weights = np.array([self.parts[s] for s in names])
+                    want = np.bincount(rng.choice(len(names), n, p=weights / weights.sum()), minlength=len(names))
+                have = np.array([self.pools[s].size for s in names], np.int64)
+                coming = any(h < w and self.pools[s].hungry() for s, h, w in zip(names, have, want))      # une source à court, qu'on est en train de remplir
+                late = self.stop or not coming or time.time() - start > patience
+                if (have >= want).all() or (late and have.sum() >= n):
+                    take = np.minimum(want, have)
+                    while take.sum() < n:                       # ce qu'une source n'a plus, la mieux fournie le donne
+                        z = int(np.argmax(have - take))
+                        take[z] += min(n - take.sum(), have[z] - take[z])
+                    self.given += n * self.context
+                    for name, count in zip(names, take):
+                        self.used[name] += int(count) * self.context
+                    return np.concatenate([self.pools[name].draw(count, rng) for name, count in zip(names, take) if count])
+            if self.stop or time.time() - start > limit:
+                raise RuntimeError("Il n'y a plus de textes en réserve. " + (self.trouble or "Vérifie la connexion à Internet."))
+            self.start()
+            time.sleep(.05)
+
+    def controls(self, n, count=None):
+        """Les textes du contrôle, par lots de n : `count` fenêtres prises à intervalles réguliers dans tout le contrôle.
+
+        Toujours les mêmes, quelle que soit la machine. Avant, elles étaient tirées `n` à la fois : une machine à 2, 4 ou 8 textes par
+        calcul ne mesurait pas sur les mêmes textes, et pour le même modèle l'erreur allait de 2,70 à 2,97 (mesuré à 9,6 %).
+        """
+        d = self.checks()
+        starts = np.linspace(0, len(d) - self.context - 1, count or CONTROLS).astype(np.int64)
+        for i in range(0, len(starts), n):
+            x = torch.from_numpy(np.stack([d[j:j + self.context + 1] for j in starts[i:i + n]]).astype(np.int64))
+            yield x[:, :-1].to(self.device, non_blocking=True), x[:, 1:].to(self.device, non_blocking=True)
 
     def checks(self, each=400_000):
         """Les textes du contrôle : un morceau de chaque source que l'entraînement ne lit jamais, dans les mêmes proportions."""
@@ -622,8 +674,11 @@ class Flux:
     # -- reprendre plus tard
     def save(self):
         with self.lock:
-            state = {f"{s}.data": p.data[:p.size] if p.size < len(p.data) else p.data for s, p in self.pools.items()}
-            state.update({f"{s}.at": np.array([p.at, p.debt, self.cursor[s], self.read[s]]) for s, p in self.pools.items()})
+            # « data » reste une suite de jetons et « at » garde ses quatre nombres : un programme d'avant sait encore relire ce fichier.
+            state = {f"{s}.data": p.data[:p.size].reshape(-1) for s, p in self.pools.items()}
+            state.update({f"{s}.at": np.array([p.tokens(), 0, self.cursor[s], self.read[s]]) for s, p in self.pools.items()})
+            state.update({f"{s}.frais": np.array([p.width]) for s, p in self.pools.items()})        # des fenêtres de cette longueur, jamais lues
+            state.update({f"{s}.reste": p.rest for s, p in self.pools.items()})
             state.update({f"{s}.servi": np.array([self.used[s]]) for s in self.pools})
             if "lecons" in self.pools:
                 state["lecons.cahier"] = np.array([self.taught["lecons"], self.taught["jetons"]])
@@ -640,9 +695,11 @@ class Flux:
                     self.used[s] = int(state[f"{s}.servi"][0]) if f"{s}.servi" in state else 0
                     if s == "lecons" and ("lecons.cahier" not in state or list(state["lecons.cahier"]) != [self.taught["lecons"], self.taught["jetons"]]):
                         continue                        # le cahier a changé depuis : sa réserve repart vide, pour lire tout de suite les nouvelles leçons
-                    kept = state[f"{s}.data"][-len(p.data):]
+                    if f"{s}.frais" not in state or int(state[f"{s}.frais"][0]) != p.width:
+                        continue                        # réserve d'avant (des jetons tirés avec remise, déjà lus pour la plupart) : elle repart vide
+                    kept = state[f"{s}.data"].reshape(-1, p.width)[-len(p.data):]
                     p.data[:len(kept)], p.size = kept, len(kept)
-                    p.at, p.debt = at % len(p.data), debt
+                    p.rest = np.array(state[f"{s}.reste"], np.uint16) if f"{s}.reste" in state else p.rest
 
 
 def main():

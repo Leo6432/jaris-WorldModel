@@ -5,7 +5,8 @@
 #   curl -fsSL https://raw.githubusercontent.com/Leo6432/jaris-WorldModel/claude/quirky-noether-c8h8af/vast.sh | bash
 # Le jeton Hugging Face se range dans les variables d'environnement du compte Vast.ai, sous le nom HF_TOKEN.
 #
-# Le script reprend la sauvegarde gardée en ligne (le relais, jaris/relais.py), entraîne par tours et renvoie la sauvegarde en
+# Le script fait d'abord l'essai de réglage, s'il y en a un de demandé en ligne (jaris/reglage.py). Puis il
+# reprend la sauvegarde gardée en ligne (le relais, jaris/relais.py), entraîne par tours et renvoie la sauvegarde en
 # ligne après chaque tour. Relancé après une coupure, il reprend là où il en était, et il ne lance jamais deux entraînements.
 # Si une autre machine entraîne déjà, il attend qu'elle s'arrête au lieu de laisser la carte louée tourner à vide.
 set -u
@@ -28,6 +29,9 @@ PY="$(pick)" || { say "Je ne trouve pas de Python avec PyTorch sur cette machine
 
 if [ "${1:-}" = "--tours" ]; then                 # la boucle qui tient l'entraînement en route (lancée plus bas, en arrière-plan)
   cd "$WORK/jaris-WorldModel" || exit 1
+  # Un essai de réglage demandé en ligne (jaris/reglage.py) se fait avant de reprendre. Sans demande, cette ligne ne fait rien ;
+  # et si l'essai échoue, l'entraînement reprend quand même.
+  "$PY" -m jaris.reglage --depot --local "$JARIS_MODELE" || say "L'essai de réglage s'est arrêté sur un problème (code $?) : l'entraînement reprend sans lui."
   failures=0
   while true; do
     "$PY" -m jaris.colab --depot --local "$JARIS_MODELE" --tour "${JARIS_TOUR:-2}"

@@ -28,7 +28,7 @@ import torch
 from . import examen, tokenizer as tok
 from .annonce import Announcer, machine
 from .deporte import RAM_PER_PARAMETER, Deported, half
-from .flux import FAST, REREADS, Flux
+from .flux import CONTROLS, FAST, REREADS, Flux
 from .mesure import GB, METHODS, ram
 from .model import SIZES, Jaris
 from .parle import LIMIT, inbox
@@ -40,6 +40,8 @@ PER_PARAMETER = 20                                         # jetons à lire par 
 WARM = 30_000_000                                          # jetons lus pendant la montée en vitesse du début
 BACK = .2                                                  # hausse de l'erreur sur les textes jamais lus qui fait revenir à la dernière sauvegarde
 RETRIES = 3                                                # retours en arrière de suite, sans sauvegarde réussie entre eux, avant d'arrêter
+MEASURE = 2                                                # la façon de mesurer l'erreur de contrôle. 1 : des textes tirés selon le réglage de la
+#                                                            machine ; 2 : toujours les mêmes (Flux.controls). Deux façons ne se comparent pas.
 
 
 class Backward(Exception):
@@ -343,7 +345,7 @@ def session(a, net, streak, until):
         model = Jaris(tok.VOCAB, dim, layers, heads, a.contexte or context, horizon=a.horizon)
     config, params = model.config, sum(p.numel() for p in model.parameters())
     planned = rest.get("prevu") or a.jetons or PER_PARAMETER * params
-    top = rest.get("vitesse") or a.lr or top_rate(params)
+    top = a.lr or rest.get("vitesse") or top_rate(params)       # demandée exprès, elle remplace celle de la sauvegarde (jaris/reglage.py)
     card = torch.cuda.get_device_name(0) if fast else "processeur"
     room = torch.cuda.get_device_properties(0).total_memory / GB if fast else 0
     asked = getattr(a, "methode", None)
@@ -362,6 +364,9 @@ def session(a, net, streak, until):
     here = {} if moved else rest
     seqs = a.sequences or fast_way.get("sequences") or here.get("sequences") or 2
     group = a.groupe or fast_way.get("groupe") or here.get("groupe") or 16
+    # Des corrections `big` fois plus grosses : autant de fois plus de textes lus avant chaque correction des poids. La vitesse en jetons par
+    # seconde ne change pas ; c'est ce que le modèle apprend à chaque correction qui change. Le choix reste dans la sauvegarde.
+    big = max(1, int(getattr(a, "grossir", None) or rest.get("grossir") or 1))
     kept = a.libres if a.libres is not None else fast_way.get("libres", 0)
     done = {k: rest.get(k, 0) for k in ("jetons", "minutes", "etapes")}
     overlap = a.chevauche if a.chevauche is not None else bool(fast_way.get("chevauche"))
@@ -371,14 +376,14 @@ def session(a, net, streak, until):
 
     limit = max(0., (until - time.time()) / 60) if until else None
     print(f"Jaris « {size} » : {params / 1e6:.0f} millions de paramètres, façon « {method} », sur {card}. "
-          f"{seqs} texte(s) par calcul, {group} calculs par correction, {kept} couche(s) gardée(s) en mémoire"
+          f"{seqs} texte(s) par calcul, {group * big} calculs par correction, {kept} couche(s) gardée(s) en mémoire"
           + (" (réglage mesuré sur cette carte)." if fast_way else "."), flush=True)
     print(f"Plan : {planned / 1e9:.1f} milliards de jetons à lire, dont {done['jetons'] / 1e9:.2f} déjà lus. "
           f"Cette fois : {duration(limit) if limit else 'jusqu’à ce que tu arrêtes'}. Fichier : {out}", flush=True)
 
     old = json.loads(board.read_text(encoding="utf-8")) if (resume or streak) and board.exists() else {}
     # Ce qui a été noté après la dernière sauvegarde (plantage, retour en arrière) n'existe plus dans le modèle : on ne le montre plus.
-    seen_by = dict(sortie=str(out), taille=size, parametres=params, methode=method, appareil=card, sequences=seqs,
+    seen_by = dict(sortie=str(out), taille=size, parametres=params, methode=method, appareil=card, sequences=seqs, grossir=big, apprentissage=top,
                    prevu=round(done["minutes"] + limit, 2) if limit is not None else None,      # la minute (depuis le tout début) où cette séance finit
                    prevu_jetons=planned, historique=[h for h in old.get("historique", []) if h[0] <= done["minutes"] + .01],
                    controles=[c for c in old.get("controles", []) if c.get("jetons", 0) <= done["jetons"]],
@@ -420,10 +425,9 @@ def session(a, net, streak, until):
     def check():
         """L'erreur sur des textes jamais lus, et un petit essai de conversation."""
         model.eval()
-        fixed = np.random.default_rng(0)
-        with cast():
-            loss = sum(model.words(model.read(x), y).item()
-                       for x, y in (flux.batch(seqs, fixed, "val") for _ in range(a.controle))) / a.controle
+        with cast():                                        # toujours les mêmes textes, quel que soit le réglage de la machine
+            seen = [(model.words(model.read(x), y).item(), len(x)) for x, y in flux.controls(seqs, a.controle)]
+        loss = sum(error * n for error, n in seen) / sum(n for _, n in seen)
         try:
             said = speak(model, "Bonjour ! Comment vas-tu ?")
         except Exception as e:
@@ -477,17 +481,17 @@ def session(a, net, streak, until):
             loss = None
             print("      contrôle remis à plus tard : pas assez de mémoire libre dans la carte graphique", flush=True)
         if loss is not None:
-            good = [c["erreur"] for c in seen_by["controles"] if c.get("erreur") is not None]
+            good = [c["erreur"] for c in seen_by["controles"] if c.get("erreur") is not None and c.get("mesure", 1) == MEASURE]
             if not math.isfinite(loss):
                 back("Le contrôle a donné des nombres invalides.", None, good[-1] if good else None)
             if good and loss > good[-1] + BACK:             # mêmes textes jamais lus qu'à la dernière sauvegarde : une vraie hausse
                 back(f"Le modèle a reculé : erreur {loss:.3f} sur les textes jamais lus, contre {good[-1]:.3f} à la dernière sauvegarde.",
                      loss, good[-1])
-            seen_by["controles"].append(dict(minutes=round(minutes(), 1), jetons=tokens, erreur=loss, essai=tried))
+            seen_by["controles"].append(dict(minutes=round(minutes(), 1), jetons=tokens, erreur=loss, essai=tried, mesure=MEASURE))
         weights, more = engine.weights(), engine.memory()
         save_file(dict(model=weights, config=config, tokenizer=tok.NOW.spec, taille=size, minutes=round(minutes(), 1), jetons=tokens,
                        note=dict(erreur_textes_jamais_vus=loss), exemples=None, corpus=dict(flux=dict(flux.read))), out)
-        save_file(dict(methode=method, carte=card, prevu=planned, vitesse=top, sequences=seqs, groupe=group, jetons=tokens,
+        save_file(dict(methode=method, carte=card, prevu=planned, vitesse=top, sequences=seqs, groupe=group, grossir=big, jetons=tokens,
                        minutes=round(minutes(), 2), etapes=step, **more), suite)
         flux.save()
         saves += 1
@@ -512,7 +516,7 @@ def session(a, net, streak, until):
                 end = "pause"
                 break
             try:
-                made = engine.step(lambda: flux.batch(seqs, rng), group, rate(top, tokens, planned), a.monde, calm)
+                made = engine.step(lambda: flux.batch(seqs, rng), group * big, rate(top, tokens, planned), a.monde, calm)
             except torch.cuda.OutOfMemoryError:             # la carte graphique est pleine : on réduit et on continue
                 engine.forget()
                 if method == "classique":                   # tout garder en mémoire ne tient pas : on refait les calculs intermédiaires
@@ -533,14 +537,14 @@ def session(a, net, streak, until):
             tokens += sum(m[2] for m in made)
             step += 1
             if not math.isfinite(log[-1][0]):
-                good = [c["erreur"] for c in seen_by["controles"] if c.get("erreur") is not None]
+                good = [c["erreur"] for c in seen_by["controles"] if c.get("erreur") is not None and c.get("mesure", 1) == MEASURE]
                 back("Le calcul a donné des nombres invalides.", None, good[-1] if good else None)
             if stop.exists():                               # bouton « Arrêter » de la page de pilotage
                 stop.unlink(missing_ok=True)
                 raise KeyboardInterrupt
             if ask.exists():                                # une question posée au modèle pendant qu'il s'entraîne
                 last += answer()
-            if step % a.journal == 0:
+            if step % max(1, round(a.journal / big)) == 0:  # des corrections plus grosses : moins d'étapes entre deux lignes, le même temps
                 t = time.time()
                 speed = sum(l[2] for l in log) / (t - last)
                 error = sum(l[0] for l in log) / len(log)
@@ -622,7 +626,9 @@ def main():
     ap.add_argument("--annonce", action=argparse.BooleanOptionalAction, default=True,
                     help="dire au public où en est le modèle (un petit fichier de nombres, relu par l'application Jaris)")
     ap.add_argument("--reponse", type=int, default=LIMIT, help="longueur (en jetons) d'une réponse à une question posée pendant l'entraînement")
-    ap.add_argument("--controle", type=int, default=12, help="lots de textes jamais lus pour mesurer l'erreur")
+    ap.add_argument("--controle", type=int, default=CONTROLS, help="textes jamais lus sur lesquels mesurer l'erreur (toujours les mêmes)")
+    ap.add_argument("--grossir", type=int, help="des corrections N fois plus grosses : N fois plus de textes lus avant chaque correction des poids "
+                    "(par défaut : comme dans la sauvegarde, sinon 1). Voir jaris/reglage.py")
     ap.add_argument("--journal", type=int, default=5, help="une ligne de journal toutes les … étapes")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--textes", help="dossier où le flux garde ses textes (par défaut : à côté du modèle)")

@@ -651,7 +651,9 @@ function draw() {
   tile('cpu', 'Processeur', ok(M.processeur) ? num(M.processeur) : '—', '%', 'utilisation', { meter: M.processeur, trend: col(5) });
 
   // l'erreur
-  const hist = R.historique || [], ctl = (R.controles || []).filter(c => ok(c.erreur)), xmin = m => m >= 2880 ? `${num(m / 1440, 1)} j` : m >= 120 ? `${num(m / 60, 1)} h` : `${num(m)} min`;
+  // le contrôle a changé de textes en cours de route (« mesure ») : on ne montre que les points mesurés comme le dernier, les seuls qui se comparent
+  const hist = R.historique || [], seen = (R.controles || []).filter(c => ok(c.erreur)), kind = seen.length ? seen.at(-1).mesure || 1 : 1,
+    ctl = seen.filter(c => (c.mesure || 1) === kind), xmin = m => m >= 2880 ? `${num(m / 1440, 1)} j` : m >= 120 ? `${num(m / 60, 1)} h` : `${num(m)} min`;
   $('errlegend').hidden = hist.length < 2 || !ctl.length;
   chart('errplot', { sig: `${hist.length}|${hist.at(-1)}|${ctl.length}`, label: 'Courbe de l’erreur pendant l’entraînement', empty: far ? 'La courbe de l’erreur se voit sur la machine qui entraîne.' : ahead ? 'La courbe de l’erreur reviendra quand cette machine aura repris l’entraînement.' : 'La courbe apparaît après quelques minutes d’entraînement.',
     line: { name: 'pendant l’entraînement', pts: hist }, dots: ctl.length ? { name: 'sur des textes jamais lus', pts: ctl.map(c => [c.minutes, c.erreur]) } : null,

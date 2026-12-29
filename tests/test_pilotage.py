@@ -378,3 +378,17 @@ def test_the_dashboard_says_how_many_lesson_tokens_there_are_and_how_many_were_r
                                "Jaris en a déjà lu 1,2 million de jetons, soit 6,4 fois le cahier.") and not seen["errors"]
     seen, _ = look(tmp_path, monkeypatch, "en cours", lessons=dict(lecons=31, jetons=1165, part=0, petit=True, lus=0))      # un cahier trop petit, connu seulement de l'entraînement
     assert seen["lessons"] == "Leçons : 1 165 jetons dans le cahier (31 leçons). Le cahier est encore trop petit pour être lu."
+
+
+def test_the_error_chart_only_shows_controls_measured_the_same_way(tmp_path, monkeypatch):
+    """À 9,6 %, le contrôle a changé de textes (jaris/grand.py, MEASURE) : les anciens points et les nouveaux ne se comparent pas."""
+    def remeasured(desk, now):
+        path = tmp_path / "commun.suivi.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["controles"] += [dict(minutes=m, jetons=round(1_690_000_000 * m / 600), erreur=4.1, essai="Bonjour !", mesure=2) for m in (550, 590)]
+        path.write_text(json.dumps(data), encoding="utf-8")
+
+    seen, _ = look(tmp_path, monkeypatch, "en cours", official=remeasured)
+    assert seen["charts"]["errplot"]["dots"] == 2 and seen["charts"]["errplot"]["line"] == 60 and not seen["errors"]      # les 3 anciens points ne sont plus montrés
+    assert seen["here"] == ["4 à 5 Des bouts de phrases en français"] or len(seen["here"]) == 1                          # le niveau affiché suit le dernier contrôle
+

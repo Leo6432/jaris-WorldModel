@@ -204,20 +204,24 @@ def test_exam_questions_are_never_read(monkeypatch):
         examen.fragments.cache_clear()
 
 
-def test_a_training_started_with_the_old_mix_resumes_with_the_new_one(words, tmp_path):
+def test_a_training_started_with_the_old_mix_resumes_with_the_new_one(words, tmp_path, monkeypatch):
     """La sauvegarde de Léo a été faite avec 7 % de mini-Python : elle doit reprendre telle quelle, avec le nouveau dosage."""
+    monkeypatch.setattr(flux, "ROUNDS", 3)                   # les faux fichiers de pages web se relisent sans attendre le passage suivant
     old = flux.Flux(tmp_path, 32, room=ROOM, net=FakeNet(), parts={"web": .60, "wiki": .15, "code": .10, "conversations": .08, "monde": .07})
     old.wait(lambda line: None, limit=60)
     old.batch(64, np.random.default_rng(0))
     old.close()
+    old.thread.join(10)
     old.save()
     new = flux.Flux(tmp_path, 32, room=ROOM, net=FakeNet())
-    assert new.cursor == old.cursor and new.read == old.read and new.ready() and new.parts == flux.PARTS
-    assert all(np.array_equal(new.pools[s].data, old.pools[s].data) for s in flux.PARTS)       # il retrouve les textes qu'il avait en réserve
-    before = {s: p.debt for s, p in new.pools.items()}
-    for seed in range(40):
-        new.batch(100, np.random.default_rng(seed))
-    drawn = {s: (p.debt - before[s]) / 32 for s, p in new.pools.items()}
+    assert new.cursor == old.cursor and new.read == old.read and new.used == old.used and new.parts == flux.PARTS
+    assert all(new.pools[s].size == old.pools[s].size > 0 and np.array_equal(new.pools[s].data[:new.pools[s].size], old.pools[s].data[:old.pools[s].size])
+               for s in flux.PARTS)                          # il retrouve les textes qu'il avait en réserve, pas encore lus
+    before = dict(new.used)
+    for seed in range(200):
+        new.batch(20, np.random.default_rng(seed))
+    new.close()
+    drawn = {s: (new.used[s] - before[s]) / 32 for s in new.pools}
     assert sum(drawn.values()) == 4000 and 40 <= drawn["monde"] <= 130 and 320 <= drawn["conversations"] <= 480      # 2 % et 10 % de ce qu'il lit
 
 
@@ -261,16 +265,52 @@ def test_only_the_best_rated_pages_are_read():
     assert coded != PROSE and flux.web(dict(text=coded, language_score=1., quality_score=.9)) is None                # ses accents sont restés en code
 
 
-def test_a_pool_replaces_its_oldest_tokens():
-    pool = flux.Pool(10)
-    assert pool.hungry()
-    pool.add(np.arange(1, 7, dtype=np.uint16))
-    pool.add(np.arange(7, 13, dtype=np.uint16))
-    assert pool.size == 10 and list(pool.data) == [11, 12, 3, 4, 5, 6, 7, 8, 9, 10] and not pool.hungry()
-    rows = pool.draw(3, 4, np.random.default_rng(0))
-    assert rows.shape == (3, 5) and pool.hungry()
-    pool.add(np.arange(50, dtype=np.uint16))
-    assert sorted(pool.data) == list(range(40, 50)) and not pool.hungry()
+def test_a_pool_gives_each_window_once_in_a_random_order():
+    """Mesuré sur l'entraînement de Léo à 9,6 % : avec des fenêtres tirées au hasard dans une réserve de jetons, un tiers de ce que le
+    modèle lisait, il l'avait déjà lu quelques minutes avant, et un tiers des textes téléchargés n'était jamais lu."""
+    pool = flux.Pool(40, context=3)                          # 10 fenêtres de 4 jetons
+    assert pool.hungry() and len(pool.data) == 10
+    pool.add(np.arange(1, 15, dtype=np.uint16))              # 14 jetons : 3 fenêtres, et 2 jetons qui attendent la suite
+    assert pool.size == 3 and list(pool.rest) == [13, 14] and pool.tokens() == 12
+    pool.add(np.arange(15, 41, dtype=np.uint16))             # la suite se colle au reste : rien n'est perdu entre deux morceaux
+    assert pool.size == 10 and pool.data.reshape(-1).tolist() == list(range(1, 41)) and not pool.hungry() and len(pool.rest) == 0
+    rng = np.random.default_rng(0)
+    first = pool.draw(4, rng)
+    assert first.shape == (4, 4) and pool.size == 6 and not pool.hungry()
+    second = pool.draw(4, rng)
+    assert pool.size == 2 and pool.hungry()                                                       # à moitié vide : il faut un nouveau morceau
+    last = pool.draw(5, rng)                                                                      # il n'en reste que 2
+    assert last.shape == (2, 4) and pool.size == 0
+    seen = np.concatenate([first, second, last])
+    assert sorted(seen.reshape(-1).tolist()) == list(range(1, 41))                                # chaque jeton lu une fois : aucun deux fois, aucun oublié
+    assert all(list(row) == list(range(row[0], row[0] + 4)) and row[0] % 4 == 1 for row in seen)  # des fenêtres entières, qui ne se chevauchent pas
+    assert seen[:, 0].tolist() != sorted(seen[:, 0].tolist())                                     # … dans le désordre
+    pool.add(np.arange(100, 200, dtype=np.uint16))                                                # plus gros que la place libre : le début seulement
+    assert pool.size == 10 and pool.data.reshape(-1).tolist() == list(range(100, 140)) and pool.draw(0, rng).shape == (0, 4)
+
+
+def test_a_reserve_saved_the_old_way_starts_empty_and_keeps_its_place(words, tmp_path):
+    """La sauvegarde de Léo à 9,6 % garde des réserves de jetons tirés avec remise, lus pour la plupart : elles repartent vides, et la lecture
+    reprend au morceau suivant. Dans l'autre sens, un programme d'avant sait relire une sauvegarde d'aujourd'hui."""
+    state = {}
+    for k, s in enumerate(flux.PARTS):
+        state[f"{s}.data"], state[f"{s}.at"], state[f"{s}.servi"] = np.arange(3000, dtype=np.uint16), np.array([120, -40, 10 + k, 5000 + k]), np.array([700 + k])
+    np.savez(tmp_path / "flux.npz", **state)
+    f = flux.Flux(tmp_path, 32, room=ROOM, net=FakeNet())
+    assert all(p.size == 0 for p in f.pools.values()) and not f.ready()
+    assert f.cursor == {s: 10 + k for k, s in enumerate(flux.PARTS)} and f.read == {s: 5000 + k for k, s in enumerate(flux.PARTS)}
+    assert f.used == {s: 700 + k for k, s in enumerate(flux.PARTS)}
+    f.wait(lambda line: None, limit=60)                                                           # elle se remplit avant que l'entraînement reprenne
+    f.close()
+    f.thread.join(10)
+    assert f.ready() and all(p.size >= 22 for p in f.pools.values()) and all(f.cursor[s] > 10 + k for k, s in enumerate(flux.PARTS))
+    f.save()
+    with np.load(tmp_path / "flux.npz") as kept:
+        for s, p in f.pools.items():
+            assert kept[f"{s}.data"].ndim == 1 and len(kept[f"{s}.data"]) == p.size * 33 == kept[f"{s}.at"][0] and len(kept[f"{s}.at"]) == 4
+            assert kept[f"{s}.frais"].tolist() == [33] and kept[f"{s}.at"][2] == f.cursor[s]
+    other = flux.Flux(tmp_path, 16, room=ROOM, net=FakeNet())                                     # une autre longueur de texte : ces fenêtres ne vont plus
+    assert all(p.size == 0 for p in other.pools.values()) and other.cursor == f.cursor
 
 
 def test_flux_gives_batches_and_resumes_where_it_stopped(words, tmp_path):
@@ -282,10 +322,12 @@ def test_flux_gives_batches_and_resumes_where_it_stopped(words, tmp_path):
     vx, _ = f.batch(4, np.random.default_rng(0), "val")
     assert vx.shape == (4, 32) and (tmp_path / "controle.npy").exists()
     f.close()
+    f.thread.join(10)
     f.save()
     again = flux.Flux(tmp_path, 32, room=ROOM, net=FakeNet())
-    assert again.cursor == f.cursor and again.ready() and all(c > 0 for c in f.cursor.values())
-    assert all(np.array_equal(again.pools[s].data, f.pools[s].data) for s in flux.PARTS)
+    assert again.cursor == f.cursor and all(c > 0 for c in f.cursor.values())
+    assert all(again.pools[s].size == f.pools[s].size > 0 and np.array_equal(again.pools[s].data[:f.pools[s].size], f.pools[s].data[:f.pools[s].size])
+               and np.array_equal(again.pools[s].rest, f.pools[s].rest) for s in flux.PARTS)
 
 
 def test_flux_keeps_going_when_the_internet_fails(words, tmp_path, monkeypatch):
@@ -294,6 +336,37 @@ def test_flux_keeps_going_when_the_internet_fails(words, tmp_path, monkeypatch):
     f.wait(lambda line: None, limit=60)
     f.close()
     assert f.ready()
+
+
+def test_a_dry_source_gives_its_place_and_nothing_is_ever_read_twice(words, tmp_path, monkeypatch):
+    """Avant, une panne d'Internet ne se voyait pas : le modèle relisait sa réserve en boucle. Maintenant une source à sec laisse sa place aux
+    autres, et quand il ne reste rien, l'entraînement le dit au lieu de relire."""
+    monkeypatch.setattr(flux, "ROUNDS", 3)
+    f = flux.Flux(tmp_path, 32, room=ROOM, net=FakeNet())
+    f.wait(lambda line: None, limit=60)
+    f.close()
+    f.thread.join(10)
+    stock = sum(p.size for p in f.pools.values())
+    f.pools["web"].size = 0                                                                        # plus de pages web en réserve, et plus personne pour en chercher
+    rng, left = np.random.default_rng(0), stock - sum(p.size for p in f.pools.values())
+    rows = np.concatenate([f.fresh(10, rng) for _ in range((stock - left) // 10)])
+    assert f.used["web"] == 0 and sum(f.used.values()) == len(rows) * 32 == f.given                # les autres sources ont donné à sa place
+    assert len(rows) == stock - left - sum(p.size for p in f.pools.values()) and sum(p.size for p in f.pools.values()) < 10      # chaque fenêtre donnée a quitté la réserve
+    with pytest.raises(RuntimeError, match="plus de textes en réserve"):
+        f.fresh(10, rng)                                                                           # il n'en reste pas assez : on le dit, on ne relit pas
+
+
+def test_the_control_reads_the_same_texts_on_every_machine(words, tmp_path):
+    """Mesuré sur la sauvegarde de Léo à 9,6 % : pour le même modèle, l'erreur de contrôle allait de 2,70 à 2,97 selon le nombre de textes par
+    calcul de la machine, parce que les textes étaient tirés ce nombre à la fois. Ils sont maintenant les mêmes partout."""
+    f = flux.Flux(tmp_path, 32, room=ROOM, net=FakeNet())
+    d = f.checks()
+    seen = {n: torch.cat([x for x, _ in f.controls(n, 12)]) for n in (1, 2, 4, 5, 16)}
+    assert all(x.shape == (12, 32) and torch.equal(x, seen[1]) for x in seen.values())             # 1, 2, 4… textes par calcul : les mêmes textes
+    assert [len(x) for x, _ in f.controls(5, 12)] == [5, 5, 2]                                     # le dernier lot est plus petit : à compter comme tel
+    x, y = next(f.controls(12, 12))
+    assert torch.equal(x[:, 1:], y[:, :-1]) and x[0].tolist() == d[:32].tolist() and y[-1].tolist() == d[-32:].tolist()      # du début à la fin du contrôle
+    assert len(torch.cat([x for x, _ in f.controls(4)])) == flux.CONTROLS == 128
 
 
 def test_someone_else_can_hand_out_the_pieces(words, tmp_path):
@@ -342,7 +415,8 @@ def test_lessons_are_written_the_way_jaris_reads_conversations(words, tmp_path, 
     assert not flux.enough(4000) and flux.enough(8200) and flux.enough(300, 32) and not flux.enough(200, 32)
 
 
-def test_flux_reads_lessons_for_a_small_share_taken_from_web_pages(words, tmp_path):
+def test_flux_reads_lessons_for_a_small_share_taken_from_web_pages(words, tmp_path, monkeypatch):
+    monkeypatch.setattr(flux, "ROUNDS", 3)                   # les faux fichiers de pages web se relisent sans attendre le passage suivant
     book = notebook(tmp_path / "lecons.jsonl", 600)
     size, room = flux.weigh(book)[1], {**ROOM, "lecons": 3_000}
     plain = flux.Flux(tmp_path / "sans", 32, room=ROOM, net=FakeNet())
@@ -352,29 +426,30 @@ def test_flux_reads_lessons_for_a_small_share_taken_from_web_pages(words, tmp_pa
     assert f.parts["web"] == pytest.approx(.63 - .04) and sum(f.parts.values()) == pytest.approx(1)      # leur place est prise sur les pages web
     assert all(f.parts[s] == flux.PARTS[s] for s in flux.PARTS if s != "web")
     f.wait(lambda line: None, limit=60)
+    pool, rng = f.pools["lecons"], np.random.default_rng(0)
+    x = torch.cat([f.batch(20, rng)[0] for _ in range(300)])
     f.close()
     f.thread.join(10)
-    pool, rng = f.pools["lecons"], np.random.default_rng(0)
-    before = pool.debt
-    x, _ = f.batch(6000, rng)
-    assert x.shape == (6000, 32) and 165 < (pool.debt - before) / 32 < 315                      # environ 240 textes sur 6 000 viennent des leçons
-    assert f.used["lecons"] == pool.debt - before and sum(f.used.values()) == 6000 * 32 == f.given      # ce qu'il a vraiment lu de chaque source, leçons comprises
-    assert f.read["lecons"] > 0 and "Combien font" in tok.decode(pool.data[:300])
+    assert x.shape == (6000, 32) and 165 < f.used["lecons"] / 32 < 315                          # environ 240 textes sur 6 000 viennent des leçons
+    assert sum(f.used.values()) == 6000 * 32 == f.given                                         # ce qu'il a vraiment lu de chaque source, leçons comprises
+    assert f.read["lecons"] > 0 and "Combien font" in tok.decode(pool.data[0])
     f.batch(4, rng, "val")
     plain.checks()
     assert np.array_equal(np.load(tmp_path / "avec" / "controle.npy"), np.load(tmp_path / "sans" / "controle.npy"))     # le contrôle ne change pas
 
     f.save()                                                                                    # reprendre : la réserve de leçons revient telle quelle
     again = flux.Flux(tmp_path / "avec", 32, room=room, net=FakeNet(), book=book, planned=10_000 * size, done=6000 * 32)
-    assert again.cursor == f.cursor and again.pools["lecons"].size == pool.size > 0 and np.array_equal(again.pools["lecons"].data, pool.data)
+    assert again.cursor == f.cursor and again.pools["lecons"].size == pool.size > 0 and np.array_equal(again.pools["lecons"].data[:pool.size], pool.data[:pool.size])
     assert again.used == f.used and again.used["lecons"] > 0                                    # … et le compte de ce qu'il a lu aussi
     assert again.parts["lecons"] == pytest.approx(.04)                                          # toujours la lecture rapide : il n'a pas encore lu dix fois le cahier
     again.used["lecons"] = 10 * size                                                            # la dixième lecture finie : le reste s'étale jusqu'à la fin du plan
-    again.batch(100, rng)
+    again.batch(20, rng)
     assert again.parts["lecons"] == pytest.approx(23 * size / (10_000 * size - 6000 * 32), rel=.01) and again.parts["web"] == pytest.approx(.63 - again.parts["lecons"])
-    again.used["lecons"], spent = 33 * size, again.pools["lecons"].debt                         # tout relu 33 fois : les leçons s'arrêtent, les pages web reprennent leur place
-    again.batch(3000, rng)
-    assert again.parts["lecons"] == 0 and again.parts["web"] == .63 and again.pools["lecons"].debt == spent and again.taught["petit"] is False
+    again.used["lecons"] = 33 * size                                                            # tout relu 33 fois : les leçons s'arrêtent, les pages web reprennent leur place
+    for _ in range(150):
+        again.batch(20, rng)
+    again.close()
+    assert again.parts["lecons"] == 0 and again.parts["web"] == .63 and again.used["lecons"] == 33 * size and again.taught["petit"] is False
     notebook(book, 700)                                                                         # le cahier a grossi : sa réserve repart vide, pour lire les nouvelles tout de suite
     grown = flux.Flux(tmp_path / "avec", 32, room=room, net=FakeNet(), book=book, planned=10_000 * size)
     assert grown.taught["lecons"] == 700 and grown.pools["lecons"].size == 0 and grown.cursor == f.cursor and grown.pools["web"].size == f.pools["web"].size
@@ -412,7 +487,7 @@ def test_the_training_reads_the_notebook_put_next_to_the_model(tmp_path, monkeyp
 
 def options(folder, **more):
     a = dict(taille="mini", methode="deporte", heures=None, jetons=3000, sequences=2, groupe=2, libres=None, chevauche=None, contexte=32, lr=None, horizon=8, monde=.2,
-             sauver=999, examen=9999, questions=5, controle=2, journal=2, seed=1, textes=str(folder / "flux"), puissance=1., chaleur=0,
+             sauver=999, examen=9999, questions=5, controle=16, journal=2, seed=1, textes=str(folder / "flux"), puissance=1., chaleur=0,
              vocabulaire=str(grand.WORDS), out=str(folder / "commun.pt"))
     return argparse.Namespace(**{**a, **more})
 
@@ -583,14 +658,11 @@ def test_a_full_card_makes_training_lighter_instead_of_stopping_it(tmp_path, mon
     monkeypatch.setattr(grand.Engine, "step", step)
     monkeypatch.setattr(grand.Engine, "forget", lambda self: None)
     monkeypatch.setattr(torch.cuda, "empty_cache", lambda: None)
-    batch = grand.Flux.batch
 
-    def no_room_for_checks(self, n, rng, part="train"):      # et au moment du contrôle, la carte est encore pleine
-        if part != "train":
-            raise torch.cuda.OutOfMemoryError("CUDA out of memory")
-        return batch(self, n, rng, part)
+    def no_room_for_checks(self, n, count=None):             # et au moment du contrôle, la carte est encore pleine
+        raise torch.cuda.OutOfMemoryError("CUDA out of memory")
 
-    monkeypatch.setattr(grand.Flux, "batch", no_room_for_checks)
+    monkeypatch.setattr(grand.Flux, "controls", no_room_for_checks)
     grand.train(options(tmp_path, jetons=600, libres=4, sequences=2, groupe=2), net=FakeNet())
     # d'abord moins de couches gardées (4, 2, 1, 0), puis moins de textes à la fois ; jamais d'arrêt
     assert [c[0] for c in calls[:4]] == [4, 2, 1, 0] and calls[3][1] == 2
@@ -794,4 +866,53 @@ def test_stopping_never_saves_a_model_that_got_worse(tmp_path, monkeypatch):
     board = board_of(tmp_path)
     assert board["etat"] == "arrêté" and len(board["reculs"]) == 1 and len(board["controles"]) == 3
     assert load(tmp_path / "commun.pt")[1]["jetons"] == 3 * 128
+    tok.use(None)
+
+
+
+def test_bigger_corrections_read_more_texts_before_each_correction_and_stay_in_the_save(tmp_path, monkeypatch):
+    """Le réglage trouvé par jaris/reglage.py : des corrections plus grosses, ou une autre vitesse d'apprentissage, en cours d'entraînement."""
+    monkeypatch.setattr(flux, "ROOM", ROOM)
+    real, groups, stop_at = grand.Engine.step, [], [8]
+
+    def step(self, batch, group, speed, world=.2, calm=None):
+        groups.append((group, speed))
+        if len(groups) == stop_at[0]:                                                              # la personne arrête après cette étape
+            (tmp_path / "commun.stop").write_text("", encoding="utf-8")
+        return real(self, batch, group, speed, world, calm)
+
+    monkeypatch.setattr(grand.Engine, "step", step)
+    grand.train(options(tmp_path, jetons=3072, lr=1e-3), net=FakeNet())                            # 2 textes par calcul, 2 calculs par correction
+    board, rest = board_of(tmp_path), torch.load(tmp_path / "commun.suite.pt", weights_only=True)
+    assert {g for g, _ in groups} == {2} and board["grossir"] == rest["grossir"] == 1 and board["etape"] == 8 and board["jetons"] == 1024
+    assert rest["vitesse"] == board["apprentissage"] == 1e-3 and board["etat"] == "arrêté"
+    groups.clear()
+    stop_at[0] = 2
+    grand.train(options(tmp_path, jetons=3072, grossir=4), net=FakeNet())                          # la suite, avec des corrections 4 fois plus grosses
+    board, rest = board_of(tmp_path), torch.load(tmp_path / "commun.suite.pt", weights_only=True)
+    assert {g for g, _ in groups} == {8} and board["grossir"] == rest["grossir"] == 4 and rest["groupe"] == 2 and rest["vitesse"] == 1e-3
+    assert board["etape"] == 8 + 2 and board["jetons"] == 2048                                     # 512 jetons par correction au lieu de 128 : 2 étapes pour 1 024 jetons
+    assert all(c["mesure"] == grand.MEASURE for c in board["controles"])
+    groups.clear()
+    stop_at[0] = 0
+    grand.train(options(tmp_path, jetons=3072, lr=2e-4), net=FakeNet())                            # sans rien redemander : le choix reste ; la vitesse demandée remplace l'ancienne
+    board, rest = board_of(tmp_path), torch.load(tmp_path / "commun.suite.pt", weights_only=True)
+    assert {g for g, _ in groups} == {8} and rest["grossir"] == 4 and rest["vitesse"] == board["apprentissage"] == 2e-4
+    assert board["jetons"] == 3072 and board["etat"] == "fini" and len(groups) == 2 and max(speed for _, speed in groups) <= 2e-4
+    tok.use(None)
+
+
+def test_a_control_measured_the_old_way_is_never_compared_with_the_new_one(tmp_path, monkeypatch):
+    """Le contrôle ne lit plus les mêmes textes qu'avant : comparer les deux ferait croire à un recul (ou le cacherait)."""
+    monkeypatch.setattr(flux, "ROOM", ROOM)
+    grand.train(options(tmp_path, jetons=384), net=FakeNet())
+    board = board_of(tmp_path)
+    assert board["etat"] == "fini" and board["controles"] and board["reculs"] == []
+    for c in board["controles"]:                                                                   # comme une sauvegarde d'avant : pas de marque, et une erreur bien plus basse
+        del c["mesure"]
+        c["erreur"] = 1.
+    (tmp_path / "commun.suivi.json").write_text(json.dumps(board), encoding="utf-8")
+    grand.train(options(tmp_path, jetons=384), net=FakeNet())
+    board = board_of(tmp_path)
+    assert board["etat"] == "fini" and board["reculs"] == [] and board["controles"][-1]["mesure"] == grand.MEASURE and board["controles"][-1]["erreur"] > 5
     tok.use(None)

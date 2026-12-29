@@ -16,6 +16,9 @@ case "$1 $2" in
   "-c import torch, sys"*) exit "${STUB_NO_CARD:-0}" ;;
   "-c import torch; print"*) echo "NVIDIA A100-SXM4-40GB" ;;
   "-m pip") echo "pip $*" >> "$calls" ;;
+  "-m jaris.reglage")
+    echo "reglage $* | modele=$JARIS_MODELE jeton=${HF_TOKEN:+oui}" >> "$calls"
+    exit "${STUB_TRIAL:-0}" ;;
   "-m jaris.colab")
     echo "colab $* | machine=$JARIS_MACHINE modele=$JARIS_MODELE jeton=${HF_TOKEN:+oui}" >> "$calls"
     n=$(grep -c "^colab" "$calls")
@@ -81,7 +84,7 @@ def test_it_finds_the_python_that_knows_pytorch(rented, tmp_path):
     system.chmod(0o755)
     r = run("0", JARIS_PYTHON=None, JARIS_PYTHONS=f"{tmp_path}/absent {system} {tmp_path}/python")
     assert r.returncode == 0 and f"Python : {tmp_path}/python" in r.stdout and wait("arrêté proprement")
-    assert [c.split()[0] for c in calls()] == ["pip", "colab"]                    # … et c'est bien lui qui installe et qui entraîne
+    assert [c.split()[0] for c in calls()] == ["pip", "reglage", "colab"]         # … et c'est bien lui qui installe, essaie et entraîne
 
 
 def test_the_rented_machine_waits_for_its_turn_trains_and_resumes(rented):
@@ -92,8 +95,10 @@ def test_the_rented_machine_waits_for_its_turn_trains_and_resumes(rented):
     log, seen = (work / "journal.log").read_text(encoding="utf-8"), calls()
     assert "Une autre machine entraîne en ce moment : je réessaie" in log and "un problème (code 1) : je réessaie" in log
     assert log.index("Une autre machine") < log.index("un problème (code 1)") < log.index("arrêté proprement")
-    assert [c.split()[0] for c in seen] == ["pip", "colab", "colab", "colab"]
-    assert seen[1] == f"colab -m jaris.colab --depot --local {work}/JarisModele --tour 2 | machine=Vast.ai modele={work}/JarisModele jeton=oui"
+    assert [c.split()[0] for c in seen] == ["pip", "reglage", "colab", "colab", "colab"]       # l'essai de réglage d'abord, une seule fois
+    assert seen[1] == f"reglage -m jaris.reglage --depot --local {work}/JarisModele | modele={work}/JarisModele jeton=oui"
+    assert seen[2] == f"colab -m jaris.colab --depot --local {work}/JarisModele --tour 2 | machine=Vast.ai modele={work}/JarisModele jeton=oui"
+    assert "essai de réglage" not in log
     assert (work / "jaris-WorldModel" / "vast.sh").exists()
 
     r = run("0 0 0 lent")                                                         # relancée après une coupure : le programme est déjà là, il est mis à jour
@@ -102,10 +107,20 @@ def test_the_rented_machine_waits_for_its_turn_trains_and_resumes(rented):
     again = run("0 0 0 0 0")                                                      # … et lancée une seconde fois pendant qu'elle entraîne : rien de plus
     assert again.returncode == 0 and "tourne déjà sur cette machine" in again.stdout
     time.sleep(4)
-    assert [c.split()[0] for c in calls()] == ["pip", "colab", "colab", "colab", "pip", "colab"]
+    assert [c.split()[0] for c in calls()] == ["pip", "reglage", "colab", "colab", "colab", "pip", "reglage", "colab"]
 
 
 def test_it_gives_up_after_five_failures_in_a_row(rented):
     run, calls, wait, work = rented
     assert run("1 1 1 1 1 0").returncode == 0 and wait("a échoué 5 fois de suite (code 1) : j'arrête d'essayer")
     assert len([c for c in calls() if c.startswith("colab")]) == 5
+
+
+def test_a_failed_trial_never_keeps_the_training_from_starting(rented):
+    """L'essai de réglage (jaris/reglage.py) passe avant l'entraînement : s'il plante, la carte louée ne doit pas rester à ne rien faire."""
+    run, calls, wait, work = rented
+    assert run("0", STUB_TRIAL="1").returncode == 0 and wait("arrêté proprement")
+    log = (work / "journal.log").read_text(encoding="utf-8")
+    assert "L'essai de réglage s'est arrêté sur un problème (code 1) : l'entraînement reprend sans lui." in log
+    assert [c.split()[0] for c in calls()] == ["pip", "reglage", "colab"]
+

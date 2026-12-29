@@ -197,6 +197,14 @@ python -m jaris.grand --heures 12
 - **Il ne garde jamais un travail qui le fait reculer.** À chaque sauvegarde, son erreur est mesurée sur les mêmes
   textes jamais lus. Si elle a nettement monté (plus de 0,2), ce travail n'est pas sauvegardé : l'entraînement
   revient à la dernière bonne sauvegarde et continue avec d'autres textes. Après trois retours de suite, il s'arrête.
+  Ces textes sont les mêmes sur toutes les machines : 128 passages pris à intervalles réguliers dans le contrôle. Avant
+  le 29 décembre 2026, ils étaient tirés selon le réglage de la machine, et pour le même modèle l'erreur allait de 2,70
+  à 2,97 (mesuré sur la sauvegarde à 9,6 %). Le tableau de bord ne montre que les points mesurés de la même façon.
+- **Chaque texte n'est lu qu'une fois.** Les textes téléchargés sont découpés en passages qui ne se chevauchent pas,
+  gardés en réserve et donnés une seule fois, dans le désordre (`jaris/flux.py`, `Pool`). Avant le 29 décembre 2026,
+  les passages étaient tirés au hasard dans la réserve : un tiers de ce que le modèle lisait, il l'avait déjà lu
+  quelques minutes plus tôt, et un tiers des textes téléchargés n'était jamais lu. Si Internet est coupé assez
+  longtemps pour vider la réserve, l'entraînement attend au lieu de relire.
 - **On peut lui parler pendant qu'il s'entraîne.** Une question déposée à côté du modèle (`commun.question.json`)
   reçoit sa réponse entre deux corrections (`commun.reponse.json`). Hors entraînement, `python -m jaris.parle` garde
   le modèle sauvegardé chargé et répond morceau par morceau. C'est ce qu'utilise la page « Entraînement » de
@@ -315,6 +323,7 @@ La façon « deporte » n'a encore jamais tourné sur une vraie carte graphique.
 | `jaris/official.py` | l'examen officiel (lm-evaluation-harness) |
 | `jaris/bareme.py` | ce qu'est l'examen officiel : ses tests, ses poids, les modèles de comparaison |
 | `jaris/lecons.py` | le correcteur des leçons écrites par un modèle professeur (`python -m jaris.lecons cahier.jsonl`) |
+| `jaris/reglage.py` | l'essai de plusieurs réglages d'apprentissage sur la vraie sauvegarde, avant de continuer |
 | `jaris/atelier.py` | l'atelier : fait écrire ces leçons par un modèle professeur, des milliers de fois |
 | `jaris/boucle.py` | un essai à part : un Jaris « en boucle » contre un Jaris ordinaire, à calcul égal |
 | `jaris/commun.py`, `jaris/centre.py`, `jaris/poste.py` | l'entraînement à plusieurs : la fusion vérifiée, le serveur commun, le PC qui aide |
@@ -375,11 +384,47 @@ question. Les 483 « impossible de répondre » ont été relus un par un : 56 �
 texte) et 30 douteux. L'atelier, lui, n'a pas encore tourné avec un vrai professeur. L'effet des leçons sur la note
 de Jaris n'est pas encore mesuré.
 
+## Le réglage de l'apprentissage
+
+À 9,6 % de l'entraînement du grand modèle, Jaris n'apprenait presque plus. Son erreur sur des textes jamais lus était
+de 3,03 à 5,5 % et de 2,97 à 9,6 % (12 heures de carte louée), et sa note à l'examen officiel restait vers 9 sur 65.
+Sa lecture était saine : des textes nouveaux, à la bonne vitesse.
+
+La piste : chaque correction des poids se fait sur 32 textes, avec une vitesse d'apprentissage prévue pour des
+corrections bien plus grosses. Les recettes connues, pour un modèle de cette taille, lisent 250 à 500 textes avant
+chaque correction. Avec de petites corrections, le modèle avance vite au début, puis piétine.
+
+`jaris/reglage.py` le vérifie sur la vraie sauvegarde, avant de continuer :
+
+- quatre réglages : l'actuel, des corrections 4 fois plus grosses, 8 fois plus grosses, et une vitesse d'apprentissage
+  divisée par 3 ;
+- chacun repart de la même sauvegarde et lit les mêmes textes jamais lus, dans le même ordre (40 millions de jetons,
+  une demi-heure sur une A100) ;
+- l'erreur est mesurée avant, pendant et après, sur les textes du contrôle et sur des textes frais des sources de
+  l'entraînement ;
+- rien n'est gardé des essais : l'entraînement reprend ensuite de la sauvegarde.
+
+Tout passe par le relais (`jaris/relais.py`), sans toucher à la machine :
+
+| Fichier gardé en ligne | Ce qu'il contient |
+|---|---|
+| `essais/demande.json` | la demande d'essai : un nom (`id`), et si besoin d'autres réglages à essayer |
+| `essais/reglage.json` | le résultat, complété après chaque réglage |
+| `reglage.json` | le réglage retenu : `grossir` (des corrections N fois plus grosses) et `lr` (la vitesse d'apprentissage) |
+
+Sur une carte louée, `vast.sh` fait l'essai demandé avant de lancer l'entraînement ; une coupure ne fait perdre que
+le réglage en cours. Le réglage retenu est relu à chaque tour (`jaris/colab.py`), puis il reste dans la sauvegarde :
+le PC le reprend tout seul. À la main : `python -m jaris.grand --grossir 8`.
+
+Où ça en est : l'essai est vérifié sur un petit modèle et un faux relais, et ses textes ont été téléchargés pour de
+vrai. Il n'a pas encore tourné sur une vraie carte, et aucun réglage n'est encore retenu.
+
 ## Sur une carte louée (Vast.ai)
 
 Une carte louée à l'heure peut coûter bien moins cher qu'une carte prêtée par Colab. `vast.sh` y lance l'entraînement
 comme le fait la case Colab : il reprend la sauvegarde gardée en ligne, entraîne par tours de 2 heures, renvoie la
-sauvegarde après chaque tour, et attend son tour si une autre machine entraîne déjà.
+sauvegarde après chaque tour, et attend son tour si une autre machine entraîne déjà. Si un essai de réglage est demandé
+en ligne (voir plus haut), il le fait d'abord.
 
 Dans le modèle de lancement de Vast.ai (une image avec PyTorch), la case « On-start Script » tient en une ligne :
 
@@ -392,8 +437,9 @@ une carte de 32 Go ou plus pour la façon d'entraîner la plus rapide, et 60 Go 
 (`python studio.py --grand --relais`) montre l'avancement de la machine louée. Quand l'entraînement s'arrête, la machine
 continue de coûter tant qu'elle n'est pas mise en pause sur Vast.ai.
 
-Où ça en est : le script est vérifié avec un faux Python (attendre son tour, reprendre, ne rien lancer deux fois), pas
-encore sur une vraie machine louée.
+Où ça en est : le script a entraîné le grand modèle sur une vraie machine louée (une A100 de 40 Go, de 5,5 % à 10 %),
+à 18 900 jetons par seconde. Sur une offre aux enchères, la machine est mise en pause dès qu'une offre plus haute
+arrive : elle reprend toute seule quand son offre redevient la plus haute.
 
 ## Un essai : Jaris « en boucle »
 

@@ -27,6 +27,8 @@ SAVE = ("commun.pt", "commun.suite.pt")                     # les deux fichiers 
 FILES = SAVE + ("commun.suivi.json", "flux/flux.npz", "flux/controle.npy")
 EXAMS = "examens"                                           # en ligne, le dossier des résultats de l'examen officiel (jaris/official.py)
 LESSONS = "lecons"                                          # en ligne, le dossier des leçons (jaris/lecons.py), que chaque machine recopie avant d'entraîner
+TRIALS = "essais"                                           # en ligne, le dossier des essais de réglage (jaris/reglage.py) : la demande, le résultat
+RECIPE = "reglage.json"                                     # en ligne, le réglage que l'entraînement doit suivre (voir recipe, plus bas)
 LIVE = ("textes", "en cours", "sauvegarde", "refroidit", "recul")      # ce que dit une machine qui entraîne
 ALIVE = 30 * 60                                             # secondes sans nouvelles : la machine a sans doute été coupée
 
@@ -65,6 +67,25 @@ def busy(me, seen, now=None):
     except (KeyError, TypeError, ValueError):
         return None
     return seen["machine"] if fresh else None
+
+
+def recipe(found):
+    """Le réglage gardé en ligne -> les options à donner à l'entraînement (jaris/grand.py), et une phrase pour le dire.
+
+    Deux réglages seulement, bornés : `grossir` (des corrections N fois plus grosses, 1 à 64) et `lr` (la vitesse d'apprentissage la plus haute).
+    Un fichier absent, illisible ou hors bornes ne change rien : l'entraînement continue comme dans sa sauvegarde.
+    """
+    options, told = [], []
+    if not isinstance(found, dict):
+        return options, ""
+    big, top = found.get("grossir"), found.get("lr")
+    if isinstance(big, int) and not isinstance(big, bool) and 1 <= big <= 64:
+        options += ["--grossir", str(big)]
+        told.append(f"des corrections {big} fois plus grosses" if big > 1 else "des corrections de la taille de départ")
+    if isinstance(top, (int, float)) and not isinstance(top, bool) and 1e-6 <= top <= 1e-2:
+        options += ["--lr", repr(float(top))]
+        told.append(f"une vitesse d'apprentissage de {float(top):g}")
+    return options, " et ".join(told)
 
 
 class Relay:
@@ -124,6 +145,24 @@ class Relay:
                 api.permanently_delete_lfs_files(self.repo, old, rewrite_history=False, repo_type="model")
         except Exception as e:                              # le ménage peut attendre : la sauvegarde, elle, est bien envoyée
             self.say(f"      ménage en ligne remis à plus tard ({type(e).__name__})")
+
+    def note(self, name):
+        """Un petit fichier JSON gardé en ligne, à part de la sauvegarde (None s'il n'y est pas, ou s'il est illisible)."""
+        from huggingface_hub import hf_hub_download
+        from huggingface_hub.utils import EntryNotFoundError, RepositoryNotFoundError
+        try:
+            path = hf_hub_download(self.repo, name, repo_type="model", token=getattr(self.hub(), "token", None))
+            return json.loads(Path(path).read_text(encoding="utf-8"))
+        except (EntryNotFoundError, RepositoryNotFoundError, ValueError):
+            return None
+
+    def post(self, name, data):
+        """Garde en ligne un petit fichier JSON (une demande d'essai, son résultat, le réglage à suivre)."""
+        from huggingface_hub import CommitOperationAdd
+        api = self.hub()
+        api.create_repo(self.repo, repo_type="model", private=True, exist_ok=True)
+        api.create_commit(self.repo, repo_type="model", commit_message=name,
+                          operations=[CommitOperationAdd(name, json.dumps(data, ensure_ascii=False, indent=1).encode("utf-8"))])
 
     def keep(self, path, name):
         """Garde en ligne un résultat de l'examen officiel : un petit fichier, rangé à part de la sauvegarde (dossier « examens »)."""

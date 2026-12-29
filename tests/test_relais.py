@@ -256,3 +256,20 @@ def test_exam_results_are_kept_online_beside_the_save_and_found_on_another_machi
     assert bareme.gather(relay, pc, others) == ["commun.rapide.json"] and bareme.passed(pc / "commun.rapide.json") == (911, 3)
     assert bareme.passed(tmp_path / "absent.json") is None
 
+
+def test_small_notes_are_kept_online_next_to_the_save_and_survive_it(tmp_path, hub):
+    """La demande d'essai, son résultat et le réglage à suivre (jaris/reglage.py) : de petits fichiers, que l'envoi d'une sauvegarde n'efface pas."""
+    relay = relais.Relay("moi/modele", hub, say=lambda line: None)
+    assert relay.note(relais.RECIPE) is None and relay.note("essais/demande.json") is None      # rien en ligne : pas d'erreur
+    relay.post("essais/demande.json", dict(id="a", jetons=40_000_000))
+    relay.post(relais.RECIPE, dict(grossir=8))
+    assert relay.note("essais/demande.json") == dict(id="a", jetons=40_000_000) and relay.note(relais.RECIPE) == dict(grossir=8)
+    relay.send(save(tmp_path / "pc", 1000, "du PC"), "PC")                                        # une sauvegarde part, avec son ménage
+    assert relay.note(relais.RECIPE) == dict(grossir=8) and relay.note("essais/demande.json")["id"] == "a"
+    relay.post(relais.RECIPE, dict(grossir=4, lr=1e-4))                                            # changé : c'est le dernier qui compte
+    assert relais.recipe(relay.note(relais.RECIPE))[0] == ["--grossir", "4", "--lr", "0.0001"]
+    hub.files["illisible.json"] = "x"
+    hub.heavy["x"] = b"pas du json"
+    assert relay.note("illisible.json") is None                                                    # un fichier abîmé ne casse rien
+    assert relay.state()["jetons"] == 1000 and set(relay.state()["fichiers"]) == set(relais.FILES)       # … et la sauvegarde ne contient que ses fichiers
+
