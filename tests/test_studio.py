@@ -1,6 +1,8 @@
 """Le poste de pilotage (studio.py) : ce qu'il affiche selon l'état de l'entraînement, et qui a le droit de le piloter."""
 import http.client
 import json
+import os
+import subprocess
 import sys
 import threading
 import time
@@ -213,7 +215,7 @@ def test_a_question_can_be_asked_while_it_trains(desk, monkeypatch):
     monkeypatch.setattr(studio, "GRAND", studio.MODELS)
     ask, said = studio.GRAND / "commun.question.json", studio.GRAND / "commun.reponse.json"
     assert desk.ask("  ")["erreur"] == "question vide"
-    assert "ne tourne pas" in desk.ask("Bonjour ?")["erreur"] and not ask.exists()   # à l'arrêt : rien n'est déposé
+    assert "pas encore de modèle sauvegardé" in desk.ask("Bonjour ?")["erreur"] and not ask.exists()   # à l'arrêt, sans sauvegarde : rien n'est déposé
     desk.jobs["train"] = Job(None)
 
     def trainer():                                                                # ce que fait jaris/parle.py entre deux corrections
@@ -231,7 +233,7 @@ def test_a_question_can_be_asked_while_it_trains(desk, monkeypatch):
     worker.join()
     assert got["reponse"] == "BONJOUR ?" and got["minutes"] == 3
     naps = []
-    late = desk.ask("x" * 5000, patience=.2, sleep=lambda s: (naps.append(s), time.sleep(.05)))       # personne ne répond
+    late = desk.ask("x" * 5000, "jaris", patience=.2, sleep=lambda s: (naps.append(s), time.sleep(.05)))       # personne ne répond
     assert "Pas de réponse" in late["erreur"] and naps and not ask.exists()       # la question ne ressortira pas plus tard
     desk.asking.acquire()
     assert "déjà" in desk.ask("Encore ?")["erreur"]                               # une question à la fois
@@ -449,3 +451,93 @@ def test_the_official_exam_is_launched_followed_and_compared(desk, monkeypatch, 
         assert c.getresponse().status == 400
     finally:
         server.shutdown()
+
+
+ECHO = """
+import json, sys
+print(json.dumps(dict(pret=True, appareil="essai", jetons=123, minutes=4)), flush=True)
+for line in sys.stdin:
+    q = json.loads(line)
+    if q["texte"] == "plante":
+        sys.exit(3)
+    if q["texte"] == "tarde":
+        import time; time.sleep(1.5)
+    print(json.dumps(dict(id=q["id"], morceau="x")), flush=True)
+    print(json.dumps(dict(id=q["id"], fin=True, reponse=NAME + " : " + q["texte"].upper())), flush=True)
+"""
+
+
+def voices(desk, tmp_path):
+    """Remplace les programmes qui répondent (jaris/parle.py) par un petit programme qui répète la question en majuscules."""
+    started = []
+
+    def spawn(args, log):
+        started.append(list(args))
+        name = args[1] if args[0] == "--reference" else "Jaris"
+        return subprocess.Popen([sys.executable, "-c", f"NAME = {name!r}" + ECHO], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8", bufsize=1)
+
+    desk.voice = studio.Voice(spawn)
+    desk.others = {name: (studio.Voice(spawn), threading.Lock()) for name in studio.TALKERS}
+    return started
+
+
+def test_jaris_answers_from_its_last_save_when_nothing_trains_here(desk, tmp_path, monkeypatch):
+    """Léo : « tu ne peux pas faire en sorte que dans le truc d'entraînement on puisse parler à Jaris sans entraîner ? »"""
+    desk.grand = True
+    monkeypatch.setattr(studio, "GRAND", tmp_path)
+    started = voices(desk, tmp_path)
+    assert "pas encore de modèle sauvegardé" in desk.ask("Bonjour ?")["erreur"] and started == []
+    model = tmp_path / "commun.pt"
+    model.write_text("la sauvegarde", encoding="utf-8")
+    assert desk.state()["parle"] is True and desk.state()["autres"] == ["LFM2-700M"]
+    got = desk.ask("Bonjour ?", patience=20)
+    assert got["reponse"] == "Jaris : BONJOUR ?" and got["jetons"] == 123 and got["minutes"] == 4       # avec ce qu'on sait de la sauvegarde qui répond
+    assert started == [["--modele", str(model)]]
+    assert desk.ask("Et là ?", patience=20)["reponse"] == "Jaris : ET LÀ ?" and len(started) == 1       # il reste chargé : la suite est immédiate
+    first = desk.voice.job
+    later = model.stat().st_mtime_ns + 5_000_000_000
+    os.utime(model, ns=(later, later))                                                         # une sauvegarde plus récente est arrivée
+    assert desk.ask("Encore ?", patience=20)["reponse"] == "Jaris : ENCORE ?" and len(started) == 2      # … c'est elle qui répond
+    first.wait(10)
+    assert first.poll() is not None and desk.voice.alive()
+    late = desk.ask("tarde", patience=.3)                                                          # trop long : on le dit, sans tuer le programme
+    assert "Pas encore de réponse" in late["erreur"] and desk.voice.alive()
+    assert desk.ask("Après ?", patience=20)["reponse"] == "Jaris : APRÈS ?" and len(started) == 2     # la réponse en retard n'est pas prise pour celle-ci
+    assert "s'est arrêté" in desk.ask("plante", patience=20)["erreur"] and not desk.voice.alive()
+    assert desk.ask("Reviens ?", patience=20)["reponse"] == "Jaris : REVIENS ?" and len(started) == 3    # relancé à la question suivante
+
+    desk.jobs["examen"] = Job(None)                                                               # un examen tourne : la carte est prise
+    assert "L'examen se sert de la carte graphique" in desk.ask("Bonjour ?")["erreur"] and desk.state()["parle"] is False
+    del desk.jobs["examen"]
+    desk.launched = []
+    monkeypatch.setattr(desk, "launch", lambda name, args, log: desk.launched.append(name))
+    desk.start(1)                                                                                  # un entraînement démarre : la carte est pour lui
+    assert desk.launched == ["train"] and not desk.voice.alive()
+
+
+def test_the_same_question_goes_to_a_comparison_model(desk, tmp_path, monkeypatch):
+    """Léo : « fais une case en bas, parler aux IA, pour pouvoir parler avec Jaris et LFM2-700M »."""
+    desk.grand = True
+    monkeypatch.setattr(studio, "GRAND", tmp_path)
+    started = voices(desk, tmp_path)
+    assert desk.ask("Bonjour ?", "LFM2-700M", patience=20)["reponse"] == "LFM2-700M : BONJOUR ?"   # même sans sauvegarde de Jaris sur ce PC
+    assert started == [["--reference", "LFM2-700M"]]
+    (tmp_path / "commun.pt").write_text("la sauvegarde", encoding="utf-8")
+    answers = {}
+    both = [threading.Thread(target=lambda who=who: answers.update({who: desk.ask("tarde", who, patience=20)})) for who in ("jaris", "LFM2-700M")]
+    for t in both:
+        t.start()
+    for t in both:
+        t.join()
+    assert answers["jaris"]["reponse"] == "Jaris : TARDE" and answers["LFM2-700M"]["reponse"] == "LFM2-700M : TARDE"      # les deux en même temps
+    assert len(started) == 2 and "ne connais pas" in desk.ask("Bonjour ?", "un inconnu")["erreur"]  # un nom inconnu : personne ne répond à sa place
+    voice, busy = desk.others["LFM2-700M"]
+    busy.acquire()
+    assert "déjà" in desk.ask("Encore ?", "LFM2-700M")["erreur"]
+    busy.release()
+    desk.jobs["examen"] = Job(None)
+    assert "L'examen se sert de la carte graphique" in desk.ask("Bonjour ?", "LFM2-700M")["erreur"]
+    del desk.jobs["examen"]
+    desk.close()                                                                                   # en quittant : plus rien ne reste chargé
+    assert not voice.alive() and not desk.voice.alive()
+

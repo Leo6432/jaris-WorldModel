@@ -208,7 +208,12 @@ python -m jaris.grand --heures 12
 - **On peut lui parler pendant qu'il s'entraîne.** Une question déposée à côté du modèle (`commun.question.json`)
   reçoit sa réponse entre deux corrections (`commun.reponse.json`). Hors entraînement, `python -m jaris.parle` garde
   le modèle sauvegardé chargé et répond morceau par morceau. C'est ce qu'utilise la page « Entraînement » de
-  l'application Jaris.
+  l'application Jaris, et le tableau de bord du PC : quand rien ne s'entraîne sur ce PC, sa case « Il répond » fait
+  répondre la dernière sauvegarde, chargée à la première question et relâchée dès que la carte doit servir à un
+  entraînement ou à un examen.
+- **On peut le comparer en direct à un autre modèle.** En bas du tableau de bord, la case « Parler aux IA » pose la
+  même question à Jaris et à LFM2-700M, côte à côte (`python -m jaris.parle --reference LFM2-700M`, téléchargé de
+  Hugging Face la première fois, environ 1,5 Go). C'est seulement pour comparer : Jaris n'apprend rien de lui.
 - **Son examen** (`jaris/examen.py`) est passé pendant l'entraînement, sans y consacrer plus de 3 %
   du temps : pour 1 milliard de paramètres sur un seul PC, cela fait environ un examen par heure.
 - **Son réglage le plus rapide se mesure** avec `python -m jaris.vitesse` : quelques minutes pour essayer

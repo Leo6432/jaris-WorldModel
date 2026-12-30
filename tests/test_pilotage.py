@@ -392,3 +392,22 @@ def test_the_error_chart_only_shows_controls_measured_the_same_way(tmp_path, mon
     assert seen["charts"]["errplot"]["dots"] == 2 and seen["charts"]["errplot"]["line"] == 60 and not seen["errors"]      # les 3 anciens points ne sont plus montrés
     assert seen["here"] == ["4 à 5 Des bouts de phrases en français"] or len(seen["here"]) == 1                          # le niveau affiché suit le dernier contrôle
 
+
+def test_at_the_bottom_you_can_talk_to_jaris_and_to_a_comparison_model(tmp_path, monkeypatch):
+    """Léo : « fais une case en bas, parler aux IA, pour pouvoir parler avec Jaris et LFM2-700M », et sans avoir à entraîner."""
+    from test_studio import voices
+
+    def ready(desk, now):                                                                         # une sauvegarde sur ce PC, et rien qui s'entraîne ici
+        (tmp_path / "commun.pt").write_text("la sauvegarde", encoding="utf-8")
+        voices(desk, tmp_path)
+
+    seen, desk = look(tmp_path, monkeypatch, "arrêté", alive=False, official=ready, act="parler:Tu vas bien ?")
+    desk.close()
+    assert seen["talkers"] == ["Jaris", "LFM2-700M"] and not seen["errors"]
+    assert seen["talk"]["asked"] == "« Tu vas bien ? »" and seen["talk"]["said"] == ["Jaris : TU VAS BIEN ?", "LFM2-700M : TU VAS BIEN ?"]
+    assert "sa dernière sauvegarde sur ce PC" in seen["talk"]["note"] and "1,5 Go" in seen["talk"]["note"]
+    assert seen["talk"]["askable"] and "dernière sauvegarde sur ce PC qui répond" in seen["talk"]["asknote"]      # la case « Il répond » marche aussi sans entraîner
+    (tmp_path / "commun.pt").unlink()
+    seen, desk = look(tmp_path, monkeypatch, "arrêté", alive=False)                                 # sans sauvegarde sur ce PC : la case du haut attend
+    assert seen["talkers"] == ["Jaris", "LFM2-700M"] and not seen["askable"]
+

@@ -19,6 +19,7 @@ Tout se passe sur ton ordinateur : la page ne parle qu'à ce programme.
 import argparse
 import importlib.util
 import json
+import queue
 import shutil
 import subprocess
 import sys
@@ -42,6 +43,7 @@ KNOWN = MODELS                                                         # les exa
 TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml"}
 SIZES = {"petit": "1,5 Go", "moyen": "3 Go", "grand": "5 Go"}          # corpus : ce qu'il faut télécharger
 LIVE = ("en cours", "sauvegarde", "textes", "refroidit", "recul")      # ce que dit un entraînement qui tourne
+TALKERS = ("LFM2-700M",)                                               # les modèles de comparaison à qui on peut poser la même question qu'à Jaris
 PATIENCE = 180                                                         # secondes d'attente, au plus, pour une réponse du modèle
 LEVELS = ("Français", "Compréhension", "Savoir et raisonner", "Code")    # les quatre niveaux de l'examen, dans l'ordre de l'annonce
 
@@ -58,6 +60,73 @@ def tail(path, lines=1):
     return "\n".join(rows[-lines:])
 
 
+class Voice:
+    """Un modèle gardé chargé pour répondre : la dernière sauvegarde de Jaris quand rien ne s'entraîne ici, ou un modèle de comparaison.
+
+    C'est jaris/parle.py, lancé à la première question : il lit une question par ligne et écrit sa réponse. Il est relancé quand
+    ce qu'il doit charger a changé (une sauvegarde plus récente), et arrêté dès que la carte graphique doit servir à autre chose.
+    """
+
+    def __init__(self, spawn=None):
+        self.spawn, self.job, self.stamp, self.lines, self.card = spawn or self.start, None, None, None, {}
+
+    @staticmethod
+    def start(args, log):
+        log.parent.mkdir(parents=True, exist_ok=True)
+        return subprocess.Popen([sys.executable, "-m", "jaris.parle", *args], cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                stderr=open(log, "wb"), text=True, encoding="utf-8", errors="replace", bufsize=1)
+
+    def alive(self):
+        return self.job is not None and self.job.poll() is None
+
+    def stop(self):
+        if self.alive():
+            self.job.terminate()
+        self.job = None
+
+    @staticmethod
+    def listen(job, lines):
+        """Range dans `lines` chaque ligne écrite par le programme, puis None quand il s'arrête."""
+        try:
+            for line in job.stdout:
+                try:
+                    lines.put(json.loads(line))
+                except ValueError:
+                    pass
+        except (OSError, ValueError):
+            pass
+        lines.put(None)
+
+    def ask(self, args, stamp, log, text, mark, patience):
+        """Pose une question au modèle que charge `jaris.parle args`. Renvoie {reponse} ou {erreur}, avec ce qu'on sait de celui qui répond."""
+        if self.alive() and stamp != self.stamp:              # une sauvegarde plus récente est arrivée : c'est elle qui doit répondre
+            self.stop()
+        if not self.alive():
+            self.job, self.stamp, self.lines, self.card = self.spawn(args, log), stamp, queue.Queue(), {}
+            threading.Thread(target=self.listen, args=(self.job, self.lines), daemon=True).start()
+        job, lines, until = self.job, self.lines, time.time() + patience
+        try:
+            job.stdin.write(json.dumps(dict(id=mark, texte=text), ensure_ascii=False) + "\n")
+            job.stdin.flush()
+        except (OSError, ValueError):
+            self.stop()
+            return dict(erreur="Le modèle n'a pas pu être chargé. Repose ta question.")
+        while True:
+            try:
+                got = lines.get(timeout=max(.01, until - time.time()))
+            except queue.Empty:                               # il charge encore, ou il écrit une longue réponse : on le laisse finir
+                return dict(erreur="Pas encore de réponse : le modèle se charge. Repose ta question dans une minute.")
+            if got is None:
+                self.job = None
+                return dict(erreur=f"Le modèle n'a pas pu répondre : son programme s'est arrêté (voir {log.name}, à côté du modèle).")
+            if got.get("pret"):
+                self.card = {k: got[k] for k in ("jetons", "minutes", "appareil") if k in got}
+            elif got.get("erreur") and got.get("id") in (mark, None):
+                return dict(id=mark, erreur=got["erreur"], **self.card)
+            elif got.get("id") == mark and got.get("fin"):
+                return dict(id=mark, reponse=got.get("reponse", ""), **self.card)
+
+
 class Studio:
     def __init__(self, grand=False, colab=None, relay=None, away=False):
         self.jobs, self.lock, self._pc, self.grand = {}, threading.Lock(), None, grand or bool(colab or relay or away)
@@ -66,6 +135,8 @@ class Studio:
         self.away = away or bool(colab)                       # sur une carte prêtée : tours de 2 heures, page vue à travers le relais de Colab
         self.far = dict(news=None, baton={})                  # ce qu'on sait de l'autre machine et de la sauvegarde en ligne
         self.watch, self.asking = Watch(pace=self.pace), threading.Lock()
+        self.voice = Voice()                                  # le modèle sauvegardé, pour répondre quand rien ne s'entraîne ici
+        self.others = {name: (Voice(), threading.Lock()) for name in TALKERS}      # les modèles de comparaison à qui poser la même question
         self.stopped = False                                  # l'examen officiel a été arrêté par un clic, pas par une panne
         self.gathered = 0                                     # la dernière fois qu'on a relu les résultats d'examen gardés en ligne
         self.examining = None                                 # l'examen lancé d'ici : sa sorte (rapide, complet) et pour qui
@@ -268,6 +339,7 @@ class Studio:
         """Lance l'examen officiel de Jaris (who = "jaris") ou des modèles de comparaison (who = "modeles"), s'il ne tourne rien d'autre."""
         if mode not in ("rapide", "complet") or who not in ("jaris", "modeles") or self.alive("train") or self.alive("examen"):
             return
+        self.hush()                                           # la carte graphique est pour l'examen
         home = self.home()
         target = ["--reference", "toutes"] if who == "modeles" else ["--grand"] if self.grand else []
         if self.relay:                                        # avec le relais : l'examen va d'abord chercher la dernière sauvegarde de Jaris et les
@@ -299,22 +371,52 @@ class Studio:
         if self.grand:                                        # le tableau de bord : la machine maintenant, et sa dernière heure
             run = seen["entrainement"]
             seen.update(machine=self.watch.now, mesures=list(self.watch.past), journal=tail(GRAND / "journal.log", 14),
-                        tourne=self.alive("train"), prevision=forecast(run.get("examens"), run.get("prevu_jetons")), pret=self.away,
+                        tourne=self.alive("train"), parle=(GRAND / "commun.pt").exists() and not self.alive("train") and not self.alive("examen"),
+                        autres=list(self.others),
+                        prevision=forecast(run.get("examens"), run.get("prevu_jetons")), pret=self.away,
                         relais=dict(en_ligne=self.far["baton"]) if self.relay else None, references=self.references(), bientot=soon(run),
                         officiel=self.official(), lecons=self.lessons(),
                         arret=(GRAND / "commun.stop").exists())      # l'arrêt est demandé, pas encore fait : la page le dit tout de suite
         return seen
 
-    def ask(self, text, patience=PATIENCE, sleep=time.sleep):
-        """Pose une question au modèle PENDANT qu'il s'entraîne : il répond entre deux corrections (jaris/parle.py)."""
+    def ask_other(self, who, text, patience=PATIENCE):
+        """La même question, posée à un modèle de comparaison (jaris/parle.py --reference) : il se charge à la première question."""
+        voice, busy = self.others[who]
+        if self.alive("examen"):
+            return dict(erreur="L'examen se sert de la carte graphique : repose ta question quand il sera fini.")
+        if not busy.acquire(blocking=False):
+            return dict(erreur="Il répond déjà à une question.")
+        try:
+            return voice.ask(["--reference", who], who, GRAND / f"discussion.{who}.log", text, f"{time.time():.3f}", patience)
+        finally:
+            busy.release()
+
+    def hush(self):
+        """Arrête les modèles gardés chargés pour répondre : la carte graphique doit servir à autre chose."""
+        for voice in [self.voice] + [v for v, _ in self.others.values()]:
+            voice.stop()
+
+    def ask(self, text, who="jaris", patience=PATIENCE, sleep=time.sleep):
+        """Pose une question au modèle. Pendant qu'il s'entraîne ici, c'est l'entraînement qui répond, entre deux corrections ;
+        sinon, c'est sa dernière sauvegarde sur ce PC, gardée chargée pour ça (Voice). Dans les deux cas : jaris/parle.py."""
         text = str(text).strip()[:2000]
         if not self.grand or not text:
             return dict(erreur="question vide")
-        if not self.alive("train"):
-            return dict(erreur="L'entraînement ne tourne pas : utilise « Discuter avec Jaris ».")
+        if who in self.others:
+            return self.ask_other(who, text, patience)
+        if who != "jaris":
+            return dict(erreur="Je ne connais pas ce modèle.")
         if not self.asking.acquire(blocking=False):
             return dict(erreur="Il répond déjà à une question.")
         try:
+            if not self.alive("train"):
+                model = GRAND / "commun.pt"
+                if self.alive("examen"):
+                    return dict(erreur="L'examen se sert de la carte graphique : repose ta question quand il sera fini.")
+                if not model.exists():
+                    return dict(erreur="Il n'y a pas encore de modèle sauvegardé sur ce PC.")
+                return self.voice.ask(["--modele", str(model)], (str(model), model.stat().st_mtime_ns), GRAND / "discussion.log", text,
+                                      f"{time.time():.3f}", patience)
             ask, said, mark = GRAND / "commun.question.json", GRAND / "commun.reponse.json", f"{time.time():.3f}"
             said.unlink(missing_ok=True)
             ask.write_text(json.dumps(dict(id=mark, texte=text), ensure_ascii=False), encoding="utf-8")
@@ -340,6 +442,7 @@ class Studio:
         """Démarre un entraînement, ou reprend celui qui a été arrêté."""
         if self.alive("examen"):                              # la carte ne peut pas faire les deux
             return
+        self.hush()                                           # la carte graphique est pour l'entraînement
         run = self.run()
         if self.colab or self.relay:                          # la sauvegarde part en lieu sûr : après chaque tour (carte prêtée) ou à l'arrêt (PC)
             where = ["--depot", self.relay] if self.relay else ["--drive", str(self.colab)]
@@ -372,6 +475,7 @@ class Studio:
 
     def close(self):
         self.stop()
+        self.hush()
         for name in ("corpus", "chat", "examen"):
             if self.alive(name):
                 self.jobs[name].terminate()
@@ -437,7 +541,7 @@ def make_handler(studio, port):
                 elif self.path == "/api/discuter":
                     studio.talk(port + 1)
                 elif self.path == "/api/question":
-                    return self.send(200, studio.ask(q["texte"]))
+                    return self.send(200, studio.ask(q["texte"], str(q.get("qui") or "jaris")))
                 else:
                     return self.send(404, dict(erreur="introuvable"))
             except (ValueError, KeyError, TypeError):

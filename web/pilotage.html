@@ -137,6 +137,10 @@ dl div.wide{grid-column:1/-1}
 .said{font-size:17px;line-height:1.45;overflow-wrap:anywhere;max-height:9em;overflow:auto}
 .asked{color:var(--dim);font-size:13.5px}
 .ask{display:flex;gap:8px}
+.duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:18px;margin:6px 0 10px}
+.duo h3{font-size:13px;font-weight:600;color:var(--dim);margin:0 0 4px}
+.duo .said{min-height:1.45em;white-space:pre-wrap}
+#talkasked{margin-top:4px}
 .ask input{flex:1;min-height:42px;border-radius:11px;border:1px solid var(--line);background:var(--page);padding:0 13px}
 pre{margin:0;font:12.5px/1.5 ui-monospace,Consolas,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:230px;overflow:auto;color:var(--ink)}
 .alert{border-color:var(--crit)}
@@ -256,6 +260,15 @@ pre{margin:0;font:12.5px/1.5 ui-monospace,Consolas,Menlo,monospace;white-space:p
     </div>
   </section>
 
+  <section class="card" id="talkcard">
+    <h2>Parler aux IA</h2>
+    <p class="sub">La même question pour Jaris et pour un modèle de comparaison. Chacun répond avec ce PC.</p>
+    <form class="ask" id="talkform"><input id="talkq" maxlength="400" placeholder="Pose une question aux deux" aria-label="Question pour Jaris et pour le modèle de comparaison" autocomplete="off"><button class="ghost" id="talksend">Demander</button></form>
+    <p class="asked" id="talkasked"></p>
+    <div class="duo" id="talkers"></div>
+    <p class="sub" id="talknote"></p>
+  </section>
+
   <section class="card">
     <h2>Journal du programme</h2>
     <pre id="log"></pre>
@@ -295,6 +308,7 @@ const TESTS = { french_bench_grammar: 'Grammaire', french_bench_vocab: 'Vocabula
   mbpp: 'Code (MBPP)', french_bench_arc_challenge: 'Sciences (ARC)', global_mmlu_fr: 'Culture générale (MMLU)', cruxeval_output: 'Deviner un résultat, hors note', mgsm_direct_fr: 'Maths, hors note' };
 let pending = null;                                         // la demande qu'on vient de faire (démarrer, arrêter), tant qu'elle n'a pas pris effet
 let S = null, at = 0, lost = false, sending = false, hours = 12, power = 1, asking = false, answer = null;
+const talked = { texte: '', answers: {}, busy: {} };        // « Parler aux IA » : la dernière question, et ce que chacun a répondu
 const HOURS = [0, 2, 6, 12, 24];                              // 0 : séance libre, elle dure jusqu'à ce qu'on l'arrête
 try { hours = Number(localStorage.jarisHours ?? 12); power = Number(localStorage.jarisPower) || 1; } catch {}
 if (!HOURS.includes(hours)) hours = 12;
@@ -428,6 +442,20 @@ function chips(id, label, values, current, text, pick) {
   if (box.dataset.sig !== sig) { box.dataset.sig = sig; box.innerHTML = values.map(v => `<button type="button" aria-pressed="${v === current}" data-v="${v}">${esc(text(v))}</button>`).join(''); }
   box.onclick = e => { const b = e.target.closest('button'); if (b) { pick(Number(b.dataset.v)); draw(); } };
 }
+// La même question, envoyée à Jaris et à chaque modèle de comparaison ; chaque réponse s'affiche dès qu'elle arrive.
+$('talkform').onsubmit = async e => {
+  e.preventDefault();
+  const text = $('talkq').value.trim(), whos = ['jaris', ...((S && S.autres) || [])];
+  if (!text || Object.values(talked.busy).some(Boolean)) return;
+  talked.texte = text; talked.answers = {};
+  for (const who of whos) talked.busy[who] = true;
+  $('talkq').value = ''; draw();
+  await Promise.all(whos.map(async who => {
+    let got = null;
+    try { got = await (await fetch('/api/question', { method: 'POST', body: JSON.stringify({ texte: text, qui: who }) })).json(); } catch {}
+    talked.answers[who] = got || { erreur: 'Le programme ne répond pas.' }; talked.busy[who] = false; draw();
+  }));
+};
 $('askform').onsubmit = async e => {
   e.preventDefault();
   const text = $('question').value.trim();
@@ -745,12 +773,23 @@ function draw() {
   $('facts').innerHTML = facts.map(([k, v, c]) => `<div${c ? ` class="${c}"` : ''}><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('') || '<div><dt>Rien à montrer avant le premier démarrage.</dt><dd></dd></div>';
 
   // il répond
-  const C = (R.controles || []).at(-1), canAsk = !!S.tourne && run === 'en cours';
+  // pendant un entraînement ici, c'est lui qui répond ; sinon, la sauvegarde de ce PC, chargée à la première question
+  const C = (R.controles || []).at(-1), aside = !S.tourne && !!S.parle, canAsk = (!!S.tourne && run === 'en cours') || aside;
   if (answer) { $('asked').textContent = `« ${answer.texte} »`; $('said').textContent = asking ? 'Il réfléchit…' : answer.reponse ?? answer.erreur ?? ''; }
   else if (C && C.essai) { $('asked').textContent = '« Bonjour ! Comment vas-tu ? »'; $('said').textContent = C.essai; }
   else { $('asked').textContent = ''; $('said').textContent = 'Sa première réponse arrive avec la première sauvegarde.'; }
   $('askform').hidden = !canAsk; $('asksend').disabled = asking; $('question').disabled = asking;
-  $('asknote').textContent = canAsk ? 'Il répond entre deux corrections : compte quelques secondes à une minute.' : live || starting ? '' : 'Pendant l’entraînement, tu pourras lui poser une question ici.';
+  $('asknote').textContent = aside ? 'C’est sa dernière sauvegarde sur ce PC qui répond. La première réponse prend une minute, le temps de charger le modèle.' + (ahead ? ' Une sauvegarde plus récente est gardée en ligne.' : '')
+    : canAsk ? 'Il répond entre deux corrections : compte quelques secondes à une minute.' : live || starting ? '' : 'Dès qu’une sauvegarde sera sur ce PC, tu pourras lui poser une question ici.';
+
+  // parler aux IA : Jaris et les modèles de comparaison, côte à côte
+  const whos = ['jaris', ...(S.autres || [])], talking = Object.values(talked.busy).some(Boolean);
+  if ($('talkers').dataset.sig !== whos.join()) { $('talkers').dataset.sig = whos.join(); $('talkers').innerHTML = whos.map(w => `<div><h3>${esc(w === 'jaris' ? 'Jaris' : w)}</h3><p class="said" data-who="${esc(w)}"></p></div>`).join(''); }
+  for (const el of $('talkers').querySelectorAll('[data-who]')) { const a = talked.answers[el.dataset.who]; el.textContent = talked.busy[el.dataset.who] ? 'Il réfléchit…' : a ? a.reponse ?? a.erreur ?? '' : ''; }
+  $('talkasked').textContent = talked.texte ? `« ${talked.texte} »` : '';
+  $('talksend').disabled = talking; $('talkq').disabled = talking;
+  $('talknote').textContent = (S.tourne ? 'Pendant l’entraînement, Jaris répond entre deux corrections. ' : 'Jaris répond avec sa dernière sauvegarde sur ce PC. ')
+    + 'La première question prend une à deux minutes, le temps de charger les modèles ; le modèle de comparaison se télécharge la première fois (environ 1,5 Go).';
 
   // le journal
   const log = $('log'), bottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 8;

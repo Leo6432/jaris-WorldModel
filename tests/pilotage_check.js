@@ -46,6 +46,15 @@ const [url, question, pick = '24', act = ''] = process.argv.slice(2);
       await page.waitForFunction(q => document.querySelector('#said').textContent === q.toUpperCase(), question, { timeout: 15000 });
       out.answer = clean(await text('#asked')) + ' -> ' + clean(await text('#said'));
     }
+    // parler aux IA : la même question pour Jaris et pour le modèle de comparaison (act = « parler:la question »)
+    out.talkers = await page.locator('#talkers h3').allTextContents();
+    if (act.startsWith('parler:')) {
+      const ask = act.slice(7);
+      await page.fill('#talkq', ask); await page.click('#talksend');
+      await page.waitForFunction(() => [...document.querySelectorAll('#talkers .said')].every(e => e.textContent && e.textContent !== 'Il réfléchit…'), null, { timeout: 20000 });
+      out.talk = { asked: clean(await text('#talkasked')), said: await page.locator('#talkers .said').allTextContents(), note: clean(await text('#talknote')), askable: await page.locator('#askform').isVisible(),
+        asknote: clean(await text('#asknote')) };
+    }
     // l'examen officiel : deux cases (rapide, complet), chacune avec ses boutons, le temps qu'il reste, son graphique et sa courbe
     const exam = mode => page.locator(`#off-${mode}`).evaluate((e, mode) => {
       const tidy = s => (s || '').replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim(), seen = x => !!x && !x.hidden, q = name => e.querySelector(`#${name}-${mode}`);
@@ -62,7 +71,7 @@ const [url, question, pick = '24', act = ''] = process.argv.slice(2);
     const official = async () => ({ shown: await page.locator('#official').isVisible(), intro: clean(await page.locator('#offintro').textContent()), rapide: await exam('rapide'), complet: await exam('complet'),
       mainOff: await page.locator('#main').isDisabled() });
     out.official = await official();
-    if (act) {                                                  // « go », « refs » ou « stop », pour l'examen rapide ; « go-complet »… pour le complet
+    if (act && !act.startsWith('parler:')) {                    // « go », « refs » ou « stop », pour l'examen rapide ; « go-complet »… pour le complet
       const [what, mode = 'rapide'] = act.split('-');
       await page.click(`#off${what}-${mode}`); await page.waitForTimeout(700);
       out.officialAfter = await official();
