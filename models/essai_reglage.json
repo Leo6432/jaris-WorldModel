@@ -1,0 +1,410 @@
+{
+ "id": "2026-12-29",
+ "sauvegarde": {
+  "jetons": 1900609536,
+  "avancement": 0.095941
+ },
+ "essais": [
+  {
+   "nom": "actuel",
+   "grossir": 1,
+   "lr": 1.0,
+   "textes_par_correction": 32,
+   "vitesse": 0.0003007159277701014,
+   "mesures": [
+    {
+     "jetons": 0,
+     "controle": 2.8875,
+     "controle_128": 2.8848,
+     "frais.web": 2.9064,
+     "frais.wiki": 2.7036,
+     "frais.code": 1.8707,
+     "frais.conversations": 1.8165,
+     "frais.monde": 0.3537,
+     "frais": 2.6105
+    },
+    {
+     "jetons": 10027008,
+     "controle": 2.8278,
+     "controle_128": 2.8279,
+     "frais.web": 2.8544,
+     "frais.wiki": 2.6748,
+     "frais.code": 1.852,
+     "frais.conversations": 1.7857,
+     "frais.monde": 0.3684,
+     "frais": 2.5689
+    },
+    {
+     "jetons": 20021248,
+     "controle": 2.8035,
+     "controle_128": 2.8031,
+     "frais.web": 2.8307,
+     "frais.wiki": 2.6531,
+     "frais.code": 1.8446,
+     "frais.conversations": 1.773,
+     "frais.monde": 0.3524,
+     "frais": 2.5484
+    },
+    {
+     "jetons": 30015488,
+     "controle": 2.7903,
+     "controle_128": 2.7875,
+     "frais.web": 2.823,
+     "frais.wiki": 2.6465,
+     "frais.code": 1.8212,
+     "frais.conversations": 1.766,
+     "frais.monde": 0.3585,
+     "frais": 2.5395
+    },
+    {
+     "jetons": 39976960,
+     "controle": 2.7795,
+     "controle_128": 2.7792,
+     "frais.web": 2.8192,
+     "frais.wiki": 2.6293,
+     "frais.code": 1.8154,
+     "frais.conversations": 1.7618,
+     "frais.monde": 0.3593,
+     "frais": 2.5336
+    }
+   ],
+   "lecture": [
+    2.7785,
+    2.745,
+    2.7151,
+    2.7245,
+    2.7174,
+    2.719,
+    2.6681,
+    2.6902,
+    2.6777,
+    2.6904,
+    2.6645,
+    2.6892,
+    2.6772,
+    2.6744,
+    2.7041,
+    2.6681,
+    2.6412,
+    2.665,
+    2.657
+   ],
+   "etapes": 1220,
+   "fini": true,
+   "jetons": 39976960,
+   "secondes": 2193
+  },
+  {
+   "nom": "corrections 4 fois plus grosses",
+   "grossir": 4,
+   "lr": 1.0,
+   "textes_par_correction": 128,
+   "vitesse": 0.0003007159277701014,
+   "mesures": [
+    {
+     "jetons": 0,
+     "controle": 2.8875,
+     "controle_128": 2.8848,
+     "frais.web": 2.9064,
+     "frais.wiki": 2.7036,
+     "frais.code": 1.8707,
+     "frais.conversations": 1.8165,
+     "frais.monde": 0.3537,
+     "frais": 2.6105
+    },
+    {
+     "jetons": 10092544,
+     "controle": 2.7551,
+     "controle_128": 2.7543,
+     "frais.web": 2.7716,
+     "frais.wiki": 2.5918,
+     "frais.code": 1.7647,
+     "frais.conversations": 1.7077,
+     "frais.monde": 0.3465,
+     "frais": 2.4872
+    },
+    {
+     "jetons": 20054016,
+     "controle": 2.7232,
+     "controle_128": 2.7218,
+     "frais.web": 2.7438,
+     "frais.wiki": 2.5671,
+     "frais.code": 1.7415,
+     "frais.conversations": 1.6842,
+     "frais.monde": 0.3436,
+     "frais": 2.4613
+    },
+    {
+     "jetons": 30015488,
+     "controle": 2.7056,
+     "controle_128": 2.7017,
+     "frais.web": 2.7255,
+     "frais.wiki": 2.5486,
+     "frais.code": 1.7247,
+     "frais.conversations": 1.6695,
+     "frais.monde": 0.3455,
+     "frais": 2.4439
+    },
+    {
+     "jetons": 39976960,
+     "controle": 2.6882,
+     "controle_128": 2.6864,
+     "frais.web": 2.7135,
+     "frais.wiki": 2.5328,
+     "frais.code": 1.7065,
+     "frais.conversations": 1.6615,
+     "frais.monde": 0.3452,
+     "frais": 2.4313
+    }
+   ],
+   "lecture": [
+    2.7759,
+    2.7106,
+    2.6635,
+    2.662,
+    2.6517,
+    2.651,
+    2.5984,
+    2.6201,
+    2.6052,
+    2.6169,
+    2.5881,
+    2.6139,
+    2.5998,
+    2.5933,
+    2.6233,
+    2.5862,
+    2.559,
+    2.5822,
+    2.5718
+   ],
+   "etapes": 305,
+   "fini": true,
+   "jetons": 39976960,
+   "secondes": 2176
+  },
+  {
+   "nom": "corrections 8 fois plus grosses",
+   "grossir": 8,
+   "lr": 1.0,
+   "textes_par_correction": 256,
+   "vitesse": 0.0003007159277701014,
+   "mesures": [
+    {
+     "jetons": 0,
+     "controle": 2.8875,
+     "controle_128": 2.8848,
+     "frais.web": 2.9064,
+     "frais.wiki": 2.7036,
+     "frais.code": 1.8707,
+     "frais.conversations": 1.8165,
+     "frais.monde": 0.3537,
+     "frais": 2.6105
+    },
+    {
+     "jetons": 10223616,
+     "controle": 2.7615,
+     "controle_128": 2.7591,
+     "frais.web": 2.777,
+     "frais.wiki": 2.5926,
+     "frais.code": 1.7601,
+     "frais.conversations": 1.7102,
+     "frais.monde": 0.3453,
+     "frais": 2.4905
+    },
+    {
+     "jetons": 20185088,
+     "controle": 2.7197,
+     "controle_128": 2.7175,
+     "frais.web": 2.7364,
+     "frais.wiki": 2.557,
+     "frais.code": 1.7287,
+     "frais.conversations": 1.6757,
+     "frais.monde": 0.3424,
+     "frais": 2.453
+    },
+    {
+     "jetons": 30146560,
+     "controle": 2.6993,
+     "controle_128": 2.6954,
+     "frais.web": 2.7169,
+     "frais.wiki": 2.5367,
+     "frais.code": 1.7129,
+     "frais.conversations": 1.6566,
+     "frais.monde": 0.3417,
+     "frais": 2.4341
+    },
+    {
+     "jetons": 39845888,
+     "controle": 2.6809,
+     "controle_128": 2.6787,
+     "frais.web": 2.7014,
+     "frais.wiki": 2.5256,
+     "frais.code": 1.6965,
+     "frais.conversations": 1.6483,
+     "frais.monde": 0.3417,
+     "frais": 2.4202
+    }
+   ],
+   "lecture": [
+    2.7886,
+    2.7387,
+    2.6911,
+    2.6828,
+    2.6663,
+    2.6595,
+    2.602,
+    2.6222,
+    2.6063,
+    2.6167,
+    2.5873,
+    2.6131,
+    2.5981,
+    2.5927,
+    2.6214,
+    2.584,
+    2.557,
+    2.5794,
+    2.5688
+   ],
+   "etapes": 152,
+   "fini": true,
+   "jetons": 39845888,
+   "secondes": 2164
+  },
+  {
+   "nom": "vitesse d'apprentissage divisée par 3",
+   "grossir": 1,
+   "lr": 0.3333333333333333,
+   "textes_par_correction": 32,
+   "vitesse": 0.00010023864259003381,
+   "mesures": [
+    {
+     "jetons": 0,
+     "controle": 2.8875,
+     "controle_128": 2.8848,
+     "frais.web": 2.9064,
+     "frais.wiki": 2.7036,
+     "frais.code": 1.8707,
+     "frais.conversations": 1.8165,
+     "frais.monde": 0.3537,
+     "frais": 2.6105
+    },
+    {
+     "jetons": 10027008,
+     "controle": 2.7528,
+     "controle_128": 2.7513,
+     "frais.web": 2.766,
+     "frais.wiki": 2.5863,
+     "frais.code": 1.7619,
+     "frais.conversations": 1.6968,
+     "frais.monde": 0.344,
+     "frais": 2.4815
+    },
+    {
+     "jetons": 20021248,
+     "controle": 2.7219,
+     "controle_128": 2.7201,
+     "frais.web": 2.7378,
+     "frais.wiki": 2.5592,
+     "frais.code": 1.7411,
+     "frais.conversations": 1.6726,
+     "frais.monde": 0.3403,
+     "frais": 2.4551
+    },
+    {
+     "jetons": 30015488,
+     "controle": 2.7072,
+     "controle_128": 2.7031,
+     "frais.web": 2.7209,
+     "frais.wiki": 2.539,
+     "frais.code": 1.7244,
+     "frais.conversations": 1.655,
+     "frais.monde": 0.3414,
+     "frais": 2.4379
+    },
+    {
+     "jetons": 39976960,
+     "controle": 2.6907,
+     "controle_128": 2.6884,
+     "frais.web": 2.709,
+     "frais.wiki": 2.5268,
+     "frais.code": 1.7148,
+     "frais.conversations": 1.6497,
+     "frais.monde": 0.3414,
+     "frais": 2.4271
+    }
+   ],
+   "lecture": [
+    2.7524,
+    2.6923,
+    2.6546,
+    2.6565,
+    2.6468,
+    2.6461,
+    2.5929,
+    2.6152,
+    2.6008,
+    2.6131,
+    2.5849,
+    2.6109,
+    2.5973,
+    2.5915,
+    2.6223,
+    2.5857,
+    2.559,
+    2.5826,
+    2.5734
+   ],
+   "etapes": 1220,
+   "fini": true,
+   "jetons": 39976960,
+   "secondes": 2194
+  }
+ ],
+ "machine": "Vast.ai",
+ "reglage": {
+  "methode": "classique",
+  "sequences": 4,
+  "libres": 28,
+  "carte": "NVIDIA A100-SXM4-40GB",
+  "correction": 32
+ },
+ "fini": true,
+ "maj": 1798641919,
+ "textes": {
+  "jetons": 39999488,
+  "fenetres": 39062,
+  "morceaux": {
+   "web": [
+    8265,
+    8348
+   ],
+   "wiki": [
+    782,
+    793
+   ],
+   "code": [
+    5280,
+    5295
+   ],
+   "conversations": [
+    798,
+    809
+   ],
+   "monde": [
+    1000249,
+    1000252
+   ]
+  },
+  "mesure": {
+   "controle": 650,
+   "controle_128": 128,
+   "frais.web": 161,
+   "frais.wiki": 38,
+   "frais.code": 26,
+   "frais.conversations": 26,
+   "frais.monde": 5
+  }
+ }
+}

@@ -416,8 +416,25 @@ Sur une carte louée, `vast.sh` fait l'essai demandé avant de lancer l'entraîn
 le réglage en cours. Le réglage retenu est relu à chaque tour (`jaris/colab.py`), puis il reste dans la sauvegarde :
 le PC le reprend tout seul. À la main : `python -m jaris.grand --grossir 8`.
 
-Où ça en est : l'essai est vérifié sur un petit modèle et un faux relais, et ses textes ont été téléchargés pour de
-vrai. Il n'a pas encore tourné sur une vraie carte, et aucun réglage n'est encore retenu.
+**L'essai du 30 décembre 2026**, sur une A100 de 40 Go, depuis la sauvegarde à 9,59 % (`models/essai_reglage.json`).
+Chaque réglage a lu les mêmes 40 millions de jetons, en 36 minutes :
+
+| Réglage | Textes par correction | Erreur sur le contrôle, avant puis après | Sur des textes frais |
+|---|---|---|---|
+| l'actuel | 32 | 2,888 puis 2,780 | 2,611 puis 2,534 |
+| corrections 4 fois plus grosses | 128 | 2,888 puis 2,688 | 2,611 puis 2,431 |
+| corrections 8 fois plus grosses | 256 | 2,888 puis 2,681 | 2,611 puis 2,420 |
+| vitesse d'apprentissage divisée par 3 | 32 | 2,888 puis 2,691 | 2,611 puis 2,427 |
+
+Deux choses s'y lisent. Même avec le réglage de départ, l'erreur baisse de 0,11 en 36 minutes, alors qu'il avait fallu
+12 heures pour en gagner 0,06 : la cause principale du piétinement était la relecture des mêmes textes (corrigée,
+voir « Chaque texte n'est lu qu'une fois »). Et les trois autres réglages font presque deux fois mieux, en arrivant
+presque au même point : les corrections étaient bien trop bruitées pour le pas qu'elles faisaient.
+
+Réglage retenu, avec l'accord de Léo : **des corrections 8 fois plus grosses** (256 textes), le meilleur de peu sur
+toutes les mesures et le plus proche des recettes connues. Il est rangé en ligne (`reglage.json`). Ce que l'essai ne
+dit pas : 36 minutes montrent le gain immédiat, pas la vitesse sur plusieurs jours. C'est la courbe du contrôle qui le
+dira.
 
 ## Sur une carte louée (Vast.ai)
 
