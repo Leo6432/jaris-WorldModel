@@ -541,3 +541,38 @@ def test_the_same_question_goes_to_a_comparison_model(desk, tmp_path, monkeypatc
     desk.close()                                                                                   # en quittant : plus rien ne reste chargé
     assert not voice.alive() and not desk.voice.alive()
 
+
+def test_the_board_sent_with_the_online_save_is_fetched_once_per_save(desk):
+    """La courbe de l'erreur de l'autre machine : son suivi voyage avec la sauvegarde en ligne, on le relit quand la sauvegarde a changé."""
+    desk.grand, desk.relay, asked = True, "moi/modele", []
+
+    class Online:
+        tokens = 1000
+
+        def state(self):
+            return dict(jetons=self.tokens, avancement=.1, machine="Vast.ai", envoi=1)
+
+        def note(self, name):
+            asked.append(name)
+            return dict(sauve=self.tokens, jetons=self.tokens + 7, avancement=.1, prevu_jetons=10_000, historique=[[1, 5.], [2, 4.5]],
+                        controles=[dict(minutes=1, jetons=400, erreur=5.2), dict(minutes=121, jetons=1000, erreur=4.8)])
+
+    far = Online()
+    desk.hear(relay=far)
+    assert asked == ["commun.suivi.json"] and desk.far["board"]["sauve"] == 1000
+    desk.hear(relay=far)
+    assert len(asked) == 1                                                        # la même sauvegarde : pas de nouveau téléchargement
+    far.tokens = 2000
+    desk.hear(relay=far)
+    assert len(asked) == 2 and desk.far["board"]["sauve"] == 2000                  # une nouvelle sauvegarde : son suivi est relu
+    seen = desk.curve()
+    assert seen["historique"] == [[1, 5.], [2, 4.5]] and len(seen["controles"]) == 2 and seen["courbe"] == dict(avancement=.1, jetons=2000)
+    assert seen["par_heure"] == pytest.approx(60 * 600 / 10_000 / 120)             # ce qu'elle lit du plan en une heure, d'après ses contrôles
+    desk.hear(relay=type("R", (), dict(state=lambda self: dict(jetons=3000)))())   # un relais sans petits fichiers : on garde ce qu'on savait
+    assert desk.far["board"]["sauve"] == 2000
+    assert desk.seen_exams() == []                                                      # ce faux suivi n'a pas d'examens
+    desk.far["board"]["examens"] = [dict(minutes=5, jetons=900, note=41.5, niveaux={}), "abîmé", dict(note=3)]
+    assert desk.seen_exams() == [dict(minutes=5, jetons=900, note=41.5, niveaux={})]    # ses notes à l'examen du jour, pour un PC qui n'a pas ce suivi
+    desk.far["board"] = dict(historique="abîmé")
+    assert desk.curve() == dict(historique=[], controles=[]) and desk.seen_exams() == []
+

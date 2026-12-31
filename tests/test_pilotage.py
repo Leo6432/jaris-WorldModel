@@ -411,3 +411,45 @@ def test_at_the_bottom_you_can_talk_to_jaris_and_to_a_comparison_model(tmp_path,
     seen, desk = look(tmp_path, monkeypatch, "arrêté", alive=False)                                 # sans sauvegarde sur ce PC : la case du haut attend
     assert seen["talkers"] == ["Jaris", "LFM2-700M"] and not seen["askable"]
 
+
+def test_every_curve_can_be_zoomed_on_the_last_hours(tmp_path, monkeypatch):
+    """Léo : « et dans l'UI pouvoir zoomer 1 h, 2 h, etc. dans tous les tableaux »."""
+    seen, _ = look(tmp_path, monkeypatch, "en cours", act="zoom:1,2,24,0")
+    assert seen["zooms"] == ["1 h", "2 h", "6 h", "24 h", "Tout"] and not seen["errors"]
+    one, two, day, whole = (seen["zoomed"][k] for k in ("1", "2", "24", "0"))
+    # le suivi d'essai : une mesure d'erreur toutes les 10 minutes jusqu'à 600, un contrôle à 100, 300 et 500, un examen par heure
+    assert (one["errplot"]["line"], one["errplot"]["dots"], one["examplot"]["line"]) == (7, 0, 2)      # de 540 à 600 minutes
+    assert (two["errplot"]["line"], two["errplot"]["dots"], two["examplot"]["line"]) == (13, 1, 3)    # de 480 à 600 minutes : le contrôle de 500 revient
+    assert (day["errplot"]["line"], day["errplot"]["dots"], day["examplot"]["line"]) == (60, 3, 10)   # plus que tout l'entraînement : tout
+    assert (whole["errplot"]["line"], whole["errplot"]["dots"], whole["examplot"]["line"]) == (60, 3, 10)
+    assert one["pressed"] == ["1 h"] and "soixante dernières minutes" in one["note"] and two["note"] == "Les 2 dernières heures d’entraînement."
+    assert whole["pressed"] == ["Tout"] and whole["note"] == "" and one["rows"] == 8 and whole["rows"] == 11      # le tableau des valeurs suit la courbe
+    assert one["tempplot"]["line"] == whole["tempplot"]["line"] > 2                                # la température : la page n'en garde qu'une heure
+    short, _ = look(tmp_path, monkeypatch, "en cours", exams=1, act="zoom:1")                      # un seul examen : rien à tracer, zoom ou pas
+    assert short["zoomed"]["1"]["examplot"]["empty"] == "La courbe apparaît après deux examens."
+
+
+def test_from_the_pc_the_error_curve_of_the_other_machine_is_shown(tmp_path, monkeypatch):
+    """Léo, pendant que la carte louée entraînait : « tu l'as, toi, ces données ? » La courbe vient du suivi envoyé avec la sauvegarde en ligne."""
+    news = dict(modele="Jaris", etat="en cours", machine="Vast.ai", maj=time.time() - 120, jetons=1_690_000_000, prevu_jetons=19_800_000_000, avancement=.0854,
+                parametres=990_510_976, vitesse=19_000, erreur=2.6, reste=15_000,
+                examens=[dict(avancement=m / 10_000, note=round(40 + m / 100, 1), niveaux=[60, 17, 0, 76]) for m in range(800, 860, 5)])
+    far = dict(avancement=.0808, jetons=1_600_000_000, sauve=1_600_000_000, prevu_jetons=19_800_000_000,
+               historique=[[m, round(3 - m / 3000, 3)] for m in range(10, 1501, 10)],
+               controles=[dict(minutes=m, jetons=round(1_600_000_000 * m / 1500), erreur=round(3.2 - m / 3000, 3), mesure=2) for m in range(100, 1501, 100)])
+
+    def online(desk, now):
+        desk.far["board"] = far
+
+    seen, desk = look(tmp_path, monkeypatch, "arrêté", alive=False, relay="moi/modele", news=news, official=online, act="zoom:2,0")
+    assert seen["errors"] == [] and seen["pill"] == "Une autre machine entraîne" and "errempty" not in seen
+    assert seen["charts"]["errplot"]["line"] == 150 and seen["charts"]["errplot"]["dots"] == 15      # la courbe et ses contrôles, comme sur la machine qui entraîne
+    two = seen["zoomed"]["2"]
+    assert (two["errplot"]["line"], two["errplot"]["dots"]) == (13, 2)                               # les deux dernières heures : de 1 380 à 1 500 minutes
+    # la note est placée par avancement : deux heures à 19 000 jetons par seconde font 0,69 % du plan, soit de 7,86 % à 8,55 %
+    assert two["examplot"]["line"] == 12 and seen["zoomed"]["0"]["examplot"]["line"] == 12
+    run = desk.run()
+    assert run["etat"] == "ailleurs" and run["courbe"] == dict(avancement=.0808, jetons=1_600_000_000) and run["par_heure"] == pytest.approx(60 * 1_600_000_000 / 1500 / 19_800_000_000)
+    desk.far["board"] = None                                                                         # sans suivi en ligne : comme avant
+    assert desk.run()["historique"] == [] and desk.run()["controles"] == [] and "par_heure" not in desk.run()
+

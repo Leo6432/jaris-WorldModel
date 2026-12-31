@@ -137,6 +137,8 @@ dl div.wide{grid-column:1/-1}
 .said{font-size:17px;line-height:1.45;overflow-wrap:anywhere;max-height:9em;overflow:auto}
 .asked{color:var(--dim);font-size:13.5px}
 .ask{display:flex;gap:8px}
+.zoomrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.zoomrow .pick{margin:0}
 .duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:18px;margin:6px 0 10px}
 .duo h3{font-size:13px;font-weight:600;color:var(--dim);margin:0 0 4px}
 .duo .said{min-height:1.45em;white-space:pre-wrap}
@@ -184,12 +186,15 @@ pre{margin:0;font:12.5px/1.5 ui-monospace,Consolas,Menlo,monospace;white-space:p
 
   <section class="grid tiles" id="tiles" aria-label="La machine en ce moment"></section>
 
+  <div class="zoomrow"><p class="pick" id="zoomlabel">Zoom des courbes</p><div class="chips" id="zoom"></div><p class="sub" id="zoomnote"></p></div>
+
   <section class="grid two">
     <div class="card">
       <h2>Son erreur</h2>
       <p class="sub">À chaque mot, il parie sur le mot suivant. L'erreur mesure à quel point il se trompe : elle part de haut et descend quand il apprend.</p>
       <div class="legend" id="errlegend" hidden><span><i class="key"></i>pendant l'entraînement</span><span><i class="key dot"></i>sur des textes jamais lus</span></div>
       <div class="plot" id="errplot"></div>
+      <p class="sub" id="errfar" hidden></p>
       <details id="errtable" hidden><summary>Voir les valeurs</summary><div></div></details>
       <h3>Son erreur dans les prochaines heures (prévision)</h3>
       <div class="plot" id="errsoon"></div>
@@ -227,7 +232,7 @@ pre{margin:0;font:12.5px/1.5 ui-monospace,Consolas,Menlo,monospace;white-space:p
       <p class="sub">0 veut dire « il répond au hasard », 100 « tout est juste » : ces deux-là sont exacts. Le reste est estimé d'après les résultats publiés d'autres modèles sur les mêmes questions : aucun n'a passé cet examen tel quel.</p>
     </div>
     <div class="card">
-      <h2>Température de la carte, dernière heure</h2>
+      <h2 id="temptitle">Température de la carte, dernière heure</h2>
       <div class="plot" id="tempplot"></div>
       <details id="temptable" hidden><summary>Voir les valeurs</summary><div></div></details>
     </div>
@@ -308,6 +313,11 @@ const TESTS = { french_bench_grammar: 'Grammaire', french_bench_vocab: 'Vocabula
   mbpp: 'Code (MBPP)', french_bench_arc_challenge: 'Sciences (ARC)', global_mmlu_fr: 'Culture générale (MMLU)', cruxeval_output: 'Deviner un résultat, hors note', mgsm_direct_fr: 'Maths, hors note' };
 let pending = null;                                         // la demande qu'on vient de faire (démarrer, arrêter), tant qu'elle n'a pas pris effet
 let S = null, at = 0, lost = false, sending = false, hours = 12, power = 1, asking = false, answer = null;
+let zoom = 0;                                             // heures montrées sur les courbes (0 : tout)
+const ZOOMS = [1, 2, 6, 24, 0];
+/** Les points des dernières `zoom` heures : `unit` dit combien d'unités de l'axe font une heure (60 pour des minutes, 3600 pour des secondes). */
+const recent = (pts, unit) => { if (!zoom || !unit || !pts.length) return pts; const from = Math.max(...pts.map(p => p[0])) - zoom * unit; return pts.filter(p => p[0] >= from); };
+const TIGHT = 'Pas assez de mesures sur cette durée : choisis un zoom plus large.';
 const talked = { texte: '', answers: {}, busy: {} };        // « Parler aux IA » : la dernière question, et ce que chacun a répondu
 const HOURS = [0, 2, 6, 12, 24];                              // 0 : séance libre, elle dure jusqu'à ce qu'on l'arrête
 try { hours = Number(localStorage.jarisHours ?? 12); power = Number(localStorage.jarisPower) || 1; } catch {}
@@ -678,15 +688,22 @@ function draw() {
   tile('ram', 'Mémoire du PC', M.ram ? num(M.ram.prise, 1) : '—', M.ram ? `sur ${num(M.ram.total, 0)} Go` : '', M.ram ? `${num(100 * M.ram.prise / M.ram.total)} % prise` : '', { meter: M.ram ? 100 * M.ram.prise / M.ram.total : null, status: M.ram && M.ram.prise / M.ram.total > .93 ? 'warn' : '' });
   tile('cpu', 'Processeur', ok(M.processeur) ? num(M.processeur) : '—', '%', 'utilisation', { meter: M.processeur, trend: col(5) });
 
+  // le zoom : les dernières heures d'entraînement, sur toutes les courbes
+  chips('zoom', 'zoomlabel', ZOOMS, zoom, v => v ? `${v} h` : 'Tout', v => { zoom = v; });
+  $('zoomnote').textContent = zoom ? `Les ${zoom === 1 ? 'soixante dernières minutes' : `${zoom} dernières heures`} d’entraînement.` : '';
+
   // l'erreur
   // le contrôle a changé de textes en cours de route (« mesure ») : on ne montre que les points mesurés comme le dernier, les seuls qui se comparent
   const hist = R.historique || [], seen = (R.controles || []).filter(c => ok(c.erreur)), kind = seen.length ? seen.at(-1).mesure || 1 : 1,
     ctl = seen.filter(c => (c.mesure || 1) === kind), xmin = m => m >= 2880 ? `${num(m / 1440, 1)} j` : m >= 120 ? `${num(m / 60, 1)} h` : `${num(m)} min`;
-  $('errlegend').hidden = hist.length < 2 || !ctl.length;
-  chart('errplot', { sig: `${hist.length}|${hist.at(-1)}|${ctl.length}`, label: 'Courbe de l’erreur pendant l’entraînement', empty: far ? 'La courbe de l’erreur se voit sur la machine qui entraîne.' : ahead ? 'La courbe de l’erreur reviendra quand cette machine aura repris l’entraînement.' : 'La courbe apparaît après quelques minutes d’entraînement.',
-    line: { name: 'pendant l’entraînement', pts: hist }, dots: ctl.length ? { name: 'sur des textes jamais lus', pts: ctl.map(c => [c.minutes, c.erreur]) } : null,
+  const all = hist.concat(ctl.map(c => [c.minutes, c.erreur])), from = zoom && all.length ? Math.max(...all.map(p => p[0])) - zoom * 60 : -Infinity;
+  const zhist = hist.filter(p => p[0] >= from), zctl = ctl.filter(c => c.minutes >= from);
+  $('errlegend').hidden = zhist.length < 2 || !zctl.length;
+  show('errfar', !!R.courbe && hist.length >= 2, R.courbe && ok(R.courbe.avancement) ? `Courbe jusqu’à la dernière sauvegarde en ligne, à ${num(100 * R.courbe.avancement, 2)} %. La suite arrive avec la prochaine sauvegarde.` : '');
+  chart('errplot', { sig: `${hist.length}|${hist.at(-1)}|${ctl.length}|${zoom}`, label: 'Courbe de l’erreur pendant l’entraînement', empty: hist.length >= 2 ? TIGHT : far ? 'La courbe de l’erreur se voit sur la machine qui entraîne.' : ahead ? 'La courbe de l’erreur reviendra quand cette machine aura repris l’entraînement.' : 'La courbe apparaît après quelques minutes d’entraînement.',
+    line: { name: 'pendant l’entraînement', pts: zhist }, dots: zctl.length ? { name: 'sur des textes jamais lus', pts: zctl.map(c => [c.minutes, c.erreur]) } : null,
     xfmt: xmin, xtip: m => `Après ${span(m)} d’entraînement`, yfmt: y => num(y, 2, 2) });
-  table('errtable', ['Temps d’entraînement', 'Erreur'], sample(hist, 10).map(p => [span(p[0]), num(p[1], 3, 3)]));
+  table('errtable', ['Temps d’entraînement', 'Erreur'], sample(zhist, 10).map(p => [span(p[0]), num(p[1], 3, 3)]));
   const level = ctl.length ? ctl.at(-1).erreur : ok(R.erreur) ? R.erreur : null;      // sur des textes jamais lus si on l'a, sinon pendant l'entraînement
   $('guide').innerHTML = '<tr><th>Erreur</th><th>Ce qu’il sait faire</th></tr>' + GUIDE.map(([lo, hi, range, what]) => `<tr${level !== null && level >= lo && level < hi ? ' class="here"' : ''}><td>${esc(range)}</td><td>${esc(what)}</td></tr>`).join('');
 
@@ -717,8 +734,11 @@ function draw() {
   if (F.pret) $('future').innerHTML = '<tr><th>Fait à</th><th>Quand, à ce rythme</th><th>Note estimée sur 100</th></tr>' + F.etapes.map(e => `<tr><td>${esc(num(100 * e.avancement))} %</td><td>${esc(rhythm && ok(R.jetons) ? `vers le ${shortday(Date.now() + Math.max(0, e.jetons - R.jetons) / rhythm * 1000)}` : '—')}</td><td><b>environ ${esc(num(e.note))}</b> (entre ${esc(num(e.bas))} et ${esc(num(e.haut))})</td></tr>`).join('');
   $('futurenote').textContent = F.pret ? `Recalculé à chaque examen, sur ses ${num(F.examens)} derniers, entre deux scénarios : il garde son rythme du moment, ou il ralentit comme tous les modèles. C’est une estimation, pas une promesse.`
     : `Pas encore d’estimation : ${F.raison || 'il faut au moins 6 examens'}.`;
-  chart('examplot', { sig: `${exams.length}|${E ? E.note : ''}`, label: 'Courbe de la note à l’examen', empty: 'La courbe apparaît après deux examens.',
-    line: { name: 'note sur 100', pts: exams.map(e => [away ? 100 * e.jetons / R.prevu_jetons : e.minutes, e.note]) },     // l'autre machine ne dit pas ses minutes : on place par avancement
+  // l'autre machine ne dit pas ses minutes : on place par avancement, et une heure vaut ce qu'elle lit en une heure
+  const hourly = away ? 100 * (ok(R.vitesse) && R.vitesse > 0 && R.prevu_jetons ? R.vitesse * 3600 / R.prevu_jetons : R.par_heure || 0) : 60;
+  const notes = exams.map(e => [away ? 100 * e.jetons / R.prevu_jetons : e.minutes, e.note]), znotes = recent(notes, hourly);
+  chart('examplot', { sig: `${exams.length}|${E ? E.note : ''}|${zoom}|${znotes.length}`, label: 'Courbe de la note à l’examen', empty: notes.length >= 2 ? TIGHT : 'La courbe apparaît après deux examens.',
+    line: { name: 'note sur 100', pts: znotes },
     xfmt: away ? v => `${num(v, 2)} %` : xmin, xtip: away ? v => `À ${num(v, 2)} % de l’entraînement` : m => `Après ${span(m)} d’entraînement`, yfmt: y => num(y, 1) });
   table('examtable', [away ? 'Entraînement fait' : 'Temps d’entraînement', 'Note', ...LEVELS], exams.slice(-12).map(e => [away ? `${num(100 * e.jetons / R.prevu_jetons, 2)} %` : span(e.minutes), num(e.note, 1), ...LEVELS.map(k => num(Number((e.niveaux || {})[k]) || 0, 1))]));
 
@@ -728,8 +748,8 @@ function draw() {
   }
 
   // la température
-  const temps = (S.mesures || []).filter(r => ok(r[1])).map(r => [r[0], r[1]]);
-  chart('tempplot', { sig: `${temps.length}|${temps.at(-1)}|${limit}`, label: 'Température de la carte graphique sur la dernière heure', empty: cards.length ? 'La courbe apparaît dans quelques secondes.' : 'Température illisible sur ce PC (pilote NVIDIA introuvable).',
+  const temps = recent((S.mesures || []).filter(r => ok(r[1])).map(r => [r[0], r[1]]), 3600);      // la page ne garde qu'une heure de relevés
+  chart('tempplot', { sig: `${temps.length}|${temps.at(-1)}|${limit}|${zoom}`, label: 'Température de la carte graphique sur la dernière heure', empty: cards.length ? 'La courbe apparaît dans quelques secondes.' : 'Température illisible sur ce PC (pilote NVIDIA introuvable).',
     line: { name: 'température', pts: temps }, ref: limit ? { y: limit, label: `Pause à ${num(limit)} °C` } : null, xfmt: t => hour(t * 1000), yfmt: y => `${num(y)} °C` });
   table('temptable', ['Heure', 'Température'], sample(temps, 10).map(p => [hour(p[0] * 1000), `${num(p[1])} °C`]));
 

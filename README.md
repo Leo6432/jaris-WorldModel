@@ -211,6 +211,12 @@ python -m jaris.grand --heures 12
   l'application Jaris, et le tableau de bord du PC : quand rien ne s'entraîne sur ce PC, sa case « Il répond » fait
   répondre la dernière sauvegarde, chargée à la première question et relâchée dès que la carte doit servir à un
   entraînement ou à un examen.
+- **Ses courbes se zooment.** En haut des courbes du tableau de bord, « 1 h, 2 h, 6 h, 24 h, Tout » ne montre que les
+  dernières heures d'entraînement : l'erreur, la note à l'examen du jour, la température (dont la page ne garde
+  qu'une heure).
+- **La courbe d'une machine louée se voit depuis le PC.** Le suivi de l'entraînement voyage avec la sauvegarde gardée
+  en ligne : le tableau de bord du PC le relit à chaque nouvelle sauvegarde et trace la courbe de l'erreur jusqu'à
+  ce point, avec ses contrôles sur des textes jamais lus.
 - **On peut le comparer en direct à un autre modèle.** En bas du tableau de bord, la case « Parler aux IA » pose la
   même question à Jaris et à LFM2-700M, côte à côte (`python -m jaris.parle --reference LFM2-700M`, téléchargé de
   Hugging Face la première fois, environ 1,5 Go). C'est seulement pour comparer : Jaris n'apprend rien de lui.

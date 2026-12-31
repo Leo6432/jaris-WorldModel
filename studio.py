@@ -133,7 +133,7 @@ class Studio:
         self.colab = colab                                    # un dossier sûr (Google Drive) où recopier la sauvegarde
         self.relay = relay                                    # ou le dépôt en ligne du relais (jaris/relais.py)
         self.away = away or bool(colab)                       # sur une carte prêtée : tours de 2 heures, page vue à travers le relais de Colab
-        self.far = dict(news=None, baton={})                  # ce qu'on sait de l'autre machine et de la sauvegarde en ligne
+        self.far = dict(news=None, baton={}, board=None)      # ce qu'on sait de l'autre machine, de la sauvegarde en ligne et de son suivi
         self.watch, self.asking = Watch(pace=self.pace), threading.Lock()
         self.voice = Voice()                                  # le modèle sauvegardé, pour répondre quand rien ne s'entraîne ici
         self.others = {name: (Voice(), threading.Lock()) for name in TALKERS}      # les modèles de comparaison à qui poser la même question
@@ -196,7 +196,7 @@ class Studio:
             online = self.far["baton"] if self.relay and not crashed else {}
             if online.get("jetons"):                          # machine neuve : la sauvegarde qui attend en ligne (vu chez Léo : la page disait « 0 »
                 return dict(etat="copie" if alive else "arrêté", jetons=online["jetons"], prevu_jetons=online.get("prevu_jetons"),      # pendant le téléchargement)
-                            avancement=online.get("avancement"), minutes=0, historique=[], controles=[], examens=[], version="commun", reprenable=False)
+                            avancement=online.get("avancement"), minutes=0, examens=self.seen_exams(), version="commun", reprenable=False, **self.curve())
             return dict(etat="erreur" if crashed else "aucun", demarre=alive, journal=tail(self.home() / "journal.log", 14) if crashed else "")
         run["version"] = boards[-1].name.split(".")[0]
         run["reprenable"] = (self.home() / f"{run['version']}.suite.pt").exists()
@@ -228,11 +228,36 @@ class Studio:
         if abs(int(news.get("jetons") or 0) - tokens) <= tokens // 100:       # l'annonce publique décrit cette sauvegarde : sa note, son erreur
             seen = self.elsewhere(news)
         else:
-            seen = dict(prevu_jetons=online.get("prevu_jetons") or run.get("prevu_jetons"), parametres=run.get("parametres"), examens=[], historique=[],
-                        controles=[], version="commun")
+            seen = dict(prevu_jetons=online.get("prevu_jetons") or run.get("prevu_jetons"), parametres=run.get("parametres"), examens=self.seen_exams(),
+                        version="commun", **self.curve())
         seen.update(etat="arrêté", jetons=tokens, avancement=online.get("avancement"), minutes=0, vitesse=None, reste=None, reprenable=True,
                     en_ligne=dict(machine=online.get("machine"), ici=here, prevu_jetons=run.get("prevu_jetons")))
         return seen
+
+    def curve(self):
+        """La courbe de l'erreur de l'autre machine, telle qu'elle était à sa dernière sauvegarde en ligne (rien si on ne l'a pas).
+
+        Vu chez Léo : pendant que la carte louée entraînait, son PC disait « la courbe de l'erreur se voit sur la machine qui entraîne ».
+        Renvoie aussi `par_heure`, la part du plan lue par heure d'entraînement : la page s'en sert pour zoomer sur les dernières heures.
+        """
+        board = self.far["board"]
+        if not isinstance(board, dict) or not isinstance(board.get("historique"), list):
+            return dict(historique=[], controles=[])
+        history, checks = board["historique"], [c for c in board.get("controles") or [] if isinstance(c, dict)]
+        seen = dict(historique=history[::max(1, len(history) // 600)], controles=checks,
+                    courbe=dict(avancement=board.get("avancement"), jetons=board.get("sauve") or board.get("jetons")))
+        timed = [c for c in checks if c.get("minutes") and c.get("jetons")]
+        planned = max(1, int(board.get("prevu_jetons") or 1))
+        if len(timed) >= 2 and timed[-1]["minutes"] > timed[0]["minutes"]:
+            far = next((c for c in reversed(timed) if timed[-1]["minutes"] - c["minutes"] >= 60), timed[0])     # sur sa dernière heure au moins
+            seen["par_heure"] = 60 * (timed[-1]["jetons"] - far["jetons"]) / planned / (timed[-1]["minutes"] - far["minutes"])
+        return seen
+
+    def seen_exams(self):
+        """Les notes à l'examen du jour notées dans le suivi gardé en ligne (rien si on ne l'a pas) : pour une machine qui n'a pas ce suivi chez elle."""
+        board = self.far["board"]
+        found = board.get("examens") if isinstance(board, dict) else None
+        return [e for e in found if isinstance(e, dict) and "note" in e and "jetons" in e][-600:] if isinstance(found, list) else []
 
     def elsewhere(self, news):
         """Ce que l'autre machine dit d'elle dans l'annonce publique, mis sous la forme d'un suivi, pour le montrer tel quel."""
@@ -241,7 +266,7 @@ class Studio:
                  for e in news.get("examens") or [] if isinstance(e, dict) and "note" in e and len(e.get("niveaux") or []) == len(LEVELS)]
         return dict(etat="ailleurs", machine=news.get("machine"), jetons=news.get("jetons"), prevu_jetons=planned, avancement=news.get("avancement"),
                     parametres=news.get("parametres"), vitesse=news.get("vitesse"), erreur=news.get("erreur"), reste=news.get("reste"), maj=news.get("maj"),
-                    examens=exams, historique=[], controles=[], version="commun", reprenable=False)
+                    examens=exams, version="commun", reprenable=False, **self.curve())
 
     def hear(self, relay=None):
         """Un coup d'oreille : l'annonce publique (qui entraîne ?) et le témoin de la sauvegarde en ligne. Ne lève jamais."""
@@ -250,6 +275,12 @@ class Studio:
             self.far["news"] = relais.news() or self.far["news"]
             self.far["baton"] = relay.state() or self.far["baton"]
         except Exception:                                     # pas d'Internet : on garde ce qu'on savait
+            pass
+        try:                                                  # le suivi envoyé avec la dernière sauvegarde : la courbe de l'erreur de l'autre machine
+            seen = self.far["board"] or {}
+            if int(self.far["baton"].get("jetons") or 0) != int(seen.get("sauve") or seen.get("jetons") or -1):
+                self.far["board"] = relay.note("commun.suivi.json") or self.far["board"]
+        except Exception:
             pass
         try:                                                  # les examens officiels passés sur une autre machine : toutes les 5 minutes, jamais pendant un examen ici
             if not self.alive("examen") and time.time() - self.gathered >= 300:

@@ -46,6 +46,16 @@ const [url, question, pick = '24', act = ''] = process.argv.slice(2);
       await page.waitForFunction(q => document.querySelector('#said').textContent === q.toUpperCase(), question, { timeout: 15000 });
       out.answer = clean(await text('#asked')) + ' -> ' + clean(await text('#said'));
     }
+    // le zoom des courbes (act = « zoom:2 » pour les deux dernières heures)
+    out.zooms = await page.locator('#zoom button').allTextContents();
+    if (act.startsWith('zoom:')) {
+      const seen = async () => { const got = {}; for (const id of ['errplot', 'examplot', 'tempplot']) got[id] = await page.locator(`#${id}`).evaluate(e => ({ line: (e.querySelector('.ln')?.getAttribute('d') || '').split('L').length, dots: e.querySelectorAll('.d2').length, empty: (e.querySelector('.empty')?.textContent || '') })); return got; };
+      out.zoomed = {};
+      for (const hours of act.slice(5).split(',')) {
+        await page.click(`#zoom button[data-v="${hours}"]`); await page.waitForTimeout(1300);
+        out.zoomed[hours] = { ...(await seen()), note: clean(await text('#zoomnote')), pressed: await page.locator('#zoom button[aria-pressed="true"]').allTextContents(), rows: await page.locator('#errtable tr').count() };
+      }
+    }
     // parler aux IA : la même question pour Jaris et pour le modèle de comparaison (act = « parler:la question »)
     out.talkers = await page.locator('#talkers h3').allTextContents();
     if (act.startsWith('parler:')) {
@@ -71,7 +81,7 @@ const [url, question, pick = '24', act = ''] = process.argv.slice(2);
     const official = async () => ({ shown: await page.locator('#official').isVisible(), intro: clean(await page.locator('#offintro').textContent()), rapide: await exam('rapide'), complet: await exam('complet'),
       mainOff: await page.locator('#main').isDisabled() });
     out.official = await official();
-    if (act && !act.startsWith('parler:')) {                    // « go », « refs » ou « stop », pour l'examen rapide ; « go-complet »… pour le complet
+    if (act && !act.startsWith('parler:') && !act.startsWith('zoom:')) {                    // « go », « refs » ou « stop », pour l'examen rapide ; « go-complet »… pour le complet
       const [what, mode = 'rapide'] = act.split('-');
       await page.click(`#off${what}-${mode}`); await page.waitForTimeout(700);
       out.officialAfter = await official();
