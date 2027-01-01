@@ -489,7 +489,8 @@ ces hébergeurs font payer l'envoi vers Internet. Le script trouve PyTorch dans 
 **Sur un Mac ?** L'entraînement est écrit pour les cartes NVIDIA. Pour savoir ce que donnerait un Mac à puce Apple sans rien
 changer, un essai rapide fabrique le grand modèle avec des poids tirés au hasard, lui fait faire quelques calculs et dit ses
 jetons par seconde : `python3 -m jaris.mac` (il ne demande que PyTorch, ne télécharge rien et n'écrit rien). C'est un ordre de
-grandeur, un peu optimiste. Pas encore essayé sur un vrai Mac.
+grandeur, un peu optimiste. Mesuré sur un MacBook Pro à puce M5 Pro : 1 277 jetons par seconde avec un texte à la fois
+(deux textes ne tiennent pas en mémoire), soit la moitié du PC à RTX 3070 et quinze fois moins qu'une A100.
 
 **Sur Kaggle**, une carte graphique prêtée gratuitement (une trentaine d'heures par semaine, par séances de 12 heures au
 plus). Dans un notebook, avec « Accelerator » réglé sur une carte graphique, « Internet » allumé et le jeton Hugging Face
