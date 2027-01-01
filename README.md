@@ -481,6 +481,18 @@ proprement après 100 heures, sa sauvegarde envoyée en ligne. `JARIS_TOUR=6` es
 ces hébergeurs font payer l'envoi vers Internet. Le script trouve PyTorch dans les images « Deep Learning » d'Amazon
 (`/opt/pytorch`) et de Google (`/opt/conda`). Pas encore essayé sur une vraie machine d'Amazon ou de Google.
 
+**Sur Kaggle**, une carte graphique prêtée gratuitement (une trentaine d'heures par semaine, par séances de 12 heures au
+plus). Dans un notebook, avec « Accelerator » réglé sur une carte graphique, « Internet » allumé et le jeton Hugging Face
+rangé dans « Add-ons », « Secrets » sous le nom `HF_TOKEN`, une seule cellule :
+
+```python
+import urllib.request
+exec(urllib.request.urlopen("https://raw.githubusercontent.com/Leo6432/jaris-WorldModel/claude/quirky-noether-c8h8af/kaggle.py").read())
+```
+
+Puis « Save Version », « Save & Run All » : la séance tourne toute seule, navigateur fermé, et s'arrête proprement avant
+la limite des 12 heures, sa sauvegarde envoyée en ligne (`kaggle.py`). Pas encore essayé sur une vraie séance Kaggle.
+
 Où ça en est : le script a entraîné le grand modèle sur une vraie machine louée (une A100 de 40 Go, de 5,5 % à 10 %),
 à 18 900 jetons par seconde. Sur une offre aux enchères, la machine est mise en pause dès qu'une offre plus haute
 arrive : elle reprend toute seule quand son offre redevient la plus haute.
