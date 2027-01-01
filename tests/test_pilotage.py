@@ -455,3 +455,15 @@ def test_from_the_pc_the_error_curve_of_the_other_machine_is_shown(tmp_path, mon
     desk.far["board"] = None                                                                         # sans suivi en ligne : comme avant
     assert desk.run()["historique"] == [] and desk.run()["controles"] == [] and "par_heure" not in desk.run()
 
+
+def test_the_big_number_keeps_two_decimals_past_ten_percent(tmp_path, monkeypatch):
+    """Léo, sur son PC après 54 minutes : « toujours pareil, normal ? ». À 15 %, un dixième de pour cent lui demande deux heures et demie."""
+    def read(tokens):
+        def further(desk, now):
+            board = json.loads((tmp_path / "commun.suivi.json").read_text(encoding="utf-8"))
+            board.update(jetons=tokens, avancement=tokens / 19_800_000_000)
+            (tmp_path / "commun.suivi.json").write_text(json.dumps(board), encoding="utf-8")
+        return look(tmp_path, monkeypatch, "en cours", official=further)[0]
+    seen = read(2_978_000_000)
+    assert seen["errors"] == [] and seen["percent"] == "15,04 %" and seen["title"].startswith("15,04 %") and not seen["overflow"] and not seen["narrow"]
+    assert read(3_960_000_000)["percent"] == "20,00 %"                            # toujours deux décimales : le chiffre ne change pas de largeur en route

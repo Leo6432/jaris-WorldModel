@@ -606,10 +606,11 @@ function draw() {
   const pill = run === 'erreur' ? ['crit', 'Erreur'] : stopping ? ['warn', 'Arrêt demandé…'] : launching ? ['', 'Démarrage…'] : far ? ['good', `${other} entraîne`] : starting ? ['', 'Démarrage…'] : run === 'sauvegarde' ? ['good', 'Sauvegarde…'] : run === 'refroidit' ? ['warn', 'Pause : la carte refroidit']
     : run === 'recul' ? ['warn', 'Retour à la dernière sauvegarde'] : run === 'copie' ? ['good', 'Copie de la sauvegarde…'] : run === 'en cours' ? ['good', 'En cours'] : run === 'fini' ? ['good', 'Terminé'] : run === 'arrêté' ? ['', 'En pause'] : ['', 'Pas encore commencé'];
   $('pill').dataset.s = pill[0]; $('pilltext').textContent = pill[1];
-  document.title = `${num(100 * done, done < .1 ? 2 : 1)} % · Jaris`;
+  document.title = `${num(100 * done, 2, 2)} % · Jaris`;
 
   // l'avancement
-  $('percent').innerHTML = `${num(100 * done, done < .01 ? 3 : done < .1 ? 2 : 1, done < .01 ? 3 : done < .1 ? 2 : 1)}<small> %</small>`;
+  // Deux décimales, même au-delà de 10 % : sur le PC, un dixième de pour cent demande deux heures et demie, et le chiffre semblait figé.
+  $('percent').innerHTML = `${num(100 * done, done < .01 ? 3 : 2, done < .01 ? 3 : 2)}<small> %</small>`;
   $('planbar').firstChild.style.width = `${100 * done}%`; $('planbar').setAttribute('aria-valuenow', (100 * done).toFixed(2));
   $('plan1').innerHTML = R.prevu_jetons ? `<b>${esc(big(R.jetons || 0))}</b> de jetons lus sur ${esc(big(R.prevu_jetons))}` : 'L’entraînement n’a pas encore commencé.';
   $('plan2').innerHTML = ahead ? `Sa dernière sauvegarde est gardée en ligne, faite sur <b>${esc(made)}</b>. Cette machine n’a encore qu’une copie plus ancienne${ok(ahead.ici) && ahead.prevu_jetons ? ` (${esc(num(100 * ahead.ici / ahead.prevu_jetons, 3))} %)` : ''}.`
