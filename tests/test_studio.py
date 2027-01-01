@@ -357,7 +357,7 @@ def test_the_official_exam_is_launched_followed_and_compared(desk, monkeypatch, 
     seen = desk.official()
     assert not seen["en_cours"] and seen["suivi"] is None and seen["lance"] is None and seen["erreur"] == ""
     assert seen["resultats"] == dict(rapide=dict(jaris=None, references=[], courbe=[]), complet=dict(jaris=None, references=[], courbe=[]))
-    assert seen["total"] == 65 and seen["questions"] == 100 and seen["modeles"] == ["LFM2-700M", "Qwen3.5-0.8B"]
+    assert seen["total"] == 65 and seen["questions"] == 100 and seen["modeles"] == ["LFM2-700M", "Qwen3.5-0.8B", "Mistral-7B"]
     assert seen["minutes"] == dict(rapide=120, complet=720)                         # sans carte graphique : un ordre de grandeur
     desk._pc["carte"] = "NVIDIA GeForce RTX 3070"
     assert desk.official()["minutes"] == dict(rapide=10, complet=60) and "officiel" in desk.state()

@@ -28,7 +28,10 @@ BONUS = ["cruxeval_output", "mgsm_direct_fr"]
 SLOW = ("cruxeval_output",)                       # … le premier demande 10 réponses par question : il ne passe qu'à l'examen complet
 CAP = 256                                         # jetons au plus par réponse écrite : la limite de Jaris, donnée aussi aux autres modèles
 # D'autres modèles, pour comparer : ils passent le même examen, dans les mêmes conditions. Jaris ne s'en sert jamais.
-REFERENCES = {"LFM2-700M": "LiquidAI/LFM2-700M", "Qwen3.5-0.8B": "Qwen/Qwen3.5-0.8B"}
+# Mistral-7B est le premier modèle de Mistral AI (septembre 2023), dans sa version qui répond à des messages : sept fois plus gros que
+# Jaris, il ne joue pas dans sa catégorie. Il donne un repère plus haut, pas un rival à battre.
+REFERENCES = {"LFM2-700M": "LiquidAI/LFM2-700M", "Qwen3.5-0.8B": "Qwen/Qwen3.5-0.8B", "Mistral-7B": "mistralai/Mistral-7B-Instruct-v0.1"}
+HEAVY = {"Mistral-7B": 13.5}                      # gigaoctets de poids en demi-précision : trop pour une carte de 8 Go
 OTHERS = MODELS / "references"                    # leurs résultats restent dans le projet : on ne les mesure qu'une fois
 # Pour estimer le temps restant : le nombre de questions de chaque test, et ce que coûte une question par rapport
 # aux autres (mesuré sur le grand modèle, sur un processeur). Seules les proportions comptent.

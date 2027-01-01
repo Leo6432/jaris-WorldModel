@@ -580,6 +580,11 @@ avec ce fichier, ça se voit. Pour lire les premières questions ratées d'un te
 python -m jaris.official --grand --reponses french_bench_trivia
 ```
 
+**Un repère plus haut : Mistral-7B**, le premier modèle de Mistral AI (`mistralai/Mistral-7B-Instruct-v0.1`, septembre 2023). Il
+est sept fois plus gros que Jaris : ce n'est pas un rival à battre, c'est une marche au-dessus. Il pèse 13,5 Go ; sur une carte
+trop petite pour lui, il est chargé allégé en 4 bits (`pip install bitsandbytes`), ce qui le fait répondre un peu moins bien que
+l'original, et son résultat le dit. Pas encore mesuré, et le chargement allégé n'a pas encore tourné sur une vraie carte.
+
 **Deux autres modèles pour comparer** : LFM2-700M et Qwen3.5-0.8B passent le même examen, dans les
 mêmes conditions que Jaris (la question posée comme un message, 256 jetons au plus par réponse). Jaris ne s'en sert
 jamais. Chacun se mesure une seule fois à l'examen rapide et une seule fois à l'examen complet, puis son résultat

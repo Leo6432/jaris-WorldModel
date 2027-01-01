@@ -300,7 +300,7 @@ def test_one_model_that_fails_to_load_does_not_stop_the_others(monkeypatch, caps
     monkeypatch.setattr(official, "sit", sit)
     with pytest.raises(SystemExit, match="Pas mesuré : LFM2-700M"):
         official.main(["--rapide", "--reference", "toutes"])
-    assert seen == ["LFM2-700M", "Qwen3.5-0.8B"] and "impossible de le mesurer (OSError" in capsys.readouterr().out      # le second est mesuré quand même
+    assert seen == ["LFM2-700M", "Qwen3.5-0.8B", "Mistral-7B"] and "impossible de le mesurer (OSError" in capsys.readouterr().out      # les suivants sont mesurés quand même
     with pytest.raises(OSError):                                                 # un seul modèle demandé : son erreur se voit en entier
         official.main(["--rapide", "--reference", "LFM2-700M"])
     official.main(["--rapide"])                                                  # et Jaris, comme avant
@@ -520,4 +520,16 @@ def test_the_answers_of_a_quick_exam_are_kept_with_what_was_expected(tmp_path):
         assert not official.share("moi/modele", tmp_path / "absent.json") and not official.share("moi/modele", None) and len(sent) == 1
     finally:
         jaris.relais.Relay = real
+
+
+def test_a_model_too_big_for_the_card_is_loaded_lighter_and_says_so():
+    """Mistral-7B pèse 13,5 Go : sur la carte de 8 Go de Léo, il ne tient qu'allégé en 4 bits. Les petits modèles ne changent pas."""
+    there, absent = lambda name: object(), lambda name: None
+    assert official.lighter("LFM2-700M", 8, there) == {} and official.lighter("Qwen3.5-0.8B", 8, absent) == {}
+    assert official.lighter("Mistral-7B", 40, absent) == {} and official.lighter("Mistral-7B", 24, absent) == {}      # une grosse carte : tel quel
+    assert official.lighter("Mistral-7B", 8, there) == dict(load_in_4bit=True, bnb_4bit_compute_dtype="float16")
+    assert official.lighter("Mistral-7B", 16, there) == dict(load_in_4bit=True, bnb_4bit_compute_dtype="float16")      # 16 Go : les poids tiennent, pas le travail
+    with pytest.raises(RuntimeError, match="pip install bitsandbytes"):
+        official.lighter("Mistral-7B", 8, absent)
+    assert official.REFERENCES["Mistral-7B"] == "mistralai/Mistral-7B-Instruct-v0.1" and set(official.HEAVY) <= set(official.REFERENCES)
 

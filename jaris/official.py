@@ -47,7 +47,7 @@ import torch
 from lm_eval.api.model import LM
 
 from . import tokenizer as tok
-from .bareme import BONUS, CAP, COST, EXAM, GUESS, OTHERS, QUICK, REFERENCES, SIZE, gather, merged, past, planned
+from .bareme import BONUS, CAP, COST, EXAM, GUESS, HEAVY, OTHERS, QUICK, REFERENCES, SIZE, gather, merged, past, planned
 from .deporte import half
 from .model import load
 from .versions import GRAND, latest
@@ -662,6 +662,20 @@ class Eta:
             pass
 
 
+def lighter(name, room, have=None):
+    """Comment charger un modèle de comparaison trop gros pour la carte : allégé en 4 bits (rien à changer s'il tient tel quel).
+
+    `room` est la mémoire de la carte, en gigaoctets. Un modèle a besoin de ses poids et d'un quart en plus pour travailler. Allégé,
+    il répond un peu moins bien que l'original : le résultat le dit, pour qu'on ne compare pas sans le savoir.
+    """
+    if name not in HEAVY or room is None or room >= HEAVY[name] * 1.25:
+        return {}
+    import importlib.util
+    if not (have or importlib.util.find_spec)("bitsandbytes"):
+        raise RuntimeError(f"{name} pèse {HEAVY[name]:g} Go et la carte n'en a que {room:.0f} : pour le charger allégé, tape d'abord : pip install bitsandbytes")
+    return dict(load_in_4bit=True, bnb_4bit_compute_dtype="float16")
+
+
 def other(name, place):
     """Un autre modèle, pour comparer : il passe l'examen dans les conditions de Jaris.
 
@@ -687,8 +701,10 @@ def other(name, place):
             return self.pieces(lambda some: HFLM.loglikelihood(self, some, disable_tqdm=True), requests, 256)
 
     card = place != "cpu"
-    lm = Other(pretrained=REFERENCES[name], device=place, dtype="auto" if card else "float32", batch_size=16 if card else 4, enable_thinking=False)
-    lm.where = lambda: f"sur la carte graphique ({torch.cuda.get_device_name(0)})" if card else "sur le processeur"
+    light = lighter(name, torch.cuda.mem_get_info()[1] / 2 ** 30) if card else {}
+    lm = Other(pretrained=REFERENCES[name], device=place, dtype="auto" if card else "float32", batch_size=16 if card and not light else 4,
+               enable_thinking=False, **light)
+    lm.where = lambda: (f"sur la carte graphique ({torch.cuda.get_device_name(0)})" if card else "sur le processeur") + (", allégé en 4 bits" if light else "")
     lm.close = lambda: None
     return lm
 

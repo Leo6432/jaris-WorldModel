@@ -253,6 +253,8 @@ def test_on_a_lent_card_the_page_counts_the_whole_session_not_the_two_hour_round
 
 def test_the_official_exam_compares_jaris_with_the_other_models(tmp_path, monkeypatch):
     """Le bloc « Examen officiel » : une case pour le rapide, une pour le complet ; dans chacune, Jaris quand on veut et les autres modèles une seule fois."""
+    monkeypatch.setattr(studio, "REFERENCES", {"LFM2-700M": "LiquidAI/LFM2-700M", "Qwen3.5-0.8B": "Qwen/Qwen3.5-0.8B"})      # la page, avec deux modèles de comparaison
+
     def results(desk, now):
         exam_file(tmp_path / "commun.rapide.json", 26, jetons=1_690_000_000, taille="milliard")
         exam_file(tmp_path / "references" / "LFM2-700M.rapide.json", 39, nom="LFM2-700M", parametres=742_489_344)
