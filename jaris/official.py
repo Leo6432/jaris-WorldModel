@@ -461,20 +461,29 @@ def flips(before, after):
 
 
 def told(log, say=print):
-    """Dit ce qui a basculé entre les deux derniers examens rapides gardés avec leurs questions. Renvoie le détail (rien s'il en manque un)."""
+    """Dit ce qui a basculé entre les examens rapides gardés avec leurs questions : depuis le précédent, et depuis le tout premier.
+
+    Renvoie le détail depuis le précédent (rien s'il manque un examen).
+    """
     kept = [e for e in past(log) if e.get("mode") == "rapide" and e.get("questions")]
     if len(kept) < 2:
         say("Il faut deux examens rapides passés avec cette version du programme pour voir ce qui a basculé : "
             f"il y en a {len(kept)} pour l'instant.")
         return None
-    before, after = kept[-2], kept[-1]
-    changed = flips(before, after)
-    say(f"Entre l'examen à {before.get('jetons')} jetons lus ({before.get('points')} points) et celui à {after.get('jetons')} ({after.get('points')} points) :")
-    for test, c in changed.items():
-        say(f"  {test:34s} {len(c['gagnees']):3d} gagnées   {len(c['perdues']):3d} perdues   {int(c['reussies']):3d} réussies sur {c['questions']}")
-    won, lost = sum(len(c["gagnees"]) for c in changed.values()), sum(len(c["perdues"]) for c in changed.values())
-    say(f"  En tout : {won} questions gagnées, {lost} perdues, sur {sum(c['questions'] for c in changed.values())} notées en tout ou rien.")
-    return changed
+
+    def shown(before, after):
+        changed = flips(before, after)
+        say(f"Entre l'examen à {before.get('jetons')} jetons lus ({before.get('points')} points) et celui à {after.get('jetons')} ({after.get('points')} points) :")
+        for test, c in changed.items():
+            say(f"  {test:34s} {len(c['gagnees']):3d} gagnées   {len(c['perdues']):3d} perdues   {int(c['reussies']):3d} réussies sur {c['questions']}")
+        won, lost = sum(len(c["gagnees"]) for c in changed.values()), sum(len(c["perdues"]) for c in changed.values())
+        say(f"  En tout : {won} questions gagnées, {lost} perdues, sur {sum(c['questions'] for c in changed.values())} notées en tout ou rien.")
+        return changed
+    last = shown(kept[-2], kept[-1])
+    if len(kept) > 2:                                    # … et le chemin parcouru depuis le premier examen gardé
+        say("")
+        shown(kept[0], kept[-1])
+    return last
 
 
 def record(name, r):

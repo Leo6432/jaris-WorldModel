@@ -465,4 +465,10 @@ def test_two_quick_exams_tell_which_questions_flipped(tmp_path):
     assert "Entre l'examen à 100 jetons lus (10.0 points) et celui à 150 (10.4 points)" in said[-3] and "3 gagnées     1 perdues     5 réussies sur 10" in said[-2]
     assert said[-1] == "  En tout : 3 questions gagnées, 1 perdues, sur 10 notées en tout ou rien."
     assert official.flips(dict(questions={"x": {"0": 1.0}}), dict(questions={"y": {"0": 1.0}})) == {}      # pas les mêmes tests : rien à comparer
+    official.remember(log, exam(200, 11.0, {0, 1, 5, 6, 7, 8}), "rapide")         # un troisième examen : depuis le précédent, puis depuis le tout premier
+    del said[:]
+    assert official.told(log, said.append) == {"belebele": dict(questions=10, gagnees=["8"], perdues=[], reussies=6.0)}
+    assert said[0].startswith("Entre l'examen à 150 jetons lus") and said[2] == "  En tout : 1 questions gagnées, 0 perdues, sur 10 notées en tout ou rien."
+    assert said[3] == "" and said[4].startswith("Entre l'examen à 100 jetons lus (10.0 points) et celui à 200 (11.0 points)")
+    assert said[6] == "  En tout : 4 questions gagnées, 1 perdues, sur 10 notées en tout ou rien."
 

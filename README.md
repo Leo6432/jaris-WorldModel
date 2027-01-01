@@ -551,7 +551,7 @@ L'entraînement doit être arrêté : la carte ne peut pas faire les deux.
 **Ce qui a basculé d'un examen rapide à l'autre.** L'examen rapide pose toujours les mêmes questions, et garde la note de
 chacune. Deux examens qui ont presque la même note peuvent ne pas réussir les mêmes questions : cinq de plus sur cent,
 c'est peut-être cinq gagnées, ou vingt gagnées et quinze perdues. Cette commande le dit, test par test, entre les deux
-derniers examens rapides :
+derniers examens rapides, puis depuis le tout premier examen gardé :
 
 ```bash
 python -m jaris.official --grand --bascules
