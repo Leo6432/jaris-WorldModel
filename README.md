@@ -486,6 +486,11 @@ proprement après 100 heures, sa sauvegarde envoyée en ligne. `JARIS_TOUR=6` es
 ces hébergeurs font payer l'envoi vers Internet. Le script trouve PyTorch dans les images « Deep Learning » d'Amazon
 (`/opt/pytorch`) et de Google (`/opt/conda`). Pas encore essayé sur une vraie machine d'Amazon ou de Google.
 
+**Sur un Mac ?** L'entraînement est écrit pour les cartes NVIDIA. Pour savoir ce que donnerait un Mac à puce Apple sans rien
+changer, un essai rapide fabrique le grand modèle avec des poids tirés au hasard, lui fait faire quelques calculs et dit ses
+jetons par seconde : `python3 -m jaris.mac` (il ne demande que PyTorch, ne télécharge rien et n'écrit rien). C'est un ordre de
+grandeur, un peu optimiste. Pas encore essayé sur un vrai Mac.
+
 **Sur Kaggle**, une carte graphique prêtée gratuitement (une trentaine d'heures par semaine, par séances de 12 heures au
 plus). Dans un notebook, avec « Accelerator » réglé sur une carte graphique, « Internet » allumé et le jeton Hugging Face
 rangé dans « Add-ons », « Secrets » sous le nom `HF_TOKEN`, une seule cellule :
