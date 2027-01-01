@@ -522,14 +522,37 @@ def test_the_answers_of_a_quick_exam_are_kept_with_what_was_expected(tmp_path):
         jaris.relais.Relay = real
 
 
-def test_a_model_too_big_for_the_card_is_loaded_lighter_and_says_so():
+def test_a_model_too_big_for_the_card_is_loaded_lighter_and_says_so(monkeypatch):
     """Mistral-7B pèse 13,5 Go : sur la carte de 8 Go de Léo, il ne tient qu'allégé en 4 bits. Les petits modèles ne changent pas."""
     there, absent = lambda name: object(), lambda name: None
-    assert official.lighter("LFM2-700M", 8, there) == {} and official.lighter("Qwen3.5-0.8B", 8, absent) == {}
-    assert official.lighter("Mistral-7B", 40, absent) == {} and official.lighter("Mistral-7B", 24, absent) == {}      # une grosse carte : tel quel
-    assert official.lighter("Mistral-7B", 8, there) == dict(load_in_4bit=True, bnb_4bit_compute_dtype="float16")
-    assert official.lighter("Mistral-7B", 16, there) == dict(load_in_4bit=True, bnb_4bit_compute_dtype="float16")      # 16 Go : les poids tiennent, pas le travail
+    assert not official.lighter("LFM2-700M", 8, there) and not official.lighter("Qwen3.5-0.8B", 8, absent)
+    assert not official.lighter("Mistral-7B", 40, absent) and not official.lighter("Mistral-7B", 24, absent)      # une grosse carte : tel quel
+    assert official.lighter("Mistral-7B", 8, there) is True
+    assert official.lighter("Mistral-7B", 16, there) is True                      # 16 Go : les poids tiennent, pas le travail
     with pytest.raises(RuntimeError, match="pip install bitsandbytes"):
         official.lighter("Mistral-7B", 8, absent)
     assert official.REFERENCES["Mistral-7B"] == "mistralai/Mistral-7B-Instruct-v0.1" and set(official.HEAVY) <= set(official.REFERENCES)
 
+    # Vu chez Léo : « MistralForCausalLM.__init__() got an unexpected keyword argument 'load_in_4bit' ». L'allègement se demande
+    # par une configuration à part, jamais par l'ancienne option.
+    asked = official.four_bits(dict(pretrained="x", load_in_4bit=True, bnb_4bit_compute_dtype="float16", device_map=None))
+    assert set(asked) == {"pretrained", "device_map", "quantization_config"} and asked["quantization_config"].load_in_4bit is True
+    import lm_eval.models.huggingface as hub
+    seen = {}
+
+    class Fake:
+        def __init__(self, **kwargs):
+            seen["init"] = kwargs
+            self._create_model(pretrained=kwargs["pretrained"], quantization_config=None)
+
+        def _create_model(self, *args, **kwargs):
+            seen["create"] = kwargs
+    monkeypatch.setattr(hub, "HFLM", Fake)
+    monkeypatch.setattr(official.torch.cuda, "mem_get_info", lambda: (0, 8 * 2 ** 30))
+    monkeypatch.setattr(official.torch.cuda, "get_device_name", lambda index: "RTX 3070")
+    monkeypatch.setattr(official, "lighter", lambda name, room, have=None: name == "Mistral-7B" and room < 17)
+    heavy = official.other("Mistral-7B", "cuda")
+    assert seen["init"]["batch_size"] == 4 and not any(k.startswith(("load_in_", "bnb_")) for k in seen["init"])      # des paquets plus petits, et pas l'ancienne option
+    assert seen["create"]["quantization_config"].load_in_4bit is True and heavy.where() == "sur la carte graphique (RTX 3070), allégé en 4 bits"
+    small = official.other("LFM2-700M", "cuda")
+    assert seen["init"]["batch_size"] == 16 and seen["create"]["quantization_config"] is None and small.where() == "sur la carte graphique (RTX 3070)"

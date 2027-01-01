@@ -663,17 +663,28 @@ class Eta:
 
 
 def lighter(name, room, have=None):
-    """Comment charger un modèle de comparaison trop gros pour la carte : allégé en 4 bits (rien à changer s'il tient tel quel).
+    """Faut-il charger ce modèle de comparaison allégé en 4 bits ? Oui quand il est trop gros pour la carte.
 
     `room` est la mémoire de la carte, en gigaoctets. Un modèle a besoin de ses poids et d'un quart en plus pour travailler. Allégé,
     il répond un peu moins bien que l'original : le résultat le dit, pour qu'on ne compare pas sans le savoir.
     """
     if name not in HEAVY or room is None or room >= HEAVY[name] * 1.25:
-        return {}
+        return False
     import importlib.util
     if not (have or importlib.util.find_spec)("bitsandbytes"):
         raise RuntimeError(f"{name} pèse {HEAVY[name]:g} Go et la carte n'en a que {room:.0f} : pour le charger allégé, tape d'abord : pip install bitsandbytes")
-    return dict(load_in_4bit=True, bnb_4bit_compute_dtype="float16")
+    return True
+
+
+def four_bits(kwargs):
+    """Les options de chargement d'un modèle, avec la demande de l'alléger en 4 bits.
+
+    Vu chez Léo : les versions récentes de transformers refusent l'ancienne option « load_in_4bit » (« got an unexpected keyword
+    argument »). Elles veulent une configuration à part, que toutes les versions comprennent.
+    """
+    from transformers import BitsAndBytesConfig
+    return {**{k: v for k, v in kwargs.items() if not k.startswith(("load_in_", "bnb_"))},
+            "quantization_config": BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_compute_dtype=torch.float16)}
 
 
 def other(name, place):
@@ -684,7 +695,13 @@ def other(name, place):
     """
     from lm_eval.models.huggingface import HFLM
 
+    card = place != "cpu"
+    light = lighter(name, torch.cuda.mem_get_info()[1] / 2 ** 30) if card else False
+
     class Other(HFLM):
+        def _create_model(self, *args, **kwargs):
+            return HFLM._create_model(self, *args, **(four_bits(kwargs) if light else kwargs))
+
         def pieces(self, run, requests, size):
             out = []
             for i in range(0, len(requests), size):       # par morceaux, pour dire où on en est
@@ -700,10 +717,8 @@ def other(name, place):
         def loglikelihood(self, requests, disable_tqdm=False):
             return self.pieces(lambda some: HFLM.loglikelihood(self, some, disable_tqdm=True), requests, 256)
 
-    card = place != "cpu"
-    light = lighter(name, torch.cuda.mem_get_info()[1] / 2 ** 30) if card else {}
     lm = Other(pretrained=REFERENCES[name], device=place, dtype="auto" if card else "float32", batch_size=16 if card and not light else 4,
-               enable_thinking=False, **light)
+               enable_thinking=False)
     lm.where = lambda: (f"sur la carte graphique ({torch.cuda.get_device_name(0)})" if card else "sur le processeur") + (", allégé en 4 bits" if light else "")
     lm.close = lambda: None
     return lm
