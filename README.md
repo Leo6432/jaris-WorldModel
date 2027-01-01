@@ -12,6 +12,10 @@ Son monde, c'est un mini-Python. Jaris :
 Ensuite le vrai Python lance le programme, et la page montre si Jaris avait bien imaginé, et à
 quelle ligne il s'est trompé.
 
+**Soutenir le projet.** Le grand modèle, d'un milliard de paramètres, s'entraîne sur des cartes graphiques louées : finir
+son entraînement coûte environ 80 $ de location. Pour y contribuer : [ko-fi.com/jaris1b](https://ko-fi.com/jaris1b).
+Tout va à la location des cartes, et les résultats sont publiés au fil de l'entraînement.
+
 Tout tourne sur ton ordinateur, sans internet.
 
 ## L'essayer
