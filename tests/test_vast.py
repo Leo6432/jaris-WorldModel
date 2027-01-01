@@ -124,3 +124,60 @@ def test_a_failed_trial_never_keeps_the_training_from_starting(rented):
     assert "L'essai de réglage s'est arrêté sur un problème (code 1) : l'entraînement reprend sans lui." in log
     assert [c.split()[0] for c in calls()] == ["pip", "reglage", "colab"]
 
+
+def test_a_machine_paid_by_the_hour_turns_itself_off_when_it_has_nothing_to_do(rented, tmp_path):
+    """Chez Amazon ou Google, personne ne met la machine en pause : avec JARIS_ETEINDRE, elle s'éteint seule plutôt que de vider les crédits."""
+    run, calls, wait, work = rented
+    off, seen = tmp_path / "eteindre", tmp_path / "eteinte"
+    off.write_text(f'#!/bin/bash\necho "extinction" >> "{seen}"\n', encoding="utf-8")
+    off.chmod(0o755)
+    shut = lambda: seen.read_text(encoding="utf-8").count("extinction") if seen.exists() else 0
+
+    def reached(count, limit=20):                                                 # la boucle d'entraînement tourne en arrière-plan : on lui laisse le temps
+        until = time.time() + limit
+        while shut() < count and time.time() < until:
+            time.sleep(.1)
+        return shut() == count
+    paid = dict(JARIS_ETEINDRE="1", JARIS_EXTINCTION=str(off))
+    assert run(HF_TOKEN=None, **paid).returncode == 2 and shut() == 1                     # rien ne peut démarrer : elle s'éteint tout de suite
+    assert run(STUB_NO_CARD="1", **paid).returncode == 3 and shut() == 2
+    assert run(STUB_NO_TORCH="1", **paid).returncode == 3 and shut() == 3
+    assert run("0", **paid).returncode == 0 and reached(4)                                  # l'entraînement s'est arrêté proprement
+    log = (work / "journal.log").read_text(encoding="utf-8")
+    assert log.index("arrêté proprement") < log.rindex("J'éteins la machine")
+    assert run("0 3 3 3 3 3 3 0", **paid).returncode == 0 and reached(5)                    # une autre machine entraîne toujours, six essais plus tard
+    assert "ne sert à rien pour l'instant" in (work / "journal.log").read_text(encoding="utf-8")
+    assert len([c for c in calls() if c.startswith("colab")]) == 1 + 6
+    assert run("0 0 0 0 0 0 0 1 1 1 1 1 0", **paid).returncode == 0 and reached(6)          # cinq pannes de suite
+    assert "a échoué 5 fois de suite" in (work / "journal.log").read_text(encoding="utf-8")
+
+
+def test_without_the_setting_the_machine_is_never_turned_off(rented, tmp_path):
+    """Sur Vast.ai, c'est la mise en pause qui arrête les frais, et une machine éteinte perdrait sa place : rien ne change pour elle."""
+    run, calls, wait, work = rented
+    off, seen = tmp_path / "eteindre", tmp_path / "eteinte"
+    off.write_text(f'#!/bin/bash\necho "extinction" >> "{seen}"\n', encoding="utf-8")
+    off.chmod(0o755)
+    assert run(HF_TOKEN=None, JARIS_EXTINCTION=str(off)).returncode == 2
+    assert run("3 0", JARIS_EXTINCTION=str(off)).returncode == 0 and wait("arrêté proprement")
+    assert not seen.exists() and "J'éteins" not in (work / "journal.log").read_text(encoding="utf-8")
+    assert [c for c in calls() if c.startswith("colab")][0].split(" | ")[0].endswith("--tour 2")       # et aucune durée n'est imposée
+
+
+def test_a_session_can_be_limited_in_hours(rented):
+    """JARIS_HEURES : l'entraînement s'arrête proprement au bout de la durée, sa sauvegarde en ligne, pour ne pas dépasser un crédit."""
+    run, calls, wait, work = rented
+    assert run("1 0", JARIS_HEURES="100").returncode == 0 and wait("arrêté proprement")
+    first, second = [c.split(" | ")[0] for c in calls() if c.startswith("colab")]
+    assert first.endswith("--tour 2 --heures 99.98") or first.endswith("--tour 2 --heures 100.00")
+    assert second.split("--heures ")[1] <= first.split("--heures ")[1]             # après une panne, la durée continue de s'écouler : elle n'est pas rallongée
+    assert run("0", JARIS_HEURES="0").returncode == 0 and wait("La durée demandée (0 h) est écoulée")
+    assert len([c for c in calls() if c.startswith("colab")]) == 2                 # durée déjà écoulée : aucun entraînement de plus
+
+
+def test_it_knows_where_pytorch_lives_on_the_usual_rented_images():
+    """Vast.ai range PyTorch dans /venv/main, les images « Deep Learning » d'Amazon dans /opt/pytorch, celles de Google dans /opt/conda."""
+    script = (ROOT / "vast.sh").read_text(encoding="utf-8")
+    where = script.split("${JARIS_PYTHONS:-")[1].split("}; do")[0].replace("\\\n", " ").split()
+    assert where[0] == "/venv/main/bin/python" and {"/opt/pytorch/bin/python", "/opt/conda/bin/python", "/opt/conda/envs/pytorch/bin/python", "python3"} <= set(where)
+

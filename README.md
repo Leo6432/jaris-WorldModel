@@ -465,6 +465,22 @@ une carte de 32 Go ou plus pour la façon d'entraîner la plus rapide, et 60 Go 
 (`python studio.py --grand --relais`) montre l'avancement de la machine louée. Quand l'entraînement s'arrête, la machine
 continue de coûter tant qu'elle n'est pas mise en pause sur Vast.ai.
 
+**Sur une machine payée à l'heure que personne ne met en pause** (Amazon, Google…), le même script se lance depuis le
+texte de démarrage de la machine, avec deux protections :
+
+```bash
+#!/bin/bash
+export HOME=/root HF_TOKEN="le jeton Hugging Face" JARIS_MACHINE="Amazon" JARIS_TRAVAIL=/opt/jaris
+export JARIS_ETEINDRE=1 JARIS_HEURES=100 JARIS_TOUR=6
+curl -fsSL https://raw.githubusercontent.com/Leo6432/jaris-WorldModel/claude/quirky-noether-c8h8af/vast.sh | bash
+```
+
+`JARIS_ETEINDRE=1` éteint la machine dès qu'elle n'a plus rien à faire : rien n'a pu démarrer, l'entraînement s'est
+arrêté, ou une autre machine entraîne toujours au bout d'une demi-heure. `JARIS_HEURES=100` arrête l'entraînement
+proprement après 100 heures, sa sauvegarde envoyée en ligne. `JARIS_TOUR=6` espace les sauvegardes en ligne, parce que
+ces hébergeurs font payer l'envoi vers Internet. Le script trouve PyTorch dans les images « Deep Learning » d'Amazon
+(`/opt/pytorch`) et de Google (`/opt/conda`). Pas encore essayé sur une vraie machine d'Amazon ou de Google.
+
 Où ça en est : le script a entraîné le grand modèle sur une vraie machine louée (une A100 de 40 Go, de 5,5 % à 10 %),
 à 18 900 jetons par seconde. Sur une offre aux enchères, la machine est mise en pause dès qu'une offre plus haute
 arrive : elle reprend toute seule quand son offre redevient la plus haute.
