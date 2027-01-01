@@ -472,3 +472,52 @@ def test_two_quick_exams_tell_which_questions_flipped(tmp_path):
     assert said[3] == "" and said[4].startswith("Entre l'examen à 100 jetons lus (10.0 points) et celui à 200 (11.0 points)")
     assert said[6] == "  En tout : 4 questions gagnées, 1 perdues, sur 10 notées en tout ou rien."
 
+
+def test_the_answers_of_a_quick_exam_are_kept_with_what_was_expected(tmp_path):
+    """Léo : « peut-être il a eu bon mais compté faux ». On garde la question, la réponse de Jaris et la réponse attendue."""
+    choice = dict(samples={"arc": [dict(doc_id=4, acc=0.0, filter="none", target=2, resps=[[(-3.5, False)], [(-1.2, True)], [(-2.0, False)]],
+                                        arguments=[("Quel gaz respire-t-on ?\nRéponse :", " azote"), ("Quel gaz respire-t-on ?\nRéponse :", " hélium"),
+                                                   ("Quel gaz respire-t-on ?\nRéponse :", " oxygène")])]})
+    assert official.replies(choice, "acc,none") == {"4": dict(question="Quel gaz respire-t-on ?\nRéponse :", reponse=" hélium", attendu=" oxygène", note=0.0)}
+    written = dict(samples={"trivia": [
+        dict(doc_id=0, exact=0.0, filter="none", target="Paris", resps=[["La capitale est Paris."]], filtered_resps=["La capitale est Paris."],
+             arguments={"gen_args_0": {"arg_0": "x" * 500 + "Quelle est la capitale de la France ?", "arg_1": {"until": ["\n"]}}}),
+        dict(doc_id=1, exact=1.0, filter="autre", target="Rome", resps=[["Rome"]], filtered_resps=["Rome"], arguments=[("?", {})]),
+        dict(doc_id=2, exact=1.0, filter="none", target="Rome"),                   # une question d'une forme inattendue : laissée de côté, sans erreur
+        dict(doc_id=3, exact=1.0, filter="none", target="Lyon", resps=[["Lyon"]], filtered_resps=["Lyon"], arguments=[("Où est la place Bellecour ?", {})])]})
+    kept = official.replies(written, "exact,none")
+    assert list(kept) == ["0", "3"] and kept["3"] == dict(question="Où est la place Bellecour ?", reponse="Lyon", attendu="Lyon", note=1.0) and kept["0"]["reponse"] == "La capitale est Paris." and kept["0"]["attendu"] == "Paris" and kept["0"]["note"] == 0.0
+    assert kept["0"]["question"].endswith("Quelle est la capitale de la France ?") and len(kept["0"]["question"]) == 400      # la fin de la question : c'est là qu'elle est posée
+    out, model = tmp_path / "commun.rapide.json", dict(jetons=150)
+    official.noted(out, model, "trivia", kept)
+    path = official.noted(out, model, "arc", official.replies(choice, "acc,none"))
+    assert path == tmp_path / "commun.rapide.reponses.json" and set(json.loads(path.read_text(encoding="utf-8"))["tests"]) == {"trivia", "arc"}
+    said = []
+    missed = official.misses(tmp_path / "commun.pt", "trivia", said.append)
+    assert list(missed) == ["0"] and said[0] == "trivia : 1 réussies sur 2. Les 1 premières ratées :" and len(said) == 2      # la question réussie n'est pas montrée
+    assert "Jaris : La capitale est Paris." in said[1] and "Attendu : Paris" in said[1] and "capitale de la France ?" in said[1]
+    assert official.misses(tmp_path / "commun.pt", "inconnu", said.append) is None and said[-1] == "Donne le nom d'un de ces tests : arc, trivia"
+    filed = official.filed(out, dict(modele=model))                               # l'examen est fini : ses réponses sont rangées sous son nombre de jetons
+    assert filed == tmp_path / "commun.rapide.reponses.150.json" and json.loads(filed.read_text(encoding="utf-8"))["modele"] == model
+    official.noted(out, dict(jetons=200), "arc", {})                              # un modèle qui a appris depuis : on repart d'un fichier neuf…
+    assert set(json.loads(path.read_text(encoding="utf-8"))["tests"]) == {"arc"} and filed.exists()      # … et l'ancien examen reste rangé
+    assert official.filed(tmp_path / "autre.rapide.json", dict(modele=model)) is None and official.misses(tmp_path / "vide.pt", "arc", said.append) is None
+    sent = []
+
+    class Online:
+        def __init__(self, depot, say=print):
+            pass
+
+        def missing(self):
+            return None
+
+        def post(self, name, data):
+            sent.append((name, data["modele"]))
+    import jaris.relais
+    real, jaris.relais.Relay = jaris.relais.Relay, Online
+    try:
+        assert official.share("moi/modele", filed) and sent == [("reponses/commun.rapide.reponses.150.json", model)]      # … et gardées en ligne, à part
+        assert not official.share("moi/modele", tmp_path / "absent.json") and not official.share("moi/modele", None) and len(sent) == 1
+    finally:
+        jaris.relais.Relay = real
+

@@ -557,7 +557,16 @@ derniers examens rapides, puis depuis le tout premier examen gardé :
 python -m jaris.official --grand --bascules
 ```
 
-Les tests de code, notés en bloc, n'y figurent pas. Les examens passés avant cet ajout n'ont gardé que leur total.
+Les examens passés avant cet ajout n'ont gardé que leur total.
+
+**Ce que Jaris a vraiment répondu.** L'examen rapide garde aussi, pour chaque question, la fin de la question, la réponse
+de Jaris et la réponse attendue (`commun.rapide.reponses.json`, à côté du modèle, puis une copie par examen rangée sous
+le nombre de jetons lus). Une réponse peut être bonne et comptée fausse, parce que le test attend une forme précise :
+avec ce fichier, ça se voit. Pour lire les premières questions ratées d'un test :
+
+```bash
+python -m jaris.official --grand --reponses french_bench_trivia
+```
 
 **Deux autres modèles pour comparer** : LFM2-700M et Qwen3.5-0.8B passent le même examen, dans les
 mêmes conditions que Jaris (la question posée comme un message, 256 jetons au plus par réponse). Jaris ne s'en sert

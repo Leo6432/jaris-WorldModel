@@ -443,6 +443,88 @@ def marks(r, main):
     return seen
 
 
+def replies(r, main):
+    """Ce que le modèle a répondu à chaque question d'un test, avec la question et la réponse attendue.
+
+    Léo : « peut-être il a eu bon mais compté faux ». Avec seulement « juste » ou « faux », on ne peut pas le savoir : ici on garde,
+    pour chaque question, la fin de la question, la réponse du modèle (le choix retenu pour un test à choix), la réponse attendue
+    et la note. Une question d'une forme inattendue est laissée de côté : l'examen ne s'arrête jamais pour ça.
+    """
+    metric, _, kind = (main or "").partition(",")
+    said = {}
+    for part, group in r["samples"].items():
+        for n, s in enumerate(group):
+            if s.get("filter", kind) != kind:
+                continue
+            try:
+                asked = [list(x.values()) if isinstance(x, dict) else list(x) for x in (s["arguments"].values() if isinstance(s["arguments"], dict) else s["arguments"])]
+                target = s.get("target")
+                if len(asked) > 1 and all(isinstance(x[1], str) for x in asked):          # un test à choix : le choix le plus probable pour le modèle
+                    scores = [float(x[0][0]) for x in s["resps"]]
+                    answer = asked[scores.index(max(scores))][1]
+                    wanted = asked[int(target)][1] if isinstance(target, int) and 0 <= target < len(asked) else target
+                else:                                                                    # une réponse écrite
+                    given = (s.get("filtered_resps") or s["resps"])[0]
+                    answer, wanted = given[0] if isinstance(given, (list, tuple)) else given, target
+                value = s.get(metric)
+                number = s.get("doc_id", n)
+                said[str(number) if len(r["samples"]) == 1 else f"{part}:{number}"] = dict(
+                    question=str(asked[0][0])[-400:], reponse=str(answer)[:600], attendu=str(wanted)[:300],
+                    note=round(float(value), 3) if isinstance(value, (bool, int, float)) else None)
+            except (KeyError, IndexError, TypeError, ValueError):
+                continue
+    return said
+
+
+def beside(out, kind="reponses"):
+    """Le fichier des réponses d'un examen, rangé à côté de son résultat (commun.rapide.json → commun.rapide.reponses.json)."""
+    return out.with_name(out.name[:-len(".json")] + f".{kind}.json")
+
+
+def noted(out, model, test, said):
+    """Ajoute les réponses d'un test au fichier des réponses de l'examen en cours (repris tel quel si c'est le même modèle)."""
+    path = beside(out)
+    try:
+        kept = json.loads(path.read_text(encoding="utf-8"))
+        kept = kept if kept.get("modele") == model else None
+    except (OSError, ValueError, AttributeError):
+        kept = None
+    kept = kept or dict(modele=model, tests={})
+    kept["tests"][test] = said
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(kept, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    return path
+
+
+def filed(out, result):
+    """Un examen rapide terminé : ses réponses sont rangées sous le nombre de jetons lus par le modèle, pour les comparer plus tard
+    à celles d'un autre examen (commun.rapide.reponses.2971205632.json). Renvoie ce fichier, ou None s'il n'y a pas de réponses."""
+    tokens, path = (result.get("modele") or {}).get("jetons"), beside(out)
+    if tokens is None or not path.exists():
+        return None
+    kept = path.with_name(path.name[:-len(".json")] + f".{tokens}.json")
+    kept.write_bytes(path.read_bytes())
+    return kept
+
+
+def misses(model, test, say=print, limit=10):
+    """Montre des réponses de Jaris au dernier examen rapide : pour un test, les premières questions ratées, avec ce qui était attendu."""
+    path = beside(model.with_suffix(".rapide.json"))
+    try:
+        tests = json.loads(path.read_text(encoding="utf-8"))["tests"]
+    except (OSError, ValueError, KeyError):
+        say(f"Pas encore de réponses gardées ({path}) : repasse l'examen rapide avec cette version du programme.")
+        return None
+    if test not in tests:
+        say("Donne le nom d'un de ces tests : " + ", ".join(sorted(tests)))
+        return None
+    missed = {k: a for k, a in tests[test].items() if a.get("note") != 1}
+    say(f"{test} : {len(tests[test]) - len(missed)} réussies sur {len(tests[test])}. Les {min(limit, len(missed))} premières ratées :")
+    for key, a in list(missed.items())[:limit]:
+        say(f"\n— Question {key} : … {' '.join(a['question'].split())[-300:]}\n  Jaris : {' '.join(a['reponse'].split())[:300]}\n  Attendu : {' '.join(a['attendu'].split())[:200]}")
+    return missed
+
+
 def flips(before, after):
     """Ce qui a changé entre deux examens rapides, question par question : pour chaque test, les questions gagnées et perdues.
 
@@ -693,6 +775,20 @@ def publish(depot, out, log=None, who=None, say=print):
         return False
 
 
+def share(depot, path, say=print):
+    """Garde en ligne les réponses de Jaris à un examen rapide : rangées à part (dossier « reponses »), les autres machines ne les recopient pas."""
+    from .relais import Relay
+    try:
+        relay = Relay(depot, say=say)
+        if relay.missing() or not path or not path.exists():
+            return False
+        relay.post(f"reponses/{path.name}", json.loads(path.read_text(encoding="utf-8")))
+        return True
+    except Exception as e:
+        say(f"Les réponses n'ont pas pu être gardées en ligne ({type(e).__name__}) : elles restent sur cette machine.")
+        return False
+
+
 def sit(a, lm_eval, who=None):
     """Fait passer l'examen à Jaris, ou à un autre modèle (`who`, un nom de REFERENCES)."""
     mode, kind = "rapide" if a.rapide else "complet", "rapide" if a.rapide else "officiel"
@@ -742,13 +838,17 @@ def sit(a, lm_eval, who=None):
     REPORT = eta.move
     print(f"{name} : examen {mode} {lm.where()}" + (f", environ {lasts(guess)}" if guess else ""), flush=True)
     manager = lm_eval.tasks.TaskManager()                # la liste de tous les tests : longue à dresser, on ne le fait qu'une fois
+    said = None
     try:
         watched(a, lm_eval, lm, eta, manager, todo, result, out, who)
         if not a.limite and not a.tests:
             remember(log, result, mode)
+            said = filed(out, result) if a.rapide and not who else None
     finally:                                             # même arrêté en route : ce qui est passé est gardé en ligne
         if a.depot and out and out.exists() and not a.limite:
             publish(a.depot, out, log, who)
+            if said:
+                share(a.depot, said)
     print(json.dumps(summarize(result["tests"]), indent=1, ensure_ascii=False), flush=True)
     return result
 
@@ -765,6 +865,11 @@ def watched(a, lm_eval, lm, eta, manager, todo, result, out, who):
                                             task_manager=manager, apply_chat_template=bool(who), confirm_run_unsafe_code=True, bootstrap_iters=0,
                                             log_samples=True)
                 result["tests"][test] = x = record(test, r)
+                if out and a.rapide and not who:         # les réponses de Jaris, à part du résultat : un fichier plus gros, que le tableau de bord ne lit pas
+                    try:
+                        noted(out, result.get("modele"), test, replies(r, x["principale"]))
+                    except Exception as e:               # jamais une raison de perdre un test passé
+                        print(f"Les réponses de {test} n'ont pas pu être gardées ({type(e).__name__}).", flush=True)
                 line = f"{x['questions']:5d} questions   {x['principale']} = {x['notes'].get(x['principale'])}   hasard {x['hasard']}"
             except Exception as e:                       # un test qui ne se charge pas n'arrête pas les autres
                 result["tests"][test] = dict(erreur=f"{type(e).__name__}: {e}"[:300])
@@ -798,10 +903,14 @@ def main(argv=None):
     ap.add_argument("--processus", type=int, help="copies du modèle qui travaillent en même temps (par défaut : ce qui tient en mémoire, 4 au plus)")
     ap.add_argument("--processeur", action="store_true", help="ne pas se servir de la carte graphique (par exemple pendant un entraînement)")
     ap.add_argument("--bascules", action="store_true", help="ne pas passer d'examen : dire quelles questions ont été gagnées ou perdues entre les deux derniers examens rapides")
+    ap.add_argument("--reponses", metavar="TEST", help="ne pas passer d'examen : montrer les questions ratées d'un test au dernier examen rapide, avec la réponse de Jaris et celle attendue")
     a = ap.parse_args(argv)
-    if a.bascules:
+    if a.bascules or a.reponses:
         model = Path(a.modele) if a.modele else GRAND / "commun.pt" if a.grand else latest() or sys.exit("Aucun modèle.")
-        told(model.with_name(model.name.split(".")[0] + ".examens.json"))
+        if a.reponses:
+            misses(model, a.reponses)
+        else:
+            told(model.with_name(model.name.split(".")[0] + ".examens.json"))
         return
     os.environ.setdefault("HF_ALLOW_CODE_EVAL", "1")
     checker()
