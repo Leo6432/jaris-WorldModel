@@ -436,3 +436,33 @@ def test_on_windows_the_code_tests_check_the_programs_themselves(tmp_path, monke
     monkeypatch.setenv("JARIS_PROGRAMMES", "1")
     assert official.checker() and isinstance(evaluate.load("code_eval"), official.Programs)
 
+
+def test_each_question_keeps_its_own_mark():
+    """Sur Reddit : « 5 bonnes réponses de plus sur 100, c'est peut-être 5 problèmes résolus, ou 20 résolus et 15 cassés »."""
+    one = dict(samples={"belebele": [dict(doc_id=7, acc=1.0, filter="none"), dict(doc_id=9, acc=0.0, filter="none"), dict(doc_id=11, acc=True, filter="none")]})
+    assert official.marks(one, "acc,none") == {"7": 1.0, "9": 0.0, "11": 1.0}
+    two = dict(samples={"a": [dict(doc_id=0, exact_match=0.0, filter="flexible-extract"), dict(doc_id=0, exact_match=1.0, filter="strict-match")],
+                        "b": [dict(doc_id=0, exact_match=1.0, filter="flexible-extract")]})
+    assert official.marks(two, "exact_match,flexible-extract") == {"a:0": 0.0, "b:0": 1.0}      # la mesure principale seulement, partie par partie
+    code = dict(samples={"humaneval": [{"doc_id": 0, "pass@1": [["def f"], ["assert f"]], "filter": "create_test"}, {"doc_id": 1, "filter": "create_test"}]})
+    assert official.marks(code, "pass@1,create_test") == {} and official.marks(one, None) == {}   # des programmes notés en bloc : rien question par question
+
+
+def test_two_quick_exams_tell_which_questions_flipped(tmp_path):
+    log, said = tmp_path / "commun.examens.json", []
+    def exam(tokens, points, good, soft=.5):
+        return dict(tests={"belebele": dict(secondes=10, details={str(q): float(q in good) for q in range(10)}),
+                           "resume": dict(secondes=10, details={"0": soft, "1": .8}), "mbpp": dict(secondes=5, details={})},
+                    modele=dict(jetons=tokens), machine="ici", capacites=[dict(nom="Coder", poids=20, points=4.0)], modele_seul=dict(points=points, sur=65, hasard=6.8))
+    official.remember(log, exam(100, 10.0, {0, 1, 2}), "rapide")
+    assert official.told(log, said.append) is None and "il y en a 1 pour l'instant" in said[-1]
+    official.remember(log, exam(150, 10.4, {0, 1, 5, 6, 7}), "rapide")           # deux de plus au total : trois gagnées, une perdue
+    official.remember(log, exam(150, 30.0, set()), "complet")                    # un examen complet ne garde pas ses questions : des milliers
+    lines = {(e["mode"], e["jetons"]): e for e in json.loads(log.read_text(encoding="utf-8"))}
+    assert set(lines[("rapide", 150)]["questions"]) == {"belebele", "resume"} and "questions" not in lines[("complet", 150)]
+    changed = official.told(log, said.append)
+    assert changed == {"belebele": dict(questions=10, gagnees=["5", "6", "7"], perdues=["2"], reussies=5.0)}      # le résumé, noté entre 0 et 1, n'est pas compté
+    assert "Entre l'examen à 100 jetons lus (10.0 points) et celui à 150 (10.4 points)" in said[-3] and "3 gagnées     1 perdues     5 réussies sur 10" in said[-2]
+    assert said[-1] == "  En tout : 3 questions gagnées, 1 perdues, sur 10 notées en tout ou rien."
+    assert official.flips(dict(questions={"x": {"0": 1.0}}), dict(questions={"y": {"0": 1.0}})) == {}      # pas les mêmes tests : rien à comparer
+

@@ -425,8 +425,60 @@ def parts(name, manager):
     return sizes
 
 
+def marks(r, main):
+    """La note de chaque question d'un test, pour sa mesure principale : {numéro de la question : note} (« partie:numéro » s'il a plusieurs parties).
+
+    Deux examens qui ont la même note peuvent ne pas réussir les mêmes questions : garder ces notes permet de voir lesquelles
+    ont basculé d'un examen à l'autre. Vide quand le test ne note pas question par question (les programmes, notés en bloc).
+    """
+    metric, _, kind = (main or "").partition(",")
+    seen = {}
+    for part, group in r["samples"].items():
+        for n, s in enumerate(group):
+            value = s.get(metric)
+            if s.get("filter", kind) != kind or isinstance(value, bool) is False and not isinstance(value, (int, float)):
+                continue
+            number = s.get("doc_id", n)
+            seen[str(number) if len(r["samples"]) == 1 else f"{part}:{number}"] = round(float(value), 3)
+    return seen
+
+
+def flips(before, after):
+    """Ce qui a changé entre deux examens rapides, question par question : pour chaque test, les questions gagnées et perdues.
+
+    `before` et `after` sont deux lignes de la liste des examens passés. Une question est réussie quand sa note vaut 1 ; les
+    tests notés autrement (une ressemblance entre 0 et 1, par exemple) ne sont comptés que s'ils sont notés en tout ou rien.
+    """
+    changed = {}
+    old, new = before.get("questions") or {}, after.get("questions") or {}
+    for test in sorted(set(old) & set(new)):
+        shared = sorted(set(old[test]) & set(new[test]))
+        if not shared or any(v not in (0, 1) for marks_ in (old[test], new[test]) for v in marks_.values()):
+            continue
+        changed[test] = dict(questions=len(shared), gagnees=[q for q in shared if new[test][q] > old[test][q]],
+                             perdues=[q for q in shared if new[test][q] < old[test][q]], reussies=sum(new[test][q] for q in shared))
+    return changed
+
+
+def told(log, say=print):
+    """Dit ce qui a basculé entre les deux derniers examens rapides gardés avec leurs questions. Renvoie le détail (rien s'il en manque un)."""
+    kept = [e for e in past(log) if e.get("mode") == "rapide" and e.get("questions")]
+    if len(kept) < 2:
+        say("Il faut deux examens rapides passés avec cette version du programme pour voir ce qui a basculé : "
+            f"il y en a {len(kept)} pour l'instant.")
+        return None
+    before, after = kept[-2], kept[-1]
+    changed = flips(before, after)
+    say(f"Entre l'examen à {before.get('jetons')} jetons lus ({before.get('points')} points) et celui à {after.get('jetons')} ({after.get('points')} points) :")
+    for test, c in changed.items():
+        say(f"  {test:34s} {len(c['gagnees']):3d} gagnées   {len(c['perdues']):3d} perdues   {int(c['reussies']):3d} réussies sur {c['questions']}")
+    won, lost = sum(len(c["gagnees"]) for c in changed.values()), sum(len(c["perdues"]) for c in changed.values())
+    say(f"  En tout : {won} questions gagnées, {lost} perdues, sur {sum(c['questions'] for c in changed.values())} notées en tout ou rien.")
+    return changed
+
+
 def record(name, r):
-    """Résume le résultat d'un test : nombre de questions, notes, niveau du hasard, un exemple."""
+    """Résume le résultat d'un test : nombre de questions, notes, niveau du hasard, un exemple, et la note de chaque question."""
     samples = [s for group in r["samples"].values() for s in group]
     scores = r["results"].get(name) or next(iter(r["results"].values()))
     notes = {k: round(float(v), 4) for k, v in scores.items() if isinstance(v, (int, float)) and "stderr" not in k}
@@ -434,7 +486,8 @@ def record(name, r):
               (s["arguments"].values() if isinstance(s["arguments"], dict) else s["arguments"])] for s in samples]
     choices = all(c["output_type"] == "multiple_choice" for c in r["configs"].values())
     asked = {(part, s.get("doc_id", n)) for part, group in r["samples"].items() for n, s in enumerate(group)}      # un test noté de deux façons liste chaque question deux fois
-    return dict(questions=len(asked), notes=notes, principale=next((k for k in MAIN if k in notes), None),
+    main = next((k for k in MAIN if k in notes), None)
+    return dict(questions=len(asked), notes=notes, principale=main, details=marks(r, main),
                 hasard=round(sum(1 / len(p) for p in pairs) / len(pairs), 4) if choices else 0,
                 exemple=dict(question=str(pairs[0][0][0])[-500:], reponse="" if choices else str(samples[0]["resps"][0][0])[:300]))
 
@@ -564,6 +617,8 @@ def remember(log, result, mode):
                 secondes=sum(t.get("secondes", 0) for t in result["tests"].values()), points=whole["points"], sur=whole["sur"], hasard=whole.get("hasard"),
                 capacites={c["nom"]: c["points"] for c in result["capacites"] if "points" in c},
                 hasards={c["nom"]: c.get("hasard") for c in result["capacites"] if "points" in c})
+    if mode == "rapide":                                 # toujours les mêmes questions : leurs notes disent ce qui a basculé d'un examen à l'autre
+        line["questions"] = {test: t["details"] for test, t in result["tests"].items() if t.get("details")}
     log.write_text(json.dumps(merged(past(log), [line]), indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
@@ -733,7 +788,12 @@ def main(argv=None):
     ap.add_argument("--depot", help="avant l'examen, récupérer la sauvegarde gardée en ligne dans ce dépôt (le relais) si elle est plus avancée")
     ap.add_argument("--processus", type=int, help="copies du modèle qui travaillent en même temps (par défaut : ce qui tient en mémoire, 4 au plus)")
     ap.add_argument("--processeur", action="store_true", help="ne pas se servir de la carte graphique (par exemple pendant un entraînement)")
+    ap.add_argument("--bascules", action="store_true", help="ne pas passer d'examen : dire quelles questions ont été gagnées ou perdues entre les deux derniers examens rapides")
     a = ap.parse_args(argv)
+    if a.bascules:
+        model = Path(a.modele) if a.modele else GRAND / "commun.pt" if a.grand else latest() or sys.exit("Aucun modèle.")
+        told(model.with_name(model.name.split(".")[0] + ".examens.json"))
+        return
     os.environ.setdefault("HF_ALLOW_CODE_EVAL", "1")
     checker()
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))       # arrêté depuis le tableau de bord : le temps de dire « arrêté » et de fermer proprement

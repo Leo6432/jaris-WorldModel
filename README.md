@@ -548,6 +548,17 @@ Il a deux cases, une pour l'examen rapide et une pour l'examen complet. Dans cha
 mesurer les modèles de comparaison, voir le temps qu'il reste, arrêter, et comparer les résultats sur un graphique.
 L'entraînement doit être arrêté : la carte ne peut pas faire les deux.
 
+**Ce qui a basculé d'un examen rapide à l'autre.** L'examen rapide pose toujours les mêmes questions, et garde la note de
+chacune. Deux examens qui ont presque la même note peuvent ne pas réussir les mêmes questions : cinq de plus sur cent,
+c'est peut-être cinq gagnées, ou vingt gagnées et quinze perdues. Cette commande le dit, test par test, entre les deux
+derniers examens rapides :
+
+```bash
+python -m jaris.official --grand --bascules
+```
+
+Les tests de code, notés en bloc, n'y figurent pas. Les examens passés avant cet ajout n'ont gardé que leur total.
+
 **Deux autres modèles pour comparer** : LFM2-700M et Qwen3.5-0.8B passent le même examen, dans les
 mêmes conditions que Jaris (la question posée comme un message, 256 jetons au plus par réponse). Jaris ne s'en sert
 jamais. Chacun se mesure une seule fois à l'examen rapide et une seule fois à l'examen complet, puis son résultat
