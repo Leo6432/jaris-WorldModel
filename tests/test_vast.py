@@ -28,6 +28,9 @@ case "$1 $2" in
     echo "colab $* | machine=$JARIS_MACHINE modele=$JARIS_MODELE jeton=${HF_TOKEN:+oui}" >> "$calls"
     [ -n "${STUB_SAYS:-}" ] && echo "$STUB_SAYS"
     n=$(grep -c "^colab" "$calls")
+    if [ -n "${STUB_FIX:-}" ] && [ "$n" = 1 ]; then                # pendant le premier essai, quelqu'un corrige le programme
+      (cd "$STUB_FIX" && echo "corrigé" > correction.txt && git add -A && git -c user.name=essai -c user.email=essai@exemple.fr commit -q -m "une correction")
+    fi
     code=$(echo "$STUB_CODES" | cut -d' ' -f"$n")
     [ "$code" = "lent" ] && { sleep 3; code=0; }
     exit "${code:-0}" ;;
@@ -183,6 +186,19 @@ def test_a_machine_nobody_can_open_repeats_its_failures_where_they_can_be_read(r
     r = run(codes="2 0", STUB_SAYS="Un souci passager.")
     assert r.returncode == 0 and wait("L'entraînement s'est arrêté proprement") and not screen.exists()
     assert "Un souci passager." in (work / "journal.log").read_text(encoding="utf-8")
+
+
+def test_a_fix_pushed_while_it_fails_is_picked_up_without_renting_again(rented, tmp_path):
+    """Une machine Amazon mise des heures à obtenir : si l'entraînement échoue sur une erreur du programme, la correction arrive sans la relancer."""
+    run, calls, wait, work = rented
+    r = run(codes="1 0", STUB_FIX=str(tmp_path / "depot"))
+    assert r.returncode == 0 and wait("arrêté proprement")
+    log = (work / "journal.log").read_text(encoding="utf-8")
+    assert log.index("un problème (code 1)") < log.index("Le programme a été corrigé entre-temps") < log.index("arrêté proprement")
+    assert (work / "jaris-WorldModel" / "correction.txt").read_text(encoding="utf-8") == "corrigé\n"
+    shutil.rmtree(work)
+    r = run(codes="1 0")                                                          # rien de nouveau : il ne le prétend pas
+    assert r.returncode == 0 and wait("arrêté proprement") and "corrigé entre-temps" not in (work / "journal.log").read_text(encoding="utf-8")
 
 
 def test_a_refused_token_is_said_at_once_and_nothing_is_trained(rented, tmp_path):

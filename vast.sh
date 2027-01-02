@@ -88,6 +88,11 @@ if [ "${1:-}" = "--tours" ]; then                 # la boucle qui tient l'entra�
         exit "$code"
       fi
       say "L'entraînement s'est arrêté sur un problème (code $code) : je réessaie dans $((PAUSE / 60)) minutes."
+      # Une machine difficile à obtenir ne doit pas être perdue pour une erreur du programme : s'il a été corrigé entre-temps, le
+      # prochain essai se fait avec la correction, sans relancer la machine.
+      before="$(git rev-parse HEAD 2> /dev/null)"
+      git pull -q --ff-only >> "$LOG" 2>&1
+      [ "$(git rev-parse HEAD 2> /dev/null)" = "$before" ] || say "Le programme a été corrigé entre-temps : le prochain essai se fait avec la nouvelle version."
     fi
     sleep "$PAUSE"
   done
