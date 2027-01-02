@@ -252,7 +252,7 @@ def check(relay, say=print):
     return True
 
 
-def main(argv=None, say=print, relay=None):
+def main(argv=None, say=print, relay=None, ask=None):
     ap = argparse.ArgumentParser(description="Mettre en ligne la sauvegarde du grand modèle, ou la récupérer")
     ap.add_argument("--depot", default=REPO, help="le dépôt privé où vit la sauvegarde")
     ap.add_argument("--local", default=str(GRAND), help="le dossier du modèle sur cette machine")
@@ -262,10 +262,15 @@ def main(argv=None, say=print, relay=None):
     ap.add_argument("--jeton", action="store_true", help="avec --verifier : essayer un jeton tapé ici (il ne s'affiche pas), avant de le "
                     "confier à une machine louée")
     a = ap.parse_args(argv)
-    if a.verifier and a.jeton and relay is None:
+    if a.verifier and a.jeton:
         import getpass
-        from huggingface_hub import HfApi
-        relay = Relay(a.depot, HfApi(token=getpass.getpass("Colle le jeton (il ne s'affiche pas), puis Entrée : ").strip()), say=say)
+        typed = (ask or getpass.getpass)("Colle le jeton (il ne s'affiche pas), puis Entrée : ").strip()
+        if not typed:                                       # sans cela, c'est le jeton déjà rangé sur cette machine qui serait essayé à sa place
+            say("Rien n'a été collé : recommence, en collant le jeton avec un clic droit avant d'appuyer sur Entrée.")
+            return 2
+        if relay is None:
+            from huggingface_hub import HfApi
+            relay = Relay(a.depot, HfApi(token=typed), say=say)
     relay = relay or Relay(a.depot, say=say)
     if a.verifier:
         return 0 if check(relay, say) else 2

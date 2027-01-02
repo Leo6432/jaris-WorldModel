@@ -223,6 +223,12 @@ def test_one_command_says_whether_a_token_will_do_before_a_machine_is_rented(tmp
     hub.whoami = type(hub).whoami.__get__(hub)
     assert run() == 2 and said[-1].startswith("Hugging Face refuse le jeton de cette machine (ConnectionError).")
     assert not any("jeton-d-essai" in line for line in said)                      # le jeton lui-même n'est jamais affiché
+    # Essayer un jeton tapé : si rien n'est collé, il le dit, au lieu d'essayer à sa place le jeton déjà rangé sur la machine.
+    hub.down, asked = False, []
+    typed = lambda text: relais.main(["--verifier", "--jeton"], say=said.append, relay=relay, ask=lambda prompt: asked.append(prompt) or text)
+    assert typed("  ") == 2 and said[-1].startswith("Rien n'a été collé") and "ne s'affiche pas" in asked[0]
+    hub.whoami = lambda: dict(name="quelqu'un", auth=dict(accessToken=dict(role="write")))
+    assert typed(" hf_un_jeton ") == 0 and said[-1].startswith("Sauvegarde en ligne : 15.04 %")
 
 
 def test_lessons_are_kept_online_and_reach_the_other_machine(tmp_path, hub):
