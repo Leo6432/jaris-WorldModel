@@ -14,6 +14,9 @@
 #   JARIS_ETEINDRE=1   la machine s'éteint dès qu'elle n'a plus rien à faire : rien n'a pu démarrer, l'entraînement s'est
 #                      arrêté, ou une autre machine entraîne toujours au bout d'une demi-heure
 #   JARIS_HEURES=100   l'entraînement s'arrête proprement après 100 heures, sa sauvegarde envoyée en ligne
+# Une telle machine n'a souvent ni clé ni terminal : son seul endroit lisible est sa console (chez Amazon, « Obtenir le journal
+# système »). Les messages de la boucle d'entraînement y sont donc répétés, avec la fin du journal à chaque échec.
+#   JARIS_ECRAN=…      où les répéter (vide : nulle part). Par défaut : la console, dès que JARIS_ETEINDRE est mis.
 set -u
 WORK="${JARIS_TRAVAIL:-/workspace}"
 BRANCH="${JARIS_BRANCHE:-claude/quirky-noether-c8h8af}"
@@ -22,6 +25,9 @@ PAUSE="${JARIS_PAUSE:-300}"                       # secondes d'attente avant de 
 LOG="$WORK/journal.log"
 mkdir -p "$WORK" && cd "$WORK" || exit 1
 say() { echo "[jaris] $*" | tee -a "$LOG"; }
+SCREEN="${JARIS_ECRAN-${JARIS_ETEINDRE:+/dev/console}}"
+# Répète ce qu'on lui donne à lire là où quelqu'un peut le voir. Elle lit toujours tout : sinon, celui qui écrit serait coupé net.
+show() { { [ -n "$SCREEN" ] && cat >> "$SCREEN"; } 2> /dev/null || cat > /dev/null; }
 OFF="${JARIS_EXTINCTION:-shutdown -h +1}"         # ce qui éteint la machine, une minute plus tard pour que le journal soit écrit
 off() {                                           # ne fait rien sans JARIS_ETEINDRE : sur Vast.ai, c'est la mise en pause qui arrête les frais
   [ -n "${JARIS_ETEINDRE:-}" ] || return 0
@@ -41,6 +47,7 @@ PY="$(pick)" || { say "Je ne trouve pas de Python avec PyTorch sur cette machine
 
 if [ "${1:-}" = "--tours" ]; then                 # la boucle qui tient l'entraînement en route (lancée plus bas, en arrière-plan)
   cd "$WORK/jaris-WorldModel" || exit 1
+  say() { echo "[jaris] $*" | tee -a "$LOG" | show; }      # ici, tout ce qui sort va déjà dans le journal : la copie part vers la console
   # Un essai de réglage demandé en ligne (jaris/reglage.py) se fait avant de reprendre. Sans demande, cette ligne ne fait rien ;
   # et si l'essai échoue, l'entraînement reprend quand même.
   "$PY" -m jaris.reglage --depot --local "$JARIS_MODELE" || say "L'essai de réglage s'est arrêté sur un problème (code $?) : l'entraînement reprend sans lui."
@@ -74,6 +81,7 @@ if [ "${1:-}" = "--tours" ]; then                 # la boucle qui tient l'entra�
       say "Une autre machine entraîne en ce moment : je réessaie dans $((PAUSE / 60)) minutes. Arrête l'entraînement là-bas pour que celui-ci démarre."
     else
       failures=$((failures + 1))
+      tail -n 15 "$LOG" | sed 's/^/[jaris] journal : /' | show       # la raison de l'échec, là où on peut la lire
       if [ "$failures" -ge 5 ]; then
         say "L'entraînement a échoué $failures fois de suite (code $code) : j'arrête d'essayer. Lis les lignes au-dessus."
         off
@@ -109,6 +117,16 @@ cd jaris-WorldModel || exit 4
   || { say "Installation des outils impossible : lis $LOG."; off; exit 5; }
 export JARIS_MODELE="${JARIS_MODELE:-$WORK/JarisModele}" JARIS_MACHINE="${JARIS_MACHINE:-Vast.ai}" JARIS_PYTHON="$PY" HF_TOKEN
 say "Version du programme : $(git log -1 --format=%s)"
+# Le jeton est-il accepté, et que voit-il de la sauvegarde en ligne ? Mieux vaut le lire tout de suite, ici, qu'après cinq essais de
+# l'entraînement dans un journal que personne n'ouvre. Trois essais : une coupure passagère du réseau ne doit pas éteindre la machine.
+for try in 1 2 3; do
+  told="$("$PY" -m jaris.relais --verifier 2>> "$LOG")" && break
+  [ "$try" -lt 3 ] && { sleep "$((PAUSE / 30))"; continue; }
+  while IFS= read -r line; do say "$line"; done <<< "$told"
+  off
+  exit 2
+done
+while IFS= read -r line; do say "$line"; done <<< "$told"
 say "Carte : $("$PY" -c 'import torch; print(torch.cuda.get_device_name(0))' 2> /dev/null) ; Python : $PY"
 nohup bash "$WORK/jaris-WorldModel/vast.sh" --tours >> "$LOG" 2>&1 &
 say "Entraînement lancé. Son journal est dans $LOG ; le tableau de bord du PC le montre quelques minutes plus tard."

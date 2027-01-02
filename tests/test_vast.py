@@ -16,11 +16,17 @@ case "$1 $2" in
   "-c import torch, sys"*) exit "${STUB_NO_CARD:-0}" ;;
   "-c import torch; print"*) echo "NVIDIA A100-SXM4-40GB" ;;
   "-m pip") echo "pip $*" >> "$calls" ;;
+  "-m jaris.relais")
+    echo "verifier $* | jeton=${HF_TOKEN:+oui}" >> "$calls"
+    [ -n "${STUB_BAD_TOKEN:-}" ] && { echo "Hugging Face refuse le jeton de cette machine (HfHubHTTPError)."; exit 2; }
+    echo "Jeton accepté : compte essai, type « write »."
+    echo "Sauvegarde en ligne : 15.04 % de l'entraînement fait, envoyée par PC." ;;
   "-m jaris.reglage")
     echo "reglage $* | modele=$JARIS_MODELE jeton=${HF_TOKEN:+oui}" >> "$calls"
     exit "${STUB_TRIAL:-0}" ;;
   "-m jaris.colab")
     echo "colab $* | machine=$JARIS_MACHINE modele=$JARIS_MODELE jeton=${HF_TOKEN:+oui}" >> "$calls"
+    [ -n "${STUB_SAYS:-}" ] && echo "$STUB_SAYS"
     n=$(grep -c "^colab" "$calls")
     code=$(echo "$STUB_CODES" | cut -d' ' -f"$n")
     [ "$code" = "lent" ] && { sleep 3; code=0; }
@@ -48,7 +54,7 @@ def rented(tmp_path):
 
     def run(codes="0", **more):
         env = {**os.environ, "JARIS_TRAVAIL": str(work), "JARIS_DEPOT": str(source), "JARIS_BRANCHE": "main", "JARIS_PYTHON": str(stub), "JARIS_PAUSE": "0",
-               "STUB_DIR": str(tmp_path), "STUB_CODES": codes, "HF_TOKEN": "jeton-d-essai", "JARIS_PYTHONS": "", **more}
+               "STUB_DIR": str(tmp_path), "STUB_CODES": codes, "HF_TOKEN": "jeton-d-essai", "JARIS_PYTHONS": "", "JARIS_ECRAN": "", **more}
         env.pop("JARIS_MODELE", None), env.pop("JARIS_MACHINE", None)
         return subprocess.run(["bash", str(ROOT / "vast.sh")], env={k: v for k, v in env.items() if v is not None}, capture_output=True, text=True, timeout=60)
 
@@ -84,7 +90,7 @@ def test_it_finds_the_python_that_knows_pytorch(rented, tmp_path):
     system.chmod(0o755)
     r = run("0", JARIS_PYTHON=None, JARIS_PYTHONS=f"{tmp_path}/absent {system} {tmp_path}/python")
     assert r.returncode == 0 and f"Python : {tmp_path}/python" in r.stdout and wait("arrêté proprement")
-    assert [c.split()[0] for c in calls()] == ["pip", "reglage", "colab"]         # … et c'est bien lui qui installe, essaie et entraîne
+    assert [c.split()[0] for c in calls()] == ["pip", "verifier", "reglage", "colab"]         # … et c'est bien lui qui installe, vérifie le jeton, essaie et entraîne
 
 
 def test_the_rented_machine_waits_for_its_turn_trains_and_resumes(rented):
@@ -95,9 +101,9 @@ def test_the_rented_machine_waits_for_its_turn_trains_and_resumes(rented):
     log, seen = (work / "journal.log").read_text(encoding="utf-8"), calls()
     assert "Une autre machine entraîne en ce moment : je réessaie" in log and "un problème (code 1) : je réessaie" in log
     assert log.index("Une autre machine") < log.index("un problème (code 1)") < log.index("arrêté proprement")
-    assert [c.split()[0] for c in seen] == ["pip", "reglage", "colab", "colab", "colab"]       # l'essai de réglage d'abord, une seule fois
-    assert seen[1] == f"reglage -m jaris.reglage --depot --local {work}/JarisModele | modele={work}/JarisModele jeton=oui"
-    assert seen[2] == f"colab -m jaris.colab --depot --local {work}/JarisModele --tour 2 | machine=Vast.ai modele={work}/JarisModele jeton=oui"
+    assert [c.split()[0] for c in seen] == ["pip", "verifier", "reglage", "colab", "colab", "colab"]       # le jeton, puis l'essai de réglage, une seule fois
+    assert seen[2] == f"reglage -m jaris.reglage --depot --local {work}/JarisModele | modele={work}/JarisModele jeton=oui"
+    assert seen[3] == f"colab -m jaris.colab --depot --local {work}/JarisModele --tour 2 | machine=Vast.ai modele={work}/JarisModele jeton=oui"
     assert "essai de réglage" not in log
     assert (work / "jaris-WorldModel" / "vast.sh").exists()
 
@@ -107,7 +113,7 @@ def test_the_rented_machine_waits_for_its_turn_trains_and_resumes(rented):
     again = run("0 0 0 0 0")                                                      # … et lancée une seconde fois pendant qu'elle entraîne : rien de plus
     assert again.returncode == 0 and "tourne déjà sur cette machine" in again.stdout
     time.sleep(4)
-    assert [c.split()[0] for c in calls()] == ["pip", "reglage", "colab", "colab", "colab", "pip", "reglage", "colab"]
+    assert [c.split()[0] for c in calls()] == ["pip", "verifier", "reglage", "colab", "colab", "colab", "pip", "verifier", "reglage", "colab"]
 
 
 def test_it_gives_up_after_five_failures_in_a_row(rented):
@@ -122,7 +128,7 @@ def test_a_failed_trial_never_keeps_the_training_from_starting(rented):
     assert run("0", STUB_TRIAL="1").returncode == 0 and wait("arrêté proprement")
     log = (work / "journal.log").read_text(encoding="utf-8")
     assert "L'essai de réglage s'est arrêté sur un problème (code 1) : l'entraînement reprend sans lui." in log
-    assert [c.split()[0] for c in calls()] == ["pip", "reglage", "colab"]
+    assert [c.split()[0] for c in calls()] == ["pip", "verifier", "reglage", "colab"]
 
 
 def test_a_machine_paid_by_the_hour_turns_itself_off_when_it_has_nothing_to_do(rented, tmp_path):
@@ -150,6 +156,45 @@ def test_a_machine_paid_by_the_hour_turns_itself_off_when_it_has_nothing_to_do(r
     assert len([c for c in calls() if c.startswith("colab")]) == 1 + 6
     assert run("0 0 0 0 0 0 0 1 1 1 1 1 0", **paid).returncode == 0 and reached(6)          # cinq pannes de suite
     assert "a échoué 5 fois de suite" in (work / "journal.log").read_text(encoding="utf-8")
+
+
+def test_a_machine_nobody_can_open_repeats_its_failures_where_they_can_be_read(rented, tmp_path):
+    """Vu le 2 janvier 2027 sur la première machine Amazon : lancée sans clé ni terminal, elle ne démarrait pas l'entraînement, et rien
+    ne disait pourquoi. La boucle n'écrivait que dans son journal, sur un disque que personne ne pouvait ouvrir."""
+    run, calls, wait, work = rented
+    screen = tmp_path / "console"
+    r = run(codes="2 2 2 2 2", STUB_SAYS="Cette machine n'est pas connectée à Hugging Face (HfHubHTTPError).", JARIS_ECRAN=str(screen),
+            JARIS_ETEINDRE="1", JARIS_EXTINCTION=f"touch {tmp_path / 'eteinte'}")
+    assert r.returncode == 0 and wait("j'arrête d'essayer")
+    until = time.time() + 20
+    while not (tmp_path / "eteinte").exists() and time.time() < until:          # la boucle tourne en arrière-plan : on lui laisse le temps de finir
+        time.sleep(.1)
+    assert (tmp_path / "eteinte").exists()
+    seen = screen.read_text(encoding="utf-8")
+    assert "[jaris] journal : Cette machine n'est pas connectée à Hugging Face (HfHubHTTPError)." in seen      # la raison, dite par l'entraînement
+    own = [line for line in seen.splitlines() if not line.startswith("[jaris] journal : ")]                   # ses propres messages, hors rappels du journal
+    assert sum(line.startswith("[jaris] L'entraînement s'est arrêté sur un problème (code 2)") for line in own) == 4
+    assert sum("a échoué 5 fois de suite (code 2)" in line for line in own) == 1
+    assert "J'éteins la machine" in seen and "jeton-d-essai" not in seen                                        # … et jamais le jeton
+    journal = (work / "journal.log").read_text(encoding="utf-8")
+    assert journal.count("a échoué 5 fois de suite") == 1                       # chaque message une seule fois dans le journal
+    # Sans réglage (une machine Vast.ai, qu'on lit depuis son site), rien n'est écrit ailleurs, et le journal reste complet.
+    shutil.rmtree(work), screen.unlink()
+    r = run(codes="2 0", STUB_SAYS="Un souci passager.")
+    assert r.returncode == 0 and wait("L'entraînement s'est arrêté proprement") and not screen.exists()
+    assert "Un souci passager." in (work / "journal.log").read_text(encoding="utf-8")
+
+
+def test_a_refused_token_is_said_at_once_and_nothing_is_trained(rented, tmp_path):
+    """Un jeton mal collé : la machine le dit dès le démarrage, là où on peut le lire, et s'éteint sans attendre cinq essais."""
+    run, calls, _, work = rented
+    r = run(STUB_BAD_TOKEN="1", JARIS_ETEINDRE="1", JARIS_EXTINCTION=f"touch {tmp_path / 'eteinte'}")
+    assert r.returncode == 2 and "[jaris] Hugging Face refuse le jeton de cette machine (HfHubHTTPError)." in r.stdout
+    assert (tmp_path / "eteinte").exists() and not any(c.startswith(("colab", "reglage")) for c in calls())
+    assert sum(c == "verifier -m jaris.relais --verifier | jeton=oui" for c in calls()) == 3          # trois essais : une coupure du réseau ne l'éteint pas
+    r = run()                                                                     # le bon jeton : ce qu'il voit est dit avant de commencer
+    assert r.returncode == 0 and "[jaris] Jeton accepté : compte essai, type « write »." in r.stdout
+    assert "[jaris] Sauvegarde en ligne : 15.04 % de l'entraînement fait, envoyée par PC." in r.stdout and "jeton-d-essai" not in r.stdout
 
 
 def test_without_the_setting_the_machine_is_never_turned_off(rented, tmp_path):

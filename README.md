@@ -486,6 +486,12 @@ proprement après 100 heures, sa sauvegarde envoyée en ligne. `JARIS_TOUR=6` es
 ces hébergeurs font payer l'envoi vers Internet. Le script trouve PyTorch dans les images « Deep Learning » d'Amazon
 (`/opt/pytorch`) et de Google (`/opt/conda`). Pas encore essayé sur une vraie machine d'Amazon ou de Google.
 
+Une telle machine n'a souvent ni clé ni terminal. Ce qu'elle a à dire se lit donc sur sa console (chez Amazon : « Actions »,
+« Surveillance et dépannage », « Obtenir le journal système ») : le compte et le type du jeton, ce qu'il voit de la sauvegarde en
+ligne, puis, à chaque échec de l'entraînement, les dernières lignes de son journal. Un jeton refusé est dit dès le démarrage, et la
+machine s'éteint sans attendre. Pour essayer un jeton avant de louer : `python -m jaris.relais --verifier --jeton` (il se colle
+sans s'afficher).
+
 **Sur un Mac ?** L'entraînement est écrit pour les cartes NVIDIA. Pour savoir ce que donnerait un Mac à puce Apple sans rien
 changer, un essai rapide fabrique le grand modèle avec des poids tirés au hasard, lui fait faire quelques calculs et dit ses
 jetons par seconde : `python3 -m jaris.mac` (il ne demande que PyTorch, ne télécharge rien et n'écrit rien). C'est un ordre de

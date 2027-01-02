@@ -207,6 +207,24 @@ def test_one_command_puts_the_save_online_or_brings_it_back(tmp_path, hub):
     assert run() == 2 and "n'est pas connectée" in said[-1]
 
 
+def test_one_command_says_whether_a_token_will_do_before_a_machine_is_rented(tmp_path, hub):
+    """Le 2 janvier 2027, une machine Amazon difficile à obtenir s'est éteinte sans avoir pu démarrer, et rien ne disait pourquoi."""
+    relay, said = relais.Relay("moi/modele", hub, say=lambda line: None), []
+    run = lambda: relais.main(["--verifier"], say=said.append, relay=relay)
+    hub.whoami = lambda: dict(name="quelqu'un", auth=dict(accessToken=dict(role="write")))
+    assert run() == 0 and said[0] == "Jeton accepté : compte quelqu'un, type « write »."
+    assert said[1] == "Ce jeton ne voit aucune sauvegarde dans moi/modele : l'entraînement commencerait un nouveau modèle."
+    relay.send(save(tmp_path / "pc", 1504, "du PC"), "PC")
+    del said[:]
+    assert run() == 0 and said[1] == "Sauvegarde en ligne : 15.04 % de l'entraînement fait, envoyée par PC."
+    hub.whoami = lambda: dict(name="quelqu'un", auth=dict(accessToken=dict(role="read")))       # un jeton qui ne sait que lire
+    assert run() == 2 and "ne sait que lire" in said[-1]
+    hub.down = True
+    hub.whoami = type(hub).whoami.__get__(hub)
+    assert run() == 2 and said[-1].startswith("Hugging Face refuse le jeton de cette machine (ConnectionError).")
+    assert not any("jeton-d-essai" in line for line in said)                      # le jeton lui-même n'est jamais affiché
+
+
 def test_lessons_are_kept_online_and_reach_the_other_machine(tmp_path, hub):
     """Les leçons se préparent sur le PC et se lisent là où l'entraînement tourne : elles voyagent par le dépôt privé, à part de la sauvegarde."""
     relay = relais.Relay("moi/modele", hub, say=lambda line: None)

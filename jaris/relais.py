@@ -226,14 +226,49 @@ class Relay:
         return baton
 
 
+def check(relay, say=print):
+    """Dit si le jeton de cette machine est accepté, et ce qu'il voit de la sauvegarde en ligne. Vrai si l'entraînement peut s'en servir.
+
+    Le 2 janvier 2027, la première machine louée chez Amazon a raté cinq fois son démarrage, puis s'est éteinte : la raison était dans
+    un journal que personne ne pouvait ouvrir. Cette vérification tient en trois lignes, et se lit sur la console de la machine."""
+    try:
+        who = relay.hub().whoami()
+    except Exception as e:
+        say(f"Hugging Face refuse le jeton de cette machine ({type(e).__name__}). Vérifie qu'il est entier, sans espace ni guillemet en trop, "
+            "et de type « Write ».")
+        return False
+    role = ((who.get("auth") or {}).get("accessToken") or {}).get("role") or "inconnu"
+    say(f"Jeton accepté : compte {who.get('name')}, type « {role} ».")
+    if role == "read":
+        say("Ce jeton ne sait que lire : l'entraînement ne pourrait pas envoyer sa sauvegarde en ligne. Il en faut un de type « Write ».")
+        return False
+    try:
+        online = relay.state()
+    except Exception as e:
+        say(f"La sauvegarde en ligne ne se lit pas ({type(e).__name__}).")
+        return False
+    say(f"Sauvegarde en ligne : {100 * float(online.get('avancement') or 0):.2f} % de l'entraînement fait, envoyée par {online.get('machine')}." if online
+        else f"Ce jeton ne voit aucune sauvegarde dans {relay.repo} : l'entraînement commencerait un nouveau modèle.")
+    return True
+
+
 def main(argv=None, say=print, relay=None):
     ap = argparse.ArgumentParser(description="Mettre en ligne la sauvegarde du grand modèle, ou la récupérer")
     ap.add_argument("--depot", default=REPO, help="le dépôt privé où vit la sauvegarde")
     ap.add_argument("--local", default=str(GRAND), help="le dossier du modèle sur cette machine")
     ap.add_argument("--recevoir", action="store_true", help="récupérer la sauvegarde en ligne, au lieu d'envoyer celle de cette machine")
     ap.add_argument("--forcer", action="store_true", help="remplacer même une sauvegarde plus avancée")
+    ap.add_argument("--verifier", action="store_true", help="dire seulement si le jeton est accepté et ce qu'il voit de la sauvegarde en ligne")
+    ap.add_argument("--jeton", action="store_true", help="avec --verifier : essayer un jeton tapé ici (il ne s'affiche pas), avant de le "
+                    "confier à une machine louée")
     a = ap.parse_args(argv)
+    if a.verifier and a.jeton and relay is None:
+        import getpass
+        from huggingface_hub import HfApi
+        relay = Relay(a.depot, HfApi(token=getpass.getpass("Colle le jeton (il ne s'affiche pas), puis Entrée : ").strip()), say=say)
     relay = relay or Relay(a.depot, say=say)
+    if a.verifier:
+        return 0 if check(relay, say) else 2
     problem = relay.missing()
     if problem:
         say(problem)
